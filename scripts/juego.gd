@@ -34,6 +34,8 @@ const STATS_BASE := {
 	"roce_extra": 0.0, "campana": 0.0, "espejo": 0.0,
 }
 
+const DEUDA_SALDADA := 120
+const RETOS_HABITUAL := 7
 # Órdagos: los "limpia-pantallas". Se rellenan al bajar de piso.
 const ORDAGOS_BASE := 2
 # Fiebre: las bajas seguidas la suben; cada nivel acelera el ciclo de cartas.
@@ -100,6 +102,10 @@ var balas_sala := 1.0
 var cierre := 0.0
 ## El Bote (ver bote.gd): salas limpias seguidas menos golpes, de 0 a Bote.MAX.
 var bote := 0
+## Para los logros secretos: lo pagado al prestamista, las mesas volcadas y los golpes al empezar el piso.
+var pagado := 0
+var mesas_volcadas := 0
+var golpes_piso := 0
 var fiebre := 0.0  # de 0 a 3: el nivel es la parte entera
 var ultima_voltereta := -100.0  # tiempo_partida de la última voltereta
 var desatado := false  # lo lee todo el mundo; solo lo cambia este archivo
@@ -237,6 +243,9 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	enemigos_eliminados = 0
 	ordagos = ORDAGOS_BASE
 	bote = 0
+	pagado = 0
+	mesas_volcadas = 0
+	golpes_piso = 0
 	presion = Director.PRESION_INICIAL
 	progreso_sala = -1.0
 	balas_sala = 1.0
@@ -361,7 +370,8 @@ const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados
 	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
 	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
 	"coop", "personaje2", "vida2", "vida_max2",
-	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote"]
+	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote",
+	"pagado", "mesas_volcadas", "golpes_piso"]
 
 
 func volcar() -> Dictionary:
@@ -374,6 +384,9 @@ func volcar() -> Dictionary:
 func restaurar(datos: Dictionary) -> void:
 	# Las partidas guardadas antes de que existieran los órdagos empiezan con los de siempre.
 	ordagos = ORDAGOS_BASE
+	pagado = 0
+	mesas_volcadas = 1  # de una guardada antes no se sabe: no cuenta como limpia
+	golpes_piso = -1
 	bote = 0  # las de antes del Bote empiezan sin él
 	contrato = []  # las guardadas antes del Contrato de la Casa no traen ninguno
 	_sin_coop()  # ni las de antes del cooperativo traen segundo jugador
@@ -421,6 +434,10 @@ func revisar_logros(gano := false) -> void:
 		"roces": int(c.get("roces", 0)) >= 100,
 		"desatado": int(c.get("desatados", 0)) >= 25,
 		"servicio": int(c.get("propinas", 0)) >= 25,
+		"sin_huellas": gano and mesas_volcadas == 0,
+		"ultimo_baile": gano and not extremo and vida <= 2 and (not coop or vida2 <= 2),
+		"amigos_intimos": int(c.get("reanimaciones", 0)) >= 10,
+		"cliente_habitual": Progreso.racha_viva(fecha_hoy()) >= RETOS_HABITUAL,
 		"botes": int(c.get("botes", 0)) >= 20,
 		"cazador_raros": int(c.get("raros", 0)) >= 50,
 		"mesa_oro": gano and mesa >= 4, "extremo": gano and extremo,
@@ -736,6 +753,9 @@ func cobrar_deuda() -> String:
 	var q := _quien(deudor)
 	if oro_de(q) >= a_pagar:
 		_poner_oro(q, oro_de(q) - a_pagar)
+		pagado += a_pagar
+		if pagado >= DEUDA_SALDADA:
+			marcar_logro("deuda_saldada")
 		estado_cambiado.emit()
 		return Idioma.t("PAGAS TU DEUDA")
 	marcar_logro("deudor")

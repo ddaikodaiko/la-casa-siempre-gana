@@ -40,7 +40,9 @@ Modo propio, no combina con extremo/imposible/infinito/Contrato. Puntuación por
 
 Archivos: `scripts/main.gd`, `scripts/juego.gd`, `scripts/menu.gd`, `scripts/seleccion.gd`, `scripts/progreso.gd`.
 
-## 5. Logros secretos
+## 5. Logros secretos (HECHO)
+Diferencias con lo escrito: "Deuda saldada" pide 120 (200 exigía encontrar cuatro prestamistas en una partida) y "Mano vacía" pide llegar al Dueño con dos cartas o menos (a cero no se puede: siempre queda un ataque).
+
 12 logros nuevos con `"secreto": true` en `scripts/logros_db.gd`. Hasta desbloquearlos: silueta y "???". Rótulo propio "LOGRO SECRETO" en color oro oscuro.
 
 Ideas:

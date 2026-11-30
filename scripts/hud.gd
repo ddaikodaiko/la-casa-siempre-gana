@@ -112,9 +112,10 @@ func _dibujar_logro() -> void:
 		draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("A UN PASO DE:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 		draw_string(Juego.fuente, caja.position + Vector2(22, 18), Idioma.t(datos.nombre).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
 		return
-	_marco(caja, Color8(247, 198, 74))
-	draw_texture(_trofeo, caja.position + Vector2(5, 5))
-	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
+	var secreto: bool = LogrosDB.LOGROS.has(actual) and LogrosDB.secreto(actual)
+	_marco(caja, PantallaLogros.COLOR_SECRETO if secreto else Color8(247, 198, 74))
+	draw_texture(_trofeo, caja.position + Vector2(5, 5), PantallaLogros.COLOR_SECRETO if secreto else Color.WHITE)
+	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("LOGRO SECRETO") if secreto else Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 	draw_string(Juego.fuente, caja.position + Vector2(22, 18), LogrosDB.nombre(_cola_logros[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 198, 74))
 
 

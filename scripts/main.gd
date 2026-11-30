@@ -24,6 +24,10 @@ const CAMPANA_SEG := 1.0  # la Campana: lo que tardan en reaccionar los que nace
 ## lo que sube cada segundo el daño que reciben (los vampíricos, además, dejan de curar).
 const CIERRE_ESPERA := 45.0
 const CIERRE_RITMO := 0.06
+# Logros secretos: los segundos para tumbar al Pez y al Dueño, y las cartas con las que llegar a él.
+const PEZ_VOLADOR := 10.0
+const CASA_PIERDE := 20.0
+const MANO_VACIA := 2
 const ULTIMOS := 4  # cuando quedan estos y no viene nadie más, se desesperan
 const OLEADA_MINIMO := 0.9  # aunque queden pocos, una oleada no pisa a la anterior antes de esto
 # Nacen cerca de ti, pero antes se marca el sitio en el suelo.
@@ -900,6 +904,10 @@ func _letrero_bote(r: Node2D, texto: String, y: float, color: Color) -> void:
 	r.add_child(l)
 
 
+func _cartas_puestas(i: int) -> int:
+	return Juego.cartas_de(i).filter(func(id): return id != "").size()
+
+
 ## Cada golpe baja el Bote un peldaño.
 func _perder_bote(quien: Node2D) -> void:
 	if Juego.bote <= 0:
@@ -956,6 +964,9 @@ func _empezar_jefe() -> void:
 	en_combate = true
 	_sala.poner_puertas(false)
 	_oleadas = []
+	_sala_t = 0.0
+	if Juego.jefe_del_piso() == "dueno" and not Juego.imposible and _cartas_puestas(0) <= MANO_VACIA and (not Juego.coop or _cartas_puestas(1) <= MANO_VACIA):
+		Juego.marcar_logro("mano_vacia")  # en el imposible solo hay dos ranuras: no tendría mérito
 	var jefe := Jefe.crear(Juego.jefe_del_piso())
 	jefe.position = Vector2(320, 110)
 	var vida_jefe := (1.0 + (Juego.piso - 1) * 0.9) * (1.4 if Juego.mesa >= 4 else 1.0)
@@ -1047,6 +1058,11 @@ func _al_morir_enemigo(posicion: Vector2, oro_prob: float, tipo: String, monedas
 		Juego.curar_equipo(1)  # hardcore: un jefe ya solo devuelve medio corazón
 		Sonido.tocar("jefe_muere")
 		Juego.novedades += Progreso.al_vencer_jefe(Juego.jefe_del_piso(), Juego.azar_combate)
+		# Los jefes relámpago: _sala_t cuenta desde que entra el jefe.
+		if Juego.jefe_del_piso() == "pez" and _sala_t < PEZ_VOLADOR:
+			Juego.marcar_logro("pez_volador")
+		if Juego.jefe_del_piso() == "dueno" and _sala_t < CASA_PIERDE:
+			Juego.marcar_logro("casa_pierde")
 		if _sin_golpes:
 			Juego.marcar_logro("sin_tocar")
 		if not _ordago_en_sala:
@@ -1276,6 +1292,7 @@ func _al_volcar_mesa(posicion: Vector2, direccion: Vector2) -> void:
 			if _sala.mesas[i].centro == posicion:
 				_pareja.pedir([Pareja.I_VOLCAR, i, direccion])
 	Progreso.sumar("mesas", 1)
+	Juego.mesas_volcadas += 1
 	Sonido.tocar("mesa", randf_range(0.9, 1.1))
 	_jugo.polvo(posicion + direccion * 8.0, 6, -direccion)
 	sacudir(3.0, direccion)
@@ -1989,7 +2006,11 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 
 
 func _bajar_piso() -> void:
+	if Juego.golpes == Juego.golpes_piso:
+		Juego.marcar_logro("golpe_perfecto")
+	Juego.golpes_piso = Juego.golpes
 	if Juego.piso >= Juego.PISOS_TOTALES and not Juego.infinito:
+		Juego.golpes_piso = -1  # si sigue en el infinito, este piso ya está contado
 		_ganar()
 		return
 	Juego.piso += 1
@@ -2256,6 +2277,7 @@ func _actualizar_reanimacion(delta: float) -> void:
 			j.reanimar = maxf(j.reanimar - delta / REANIMAR_SEG, 0.0)
 		if j.reanimar >= 1.0:
 			_levantar(j, REANIMAR_VIDA)
+			Progreso.sumar("reanimaciones", 1)
 			Sonido.tocar("objeto", 1.2)
 			_jugo.texto(j.position + Vector2(0, -24), Idioma.t("¡REANIMADO!"), Color8(108, 207, 148), true)
 
