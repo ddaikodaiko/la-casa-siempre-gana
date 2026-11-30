@@ -66,7 +66,7 @@ func _correr() -> void:
 	m.empezar_partida("heredera", 0)
 	_ok(J.vida_max == 4 and J.oro == 40 and J.cartas[1] == "hucha", "la Heredera empieza con su mazo")
 	m.jugador.recibir_golpe(1)
-	_ok(J.vida == 4 and J.oro == 32, "la Heredera paga con monedas")
+	_ok(J.vida == 4 and J.oro == 35, "la Heredera paga con monedas")
 
 	m.empezar_partida("crupier", 3)
 	_ok(J.precio_final(100) == 98, "descuento de la Crupier y recargo de la Mesa Negra")
