@@ -475,7 +475,7 @@ def main():
     p.add_argument("--puerto", type=int, default=8765)
     p.add_argument("--clave", default="clave-falsa")
     p.add_argument("--secreto", default="secreto-falso")
-    p.add_argument("--versiones", default="1.7", help="separadas por comas")
+    p.add_argument("--versiones", default="2.3", help="separadas por comas")
     p.add_argument("--confirmar-correo", action="store_true", help="el registro por correo no da sesión hasta confirmar")
     a = p.parse_args()
     estado = Estado(a.clave, a.secreto, a.versiones.split(","))

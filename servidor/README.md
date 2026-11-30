@@ -61,8 +61,8 @@ envíos de las versiones activas (tabla `versiones`; el juego manda `Online.VERS
 en `scripts/online.gd`, ahora `1.7`). Al publicar una versión nueva:
 
 ```sql
-insert into public.versiones (version) values ('1.8');
-update public.versiones set activa = false where version = '1.7';  -- cuando ya no quieras la vieja
+insert into public.versiones (version) values ('2.4');
+update public.versiones set activa = false where version = '2.3';  -- cuando ya no quieras la vieja
 ```
 
 Y sube `VERSION` en `scripts/online.gd`. Si te olvidas, los envíos se rechazan con
