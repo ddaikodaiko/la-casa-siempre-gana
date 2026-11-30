@@ -860,6 +860,98 @@ func _cobrar_propina() -> void:
 		_jugo.texto(jugadores[i].position + Vector2(0, -26), Idioma.t("¡PROPINA! +%d") % suyas, COLOR_CRITICO, true)
 
 
+# ------------------------------------------------------------ el Bote
+## La sala está limpia: el Bote sube y sale en el suelo. Ni la emboscada ni el último jefe cuentan.
+func _subir_bote() -> void:
+	var tipo: int = actual.get("tipo", -1)
+	if tipo != TIPO.NORMAL and tipo != TIPO.JEFE:
+		return
+	if tipo == TIPO.JEFE and Juego.piso >= Juego.PISOS_TOTALES and not Juego.infinito:
+		return
+	var lleno := Juego.bote >= Bote.MAX
+	Juego.poner_bote(Juego.bote + 1)
+	_crear_bote()
+	if int(Progreso.contadores.get("botes", 0)) == 0:
+		# Hasta que cobras el primero de tu vida, el Dueño te explica el trato.
+		mostrar_cartel(Idioma.t("EL BOTE"), Idioma.t("QUÉDATE ENCIMA Y LO COBRAS. O SIGUE: SUBE CON CADA SALA Y BAJA CON CADA GOLPE"))
+	elif Juego.bote == Bote.MAX and not lleno:
+		mostrar_cartel(Idioma.t("¡BOTE LLENO!"), Idioma.t("YA NO SUBE MÁS: UN GOLPE Y LO PIERDES"))
+		Sonido.tocar("premio_gordo")
+	else:
+		Sonido.tocar("moneda", 0.7 + 0.12 * Juego.bote)
+
+
+func _crear_bote() -> void:
+	var r := _crear_recogible(Recogible.Clase.BOTE, "res://assets/objetos/bote.png", Bote.sitio(Sala.CENTRO, _sala.solidos + _sala.cajas_mesas))
+	r.hframes = Bote.MAX
+	r.frame = Juego.bote - 1
+	_letrero_bote(r, "%d/%d %s" % [Juego.bote, Bote.MAX, Bote.nombre(Juego.bote)], 11.0, COLOR_CRITICO)
+	if Juego.bote < Bote.MAX:
+		_letrero_bote(r, Idioma.t("SI SIGUES: %s") % Bote.nombre(Juego.bote + 1), 20.0, Color8(168, 154, 142))
+
+
+func _letrero_bote(r: Node2D, texto: String, y: float, color: Color) -> void:
+	var l := Label.new()
+	l.text = texto
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color8(20, 16, 30))
+	l.add_theme_constant_override("outline_size", 2)
+	l.position = Vector2(roundf(-Juego.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5), y)
+	r.add_child(l)
+
+
+## Cada golpe baja el Bote un peldaño.
+func _perder_bote(quien: Node2D) -> void:
+	if Juego.bote <= 0:
+		return
+	if Juego.bote >= Bote.AVARICIA:
+		Juego.marcar_logro("avaricia")
+	Juego.poner_bote(Juego.bote - 1)
+	_jugo.texto(quien.position + Vector2(0, -34), Idioma.t("BOTE %d/%d") % [Juego.bote, Bote.MAX], COLOR_LIMITE)
+
+
+## Se cobra: las monedas a medias y lo demás, uno para cada uno. Cartas y objeto salen en el sitio.
+func _cobrar_bote(r: Recogible) -> void:
+	var nivel := Juego.bote
+	if nivel <= 0 or r.is_queued_for_deletion():
+		return
+	r.queue_free()
+	Juego.poner_bote(0)
+	var premio := Bote.premio(nivel, Juego.piso)
+	var quienes := _indices_botin()
+	var dados: Array = []
+	for i in quienes:
+		var monedas := Bote.parte(int(premio.monedas), quienes.size())
+		Juego.ganar_oro(monedas, i)
+		Progreso.sumar("monedas", monedas)
+		_jugo.texto(jugadores[i].position + Vector2(0, -26), Idioma.t("¡BOTE! +%d") % monedas, COLOR_CRITICO, true)
+		if premio.has("cura") and Juego.vida_de(i) > 0:
+			Juego.curar(int(premio.cura), i)
+		var p := r.position + (Vector2(-18 + 36 * i, 0) if quienes.size() > 1 else Vector2.ZERO)
+		if premio.has("cartas"):
+			var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), p)
+			carta.datos = {"cuantas": premio.cartas, "suerte": premio.suerte, "etiqueta": "bote"}
+			if quienes.size() > 1:
+				_dar_dueno(carta, i)
+		elif premio.has("objeto"):
+			var id := Juego.robar_objeto(dados, Juego.azar_para(int(actual.semilla), "bote" + _sufijo(i)))
+			if id != "":
+				dados.append(id)
+				_crear_objeto_suelo(id, p, i if quienes.size() > 1 else -1, true)
+	if premio.has("ordagos"):
+		Juego.ganar_ordagos(int(premio.ordagos))
+	Progreso.sumar("botes", 1)
+	if nivel >= Bote.MAX:
+		Progreso.sumar("plenos", 1)
+		Juego.marcar_logro("pleno")
+	Juego.revisar_logros()
+	Sonido.tocar("premio_gordo" if nivel >= Bote.AVARICIA else "comprar")
+	_jugo.onda(r.position)
+	if nivel >= Bote.AVARICIA:
+		_jugo.destello(Color(1, 0.85, 0.4, 0.3), 0.3)
+	_guardar_punto()
+
+
 func _empezar_jefe() -> void:
 	en_combate = true
 	_sala.poner_puertas(false)
@@ -901,6 +993,7 @@ func _terminar_combate() -> void:
 	if actual.get("tipo") == TIPO.NORMAL and not Juego.diario:
 		Juego.presion = Director.ajustar(Juego.presion, _golpes_sala, _propina_t > 0.0 and _sala_t <= _propina_t)
 	_cobrar_propina()
+	_subir_bote()
 	if Juego.nivel_fiebre() >= 3:
 		Juego.marcar_logro("rojo_vivo")
 	_sala.poner_puertas(true)
@@ -1069,6 +1162,7 @@ func _al_golpear_jugador(quien: Node2D = null) -> void:
 		quien = jugador
 	if actual.get("tipo") == TIPO.APUESTAS:
 		Juego.ultima_causa["apuestas"] = true
+	_perder_bote(quien)
 	_sin_golpes = false  # cooperativo: los logros "sin que te toquen" son de equipo
 	_golpes_sala += 1
 	Juego.golpes += 1
@@ -1456,9 +1550,9 @@ func _crear_premio_tesoro() -> void:
 			_crear_objeto_suelo(id, Sala.CENTRO + Vector2(46 + 32 * i, 0), i if Juego.coop else -1)
 
 
-func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1) -> void:
+func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1, del_bote := false) -> void:
 	var r := _crear_recogible(Recogible.Clase.OBJETO, "res://assets/objetos/pedestal.png", posicion)
-	r.datos = {"id": id}
+	r.datos = {"id": id, "bote": del_bote}
 	if dueno >= 0 and Juego.coop:
 		_dar_dueno(r, dueno)
 	r.offset = Vector2(0, 8)
@@ -1865,7 +1959,9 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			r.queue_free()
 			_tomar_panel(quien)
 			Sonido.tocar("carta_coger")
-			abrir_selector(Juego.robar_cartas(2, 0.0, Juego.azar_para(int(actual.semilla), "eleccion" + _sufijo(i)), i), Idioma.t("ELIGE UNA CARTA"))
+			# La del Bote ofrece más y mejores; la de siempre, dos.
+			abrir_selector(Juego.robar_cartas(int(r.datos.get("cuantas", 2)), float(r.datos.get("suerte", 0.0)),
+					Juego.azar_para(int(actual.semilla), String(r.datos.get("etiqueta", "eleccion")) + _sufijo(i)), i), Idioma.t("ELIGE UNA CARTA"))
 		Recogible.Clase.EVENTO:
 			if actual.get(Juego.clave("evento_hecho", i), false) or _panel.visible:
 				return
@@ -1881,9 +1977,12 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			Sonido.tocar("carta_coger")
 			abrir_selector(Juego.robar_cartas(3, 1.5, Juego.azar_para(int(actual.semilla), "cofre" + _sufijo(i)), i), Idioma.t("¡TESORO!"))
 		Recogible.Clase.OBJETO:
-			actual[Juego.clave("premio_cogido", i)] = true
+			if not r.datos.get("bote", false):  # el del Bote no gasta el premio del jefe
+				actual[Juego.clave("premio_cogido", i)] = true
 			r.queue_free()
 			_recoger_objeto(String(r.datos.id), i)
+		Recogible.Clase.BOTE:
+			_cobrar_bote(r)
 		Recogible.Clase.TRAMPILLA:
 			r.queue_free()
 			_bajar_piso()

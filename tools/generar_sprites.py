@@ -1502,6 +1502,24 @@ def objetos_punchy():
     guardar(icono_ordago(), "objetos/ordago.png")
 
 
+def bote():
+    """El Bote: seis montones de fichas, cada uno un poco más alto que el anterior."""
+    frames = []
+    for nivel in range(1, 7):
+        img = lienzo(24, 22)
+        # (x, fichas) de cada columna, de atrás adelante.
+        columnas = [(8, nivel), (2, max(nivel - 1, 0)), (14, max(nivel - 2, 0))]
+        for x, n in columnas:
+            for k in range(n):
+                y = 18 - k * 2 - (0 if x != 8 else 1)
+                color, canto = (("y", "o") if nivel == 6 else (("R", "r"), ("B", "b"), ("m", "g"))[k % 3])
+                rect(img, x, y, 8, 2, canto)
+                rect(img, x + 1, y, 1, 2, "c"); rect(img, x + 6, y, 1, 2, "c")
+                rect(img, x, y - 1, 8, 1, color)
+        frames.append(contorno(img))
+    guardar(hoja(frames), "objetos/bote.png")
+
+
 def objetos():
     cerrado = [
         "................", "................", "..kkkkkkkkkkkk..", ".kooooooooooook.", ".koyyyyyyyyyyok.",
@@ -2408,6 +2426,7 @@ def main():
     proyectiles(); objetos(); baldosas(); cartas(); pasivos(); eventos(); icono_app()
     efectos_punchy(); objetos_punchy(); efectos_ronda2()
     sala_apuestas()
+    bote()
 
 
 if __name__ == "__main__":

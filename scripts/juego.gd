@@ -98,6 +98,8 @@ var progreso_sala := -1.0
 var balas_sala := 1.0
 ## "Hora de cerrar": si la última oleada se eterniza, lo que aumenta el daño que reciben (0: nada).
 var cierre := 0.0
+## El Bote (ver bote.gd): salas limpias seguidas menos golpes, de 0 a Bote.MAX.
+var bote := 0
 var fiebre := 0.0  # de 0 a 3: el nivel es la parte entera
 var ultima_voltereta := -100.0  # tiempo_partida de la última voltereta
 var desatado := false  # lo lee todo el mundo; solo lo cambia este archivo
@@ -234,6 +236,7 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	oro_total = 0
 	enemigos_eliminados = 0
 	ordagos = ORDAGOS_BASE
+	bote = 0
 	presion = Director.PRESION_INICIAL
 	progreso_sala = -1.0
 	balas_sala = 1.0
@@ -358,7 +361,7 @@ const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados
 	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
 	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
 	"coop", "personaje2", "vida2", "vida_max2",
-	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor"]
+	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote"]
 
 
 func volcar() -> Dictionary:
@@ -371,6 +374,7 @@ func volcar() -> Dictionary:
 func restaurar(datos: Dictionary) -> void:
 	# Las partidas guardadas antes de que existieran los órdagos empiezan con los de siempre.
 	ordagos = ORDAGOS_BASE
+	bote = 0  # las de antes del Bote empiezan sin él
 	contrato = []  # las guardadas antes del Contrato de la Casa no traen ninguno
 	_sin_coop()  # ni las de antes del cooperativo traen segundo jugador
 	_reiniciar_ritmo()
@@ -417,6 +421,7 @@ func revisar_logros(gano := false) -> void:
 		"roces": int(c.get("roces", 0)) >= 100,
 		"desatado": int(c.get("desatados", 0)) >= 25,
 		"servicio": int(c.get("propinas", 0)) >= 25,
+		"botes": int(c.get("botes", 0)) >= 20,
 		"cazador_raros": int(c.get("raros", 0)) >= 50,
 		"mesa_oro": gano and mesa >= 4, "extremo": gano and extremo,
 		"reto": diario,
@@ -863,6 +868,12 @@ func anadir_ranura(i := -1) -> void:
 func ganar_oro(cantidad: int, i := -1) -> void:
 	_poner_oro(_quien(i), oro_de(i) + cantidad)
 	oro_total += cantidad
+	estado_cambiado.emit()
+
+
+## El Bote sube con cada sala limpia, baja con cada golpe y vuelve a cero al cobrarlo.
+func poner_bote(nivel: int) -> void:
+	bote = clampi(nivel, 0, Bote.MAX)
 	estado_cambiado.emit()
 
 

@@ -13,6 +13,8 @@ const COFRE := 3
 const ARTICULO := 5
 const OBJETO := 6
 const TIPO_EVENTO := 5
+const BOTE := 9
+const COBRAR_DESDE := 4  # el bot deja correr el Bote hasta la carta
 
 var m
 var J: Node
@@ -255,6 +257,7 @@ func _resolver_sala() -> bool:
 			await _esperar(4)
 			await _atender_objetos()
 	await _atender_objetos()
+	await _cobrar_bote()
 	_ordenar_cartas()
 	if m.actual.tipo == GeneradorMazmorra.Tipo.TIENDA:
 		await _comprar()
@@ -283,6 +286,16 @@ func _jugar_evento() -> void:
 	m.jugador.position = Sala.CENTRO + Vector2(0, 80)
 	await _esperar(3)
 	await _atender_objetos()
+
+
+func _cobrar_bote() -> void:
+	if J.bote < COBRAR_DESDE:
+		return
+	for r in m._recogibles.get_children():
+		if is_instance_valid(r) and r.clase == BOTE:
+			m.jugador.position = r.position
+			await _esperar(45)
+			await _atender_objetos()
 
 
 func _atender_objetos() -> void:

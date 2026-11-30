@@ -46,6 +46,10 @@ const LOGROS := {
 	# Rangos: el contador "raros" va en Progreso.contadores; "elite_limpio" lo marca main al matarlo.
 	"cazador_raros": {"nombre": "Cazarrarezas", "desc": "Elimina a 50 enemigos raros."},
 	"elite_limpio": {"nombre": "Trato VIP", "desc": "Elimina a un élite sin recibir daño desde que aparece."},
+	# El Bote: contadores "botes" y "plenos"; los dos últimos los marca main en el momento.
+	"botes": {"nombre": "Cliente de Caja", "desc": "Cobra 20 botes en total."},
+	"pleno": {"nombre": "Pleno", "desc": "Cobra un bote lleno."},
+	"avaricia": {"nombre": "La Avaricia Rompe el Saco", "desc": "Pierde un peldaño de un bote de 5 o más."},
 }
 
 
