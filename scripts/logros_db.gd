@@ -46,6 +46,35 @@ const LOGROS := {
 	# Rangos: el contador "raros" va en Progreso.contadores; "elite_limpio" lo marca main al matarlo.
 	"cazador_raros": {"nombre": "Cazarrarezas", "desc": "Elimina a 50 enemigos raros."},
 	"elite_limpio": {"nombre": "Trato VIP", "desc": "Elimina a un élite sin recibir daño desde que aparece."},
+	# El Bote: contadores "botes" y "plenos"; los dos últimos los marca main en el momento.
+	"botes": {"nombre": "Cliente de Caja", "desc": "Cobra 20 botes en total."},
+	"pleno": {"nombre": "Pleno", "desc": "Cobra un bote lleno."},
+	"avaricia": {"nombre": "La Avaricia Rompe el Saco", "desc": "Pierde un peldaño de un bote de 5 o más."},
+	# Secretos: hasta conseguirlos solo se ve la pista. Los marca quien corresponde en el momento.
+	"deuda_saldada": {"nombre": "Deuda Saldada", "desc": "Págale 120 monedas al prestamista en una partida.", "secreto": true,
+		"pista": "Hay quien siempre paga lo que debe."},
+	"tres_sietes": {"nombre": "Siete, Siete, Siete", "desc": "Saca tres veces el premio gordo de la tragaperras.", "secreto": true,
+		"pista": "A la tercera, la máquina te reconoce."},
+	"bola_amanada": {"nombre": "La Bola Amañada", "desc": "Acierta 5 veces seguidas en la ruleta.", "secreto": true,
+		"pista": "La bola también tiene favoritos."},
+	"sin_huellas": {"nombre": "Sin Dejar Huellas", "desc": "Gana una partida sin volcar ninguna mesa.", "secreto": true,
+		"pista": "Deja el mobiliario como estaba."},
+	"pez_volador": {"nombre": "El Pez Volador", "desc": "Vence al Pez Rojo en menos de 10 segundos.", "secreto": true,
+		"pista": "Ni le dio tiempo a mojarse."},
+	"ultimo_baile": {"nombre": "Último Baile", "desc": "Gana una partida con un solo corazón o menos.", "secreto": true,
+		"pista": "Sal por la puerta cuando ya no te quede nada."},
+	"mano_vacia": {"nombre": "Mano Vacía", "desc": "Llega al Dueño con dos cartas o menos.", "secreto": true,
+		"pista": "Di que no a todo lo que te ofrezcan."},
+	"golpe_perfecto": {"nombre": "El Golpe Perfecto", "desc": "Supera un piso entero sin recibir un golpe.", "secreto": true,
+		"pista": "Que nadie te ponga la mano encima."},
+	"matematicas": {"nombre": "Matemáticas de Casino", "desc": "Multiplica un ciclo por 25 o más.", "secreto": true,
+		"pista": "Multiplica hasta que no te crean."},
+	"casa_pierde": {"nombre": "La Casa Pierde", "desc": "Vence al Dueño en menos de 20 segundos.", "secreto": true,
+		"pista": "Que no le dé tiempo a terminar la frase."},
+	"amigos_intimos": {"nombre": "Amigos Íntimos", "desc": "Reanima 10 veces a tu pareja en cooperativo.", "secreto": true,
+		"pista": "Nadie se queda en el suelo."},
+	"cliente_habitual": {"nombre": "Cliente Habitual", "desc": "Juega el reto diario 7 días seguidos.", "secreto": true,
+		"pista": "La casa agradece la constancia."},
 }
 
 
@@ -55,3 +84,17 @@ static func nombre(id: String) -> String:
 
 static func descripcion(id: String) -> String:
 	return Idioma.t(LOGROS[id].desc)
+
+
+static func secreto(id: String) -> bool:
+	return bool(LOGROS[id].get("secreto", false))
+
+
+static func pista(id: String) -> String:
+	return Idioma.t(String(LOGROS[id].get("pista", "")))
+
+
+## [conseguidos, total] de los secretos.
+static func cuenta_secretos() -> Array:
+	var ids: Array = LOGROS.keys().filter(func(id): return secreto(id))
+	return [ids.filter(func(id): return Progreso.logros.has(id)).size(), ids.size()]

@@ -44,6 +44,9 @@ static func resolver(fila: Array, ctx := {}) -> Dictionary:
 	var coste := 0
 	var efectivas: Array = []  # lo que hay a la izquierda, con los comodines ya resueltos
 	var multiplicadores := _contar_multiplicadores(fila)
+	var mudas := bool(ctx.get("repetidas_mudas", false))
+	# El Tahúr con la mano doble: cada ataque se apunta ya con el doble.
+	var doble := 2.0 if bool(ctx.get("mano_doble", false)) else 1.0
 
 	for i in fila.size():
 		var id: String = fila[i]
@@ -67,6 +70,7 @@ static func resolver(fila: Array, ctx := {}) -> Dictionary:
 
 				CartasDB.Tipo.ATAQUE:
 					var ataque := _crear_ataque(id, carta, pendiente, aura, ctx)
+					ataque.dano *= doble
 					ataques.append(ataque)
 					pendiente = _pendiente_vacio()
 					total += ataque.dano * ataque.n
@@ -101,7 +105,9 @@ static func resolver(fila: Array, ctx := {}) -> Dictionary:
 							if carta.mult == "casa":
 								coste += 1
 						paso.texto = "x%s" % _numero(factor)
-			efectivas.append(id)
+			# El Ilusionista: la repetida hace lo suyo, pero para los combos no está.
+			if not (mudas and efectivas.has(id)):
+				efectivas.append(id)
 
 		paso["total"] = total
 		pasos.append(paso)
@@ -150,6 +156,7 @@ static func _aplicar_modificador(carta: Dictionary, p: Dictionary, aura: Diction
 
 
 static func _crear_ataque(id: String, carta: Dictionary, p: Dictionary, aura: Dictionary, ctx: Dictionary) -> Dictionary:
+	id = String(carta.get("como", id))  # las de los jefes atacan como otra
 	var perfora: int = int(carta.get("perfora", 0)) + p.perfora + aura.perfora
 	var rebote: int = int(carta.get("rebote", 0)) + p.rebote
 	var a := {

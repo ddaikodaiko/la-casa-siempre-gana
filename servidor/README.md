@@ -58,11 +58,11 @@ las puntuaciones en cola (las del día se pierden si no se reactiva a tiempo).
 
 Cada versión puede cambiar la mazmorra del reto, así que el servidor solo acepta
 envíos de las versiones activas (tabla `versiones`; el juego manda `Online.VERSION`,
-en `scripts/online.gd`, ahora `2.3`; la 2.2 publicada manda `1.7`). Antes de publicar la 2.3:
+en `scripts/online.gd`, ahora `2.4`; la 2.3 manda `2.3` y la 2.2, `1.7`). Antes de publicar la 2.4:
 
 ```sql
-insert into public.versiones (version) values ('2.3') on conflict do nothing;  -- también lo hace esquema.sql
-update public.versiones set activa = false where version = '1.7';  -- cuando ya no quieras la vieja
+insert into public.versiones (version) values ('2.4') on conflict do nothing;  -- también lo hace esquema.sql
+update public.versiones set activa = false where version in ('1.7', '2.3');  -- cuando ya no quieras las viejas
 ```
 
 Las tablas no separan por versión: mientras haya dos activas, sus puntuaciones salen juntas.

@@ -24,6 +24,11 @@ var _golpe_t := 0.0  # el corazón que acabas de perder tiembla y parpadea
 var _golpe_i := -1
 var _nivel_antes := 0
 var _subida_t := 0.0  # la casilla de Fiebre que se acaba de llenar destella
+var _bote_antes := 0
+var _bote_t := 0.0  # el peldaño del Bote que acaba de cambiar destella
+var _bote_i := -1
+var _bote_gana := false
+const COLOR_ORO_BOTE := Color8(247, 198, 74)
 var _chispas: Array = []  # [posición, velocidad, t, vida, color]: pocas y por lotes
 var _chispa_espera := 0.0
 ## Cooperativo online, en el invitado: [nombre, vida de 0 a 1] del jefe que hay en el anfitrión.
@@ -83,6 +88,7 @@ func _process(delta: float) -> void:
 	_pulso += delta
 	_mirar_vida(delta)
 	_mirar_fiebre(delta)
+	_mirar_bote(delta)
 	_mirar_jefe(delta)
 	_mover_chispas(delta)
 	if not _cola_logros.is_empty():
@@ -106,9 +112,10 @@ func _dibujar_logro() -> void:
 		draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("A UN PASO DE:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 		draw_string(Juego.fuente, caja.position + Vector2(22, 18), Idioma.t(datos.nombre).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
 		return
-	_marco(caja, Color8(247, 198, 74))
-	draw_texture(_trofeo, caja.position + Vector2(5, 5))
-	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
+	var secreto: bool = LogrosDB.LOGROS.has(actual) and LogrosDB.secreto(actual)
+	_marco(caja, PantallaLogros.COLOR_SECRETO if secreto else Color8(247, 198, 74))
+	draw_texture(_trofeo, caja.position + Vector2(5, 5), PantallaLogros.COLOR_SECRETO if secreto else Color.WHITE)
+	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("LOGRO SECRETO") if secreto else Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 	draw_string(Juego.fuente, caja.position + Vector2(22, 18), LogrosDB.nombre(_cola_logros[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 198, 74))
 
 
@@ -167,7 +174,7 @@ func _draw() -> void:
 		_dibujar_corazones_j2()
 	draw_texture_rect_region(_moneda, Rect2(6, 15, 8, 8), Rect2(0, 0, 8, 8))
 	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro_de(0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
-	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
+	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("JEFE %d/%d") % [maxi(Juego.ronda, 1), Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 	_dibujar_objetos()
 	_dibujar_logro()
 	_dibujar_transformaciones()
@@ -357,11 +364,45 @@ static func _ancho_texto(texto: String) -> float:
 	return Juego.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
 
+## El Bote, al lado de la Fiebre: una ficha por peldaño. La última ganada (o perdida) destella.
+func _dibujar_bote(x: float) -> void:
+	var texto := Idioma.t("BOTE")
+	var ancho := _ancho_texto(texto)
+	var panel := Rect2(x, 289, ancho + 8.0 + Bote.MAX * 7.0, 14)
+	draw_rect(panel, Color(0.08, 0.06, 0.12, 0.8))
+	var alto := Juego.bote >= Bote.AVARICIA
+	draw_string(Juego.fuente, Vector2(x + 3, 300), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_ORO_BOTE if Juego.bote > 0 else Color8(168, 154, 142))
+	for i in Bote.MAX:
+		var caja := Rect2(x + ancho + 6.0 + i * 7.0, 292, 6, 8)
+		var llena := i < Juego.bote
+		draw_rect(caja, COLOR_ORO_BOTE if llena else COLOR_FONDO)
+		if llena and alto:
+			draw_rect(caja, Color(1, 1, 1, 0.25 + 0.2 * sin(_pulso * 8.0 + i)))
+		_marco(caja, COLOR_MARCO if not llena else Color8(240, 129, 60))
+		if _bote_t > 0.0 and i == _bote_i:
+			_marco(caja.grow(1.0), Color(COLOR_CREMA if _bote_gana else Color8(214, 61, 79), _bote_t / 0.5))
+	if alto:
+		_marco(panel, Color(COLOR_ORO_BOTE, 0.35 + 0.25 * sin(_pulso * 6.0)))
+
+
+func _mirar_bote(delta: float) -> void:
+	_bote_t = maxf(_bote_t - delta, 0.0)
+	if Juego.bote == _bote_antes:
+		return
+	_bote_gana = Juego.bote > _bote_antes
+	_bote_i = maxi(Juego.bote, _bote_antes) - 1
+	_bote_t = 0.5
+	_bote_antes = Juego.bote
+
+
 func _dibujar_reservas() -> void:
 	var desatado := _desatado()
 	var x_casillas := _x_casillas()
 	var panel := Rect2(2, 289, x_casillas + 3.0 * CASILLA + 2.0, 14)
 	draw_rect(panel, Color(0.08, 0.06, 0.12, 0.8))
+	if not Juego.desfile:  # el desfile no lleva Bote
+		_dibujar_bote(panel.end.x + 3.0)
 	if _ordago != null:
 		draw_texture(_ordago, Vector2(5, 290))
 	var color_ordagos := COLOR_CREMA if Juego.ordagos > 0 else Color8(168, 154, 142)

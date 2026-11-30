@@ -29,7 +29,7 @@ signal auth_esperando(url: String)  # se ha abierto el navegador (escritorio): p
 const RUTAS_CONFIG := ["user://online.cfg", "res://online.cfg"]
 const RUTA_CUENTA := "user://cuenta.cfg"
 ## Súbela con cada versión que cambie el reto: el servidor solo acepta las que tenga activas.
-const VERSION := "2.3"
+const VERSION := "2.4"
 const TIEMPO_MAXIMO := 8.0  # segundos por petición
 const REINTENTO := 60.0  # cada cuánto se reintenta la cola de envíos pendientes
 const LIMITE_TABLA := 50

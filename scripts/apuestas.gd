@@ -11,6 +11,9 @@ extends RefCounted
 const PRECIO_BASE := 5  # la primera tirada del piso 1
 const PRECIO_PISO := 2  # +2 por cada piso más
 const PRECIO_SUBIDA := 4  # cada tirada en la misma sala cuesta 4 más que la anterior
+# Logros secretos: cuántos 777 y cuántos aciertos seguidos en la ruleta.
+const SIETES := 3
+const BOLA_AMANADA := 5
 const SIMBOLOS := ["siete", "moneda", "corazon", "carta", "diamante", "ordago", "calavera", "gato", "pistola", "antifaz"]
 ## Resultado, probabilidad (suman 1) y el símbolo de los rodillos. "monedas" va en veces el precio pagado.
 const TABLA := [
@@ -172,6 +175,9 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 			else:
 				r["texto"] = Idioma.t("¡PREMIO GORDO! +%d MONEDAS.") % monedas
 			Juego.marcar_logro("premio_gordo")
+			Progreso.sumar("sietes", 1)
+			if int(Progreso.contadores.sietes) >= SIETES:
+				Juego.marcar_logro("tres_sietes")
 		"monedas":
 			var monedas := precio * int(fila(id).monedas)
 			Juego.ganar_oro(monedas)
@@ -314,6 +320,9 @@ static func jugar_ruleta(sala: Dictionary, apuesta: String, cantidad: int, con_c
 	_contar_tirada(sala, "ruleta")
 	var numero := azar.randi_range(0, 36)
 	var gana := color_de(numero) == apuesta
+	Progreso.contadores["ruleta_seguidas"] = int(Progreso.contadores.get("ruleta_seguidas", 0)) + 1 if gana else 0
+	if int(Progreso.contadores.ruleta_seguidas) >= BOLA_AMANADA:
+		Juego.marcar_logro("bola_amanada")
 	var r := {"ok": true, "numero": numero, "gana": gana, "apuesta": apuesta, "cantidad": cantidad, "corazon": con_corazon}
 	if con_corazon:
 		if gana:

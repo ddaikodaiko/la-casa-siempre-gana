@@ -42,6 +42,7 @@ static var mesa_ganada_pj: Dictionary = {}  # personaje -> mesa más alta ganada
 static var contrato_pj: Dictionary = {}  # personaje -> Array de cláusulas
 static var calor_pj: Dictionary = {}  # personaje -> calor más alto con el que ha ganado
 # Premios del calor, solo de aspecto: dorsos de carta y traje de gala de cada personaje.
+static var desfile_pj: Dictionary = {}  # personaje -> su mejor desfile de jefes (Juego.resumen_desfile)
 static var dorso := 0  # el dorso elegido (0: el de siempre)
 static var traje_pj: Dictionary = {}  # personaje -> true si lleva el traje de gala
 const UMBRALES_DORSO := [3, 7, 12]  # calor (con cualquiera) que abre cada dorso nuevo
@@ -80,6 +81,7 @@ static func cargar() -> void:
 	calor_pj = cfg.get_value("progreso", "calor_pj", {})
 	dorso = cfg.get_value("progreso", "dorso", 0)
 	traje_pj = cfg.get_value("progreso", "traje_pj", {})
+	desfile_pj = cfg.get_value("progreso", "desfile_pj", {})
 	if not cfg.has_section_key("progreso", "mesa_max_pj"):
 		migrar_mesas()
 
@@ -127,6 +129,7 @@ static func guardar() -> void:
 	cfg.set_value("progreso", "mesa_ganada_pj", mesa_ganada_pj)
 	cfg.set_value("progreso", "contrato_pj", contrato_pj)
 	cfg.set_value("progreso", "calor_pj", calor_pj)
+	cfg.set_value("progreso", "desfile_pj", desfile_pj)
 	cfg.set_value("progreso", "dorso", dorso)
 	cfg.set_value("progreso", "traje_pj", traje_pj)
 	cfg.save(RUTA)
@@ -193,7 +196,7 @@ static func visto(tipo: String, id: String) -> bool:
 
 
 static func cartas_libres() -> int:
-	return CartasDB.CARTAS.keys().filter(func(id): return carta_libre(id)).size()
+	return CartasDB.baraja().filter(func(id): return carta_libre(id)).size()
 
 
 static func objetos_libres() -> int:
@@ -205,7 +208,7 @@ static func al_vencer_jefe(jefe: String, azar: RandomNumberGenerator) -> Array:
 	var nuevo: Array = []
 	if not jefes_vencidos.has(jefe):
 		jefes_vencidos.append(jefe)
-	var cartas: Array = CartasDB.CARTAS.keys().filter(func(id): return not carta_libre(id))
+	var cartas: Array = CartasDB.baraja().filter(func(id): return not carta_libre(id))
 	for _i in 3:
 		if cartas.is_empty():
 			break
@@ -308,6 +311,25 @@ static func lleva_traje(personaje: String) -> bool:
 static func ruta_dorso() -> String:
 	var n := clampi(dorso, 0, dorsos_libres() - 1)
 	return "res://assets/objetos/carta_suelo.png" if n == 0 else "res://assets/objetos/carta_suelo_%d.png" % n
+
+
+# ---------------------------------------------------------------- desfile de jefes
+## Aparece al vencer al Dueño por primera vez. Antes, ni se ve.
+static func desfile_abierto() -> bool:
+	return jefes_vencidos.has("dueno")
+
+
+static func desfile_record(personaje: String) -> int:
+	return int((desfile_pj.get(personaje, {}) as Dictionary).get("puntos", 0))
+
+
+## Se queda el mejor de cada personaje. Devuelve si es un récord nuevo.
+static func registrar_desfile(personaje: String, resumen: Dictionary) -> bool:
+	if int(resumen.puntos) <= desfile_record(personaje):
+		return false
+	desfile_pj[personaje] = resumen.duplicate()
+	guardar()
+	return true
 
 
 static func registrar_infinito(piso: int) -> void:

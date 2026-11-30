@@ -9,6 +9,8 @@ signal fiebre_cambiada(nivel: int)
 signal desatado_cambiado(activo: bool)
 ## Te falta una pieza para esa transformación (ya filtrado por ObjetosDB.pista_permitida).
 signal a_un_paso(id: String)
+## El Tahúr (ese jugador) tiene lista la mano doble.
+signal mano_lista(i: int)
 
 const VIDA_INICIAL := 8
 const RANURAS_INICIALES := 5
@@ -32,8 +34,13 @@ const STATS_BASE := {
 	"fiebre_dura": 0.0, "voltereta_bala": 0.0, "mesas": 0.0, "retroceso": 0.0,
 	"chaleco": 0.0, "espuelas": 0.0, "propina_extra": 0.0, "elite_cura": 0.0, "dano_gordos": 0.0,
 	"roce_extra": 0.0, "campana": 0.0, "espejo": 0.0,
+	# Las reglas propias de los personajes (ver PersonajesDB).
+	"racha_doble": 0.0, "sangria": 0.0, "oro_bajas": 0.0, "roba_jefe": 0.0, "sin_oro_bajas": 0.0, "vida_monedas": 0.0,
+	"voltereta_lenta": 0.0, "voltereta_golpe": 0.0, "copia_extra": 0.0, "repetidas_mudas": 0.0,
 }
 
+const DEUDA_SALDADA := 120
+const RETOS_HABITUAL := 7
 # Órdagos: los "limpia-pantallas". Se rellenan al bajar de piso.
 const ORDAGOS_BASE := 2
 # Fiebre: las bajas seguidas la suben; cada nivel acelera el ciclo de cartas.
@@ -69,6 +76,11 @@ var extremo := false
 var diario := false
 var imposible := false
 var infinito := false
+## El desfile de jefes: los trece seguidos, en su propio modo. "ronda" es el jefe por el que vas (1-13);
+## en la antesala, 0. El piso va detrás (1-3), y con él todo lo que crece con el piso, como en una
+## partida normal.
+var desfile := false
+var ronda := 1
 var transformaciones: Array = []
 ## Las cláusulas del Contrato de la Casa de esta partida (ver PersonajesDB.CLAUSULAS).
 var contrato: Array = []
@@ -98,6 +110,15 @@ var progreso_sala := -1.0
 var balas_sala := 1.0
 ## "Hora de cerrar": si la última oleada se eterniza, lo que aumenta el daño que reciben (0: nada).
 var cierre := 0.0
+## El Bote (ver bote.gd): salas limpias seguidas menos golpes, de 0 a Bote.MAX.
+var bote := 0
+## El Tahúr: las bajas seguidas sin recibir un golpe, de cada jugador. Al llegar a su cifra, la
+## siguiente mano va doble y vuelven a cero. Siempre se cambia el Array entero, nunca por dentro.
+var bajas_limpias: Array = [0, 0]
+## Para los logros secretos: lo pagado al prestamista, las mesas volcadas y los golpes al empezar el piso.
+var pagado := 0
+var mesas_volcadas := 0
+var golpes_piso := 0
 var fiebre := 0.0  # de 0 a 3: el nivel es la parte entera
 var ultima_voltereta := -100.0  # tiempo_partida de la última voltereta
 var desatado := false  # lo lee todo el mundo; solo lo cambia este archivo
@@ -194,16 +215,20 @@ func _aplicar_pantalla() -> void:
 			DisplayServer.WINDOW_MODE_FULLSCREEN if pantalla_completa else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false, modo_imposible := false) -> void:
+func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false, modo_imposible := false, modo_desfile := false) -> void:
 	# El imposible es un extremo con aún menos sitio para las cartas.
 	extremo = modo_extremo or modo_imposible
 	imposible = modo_imposible
 	infinito = false
+	desfile = modo_desfile
+	ronda = 0 if desfile else 1
 	diario = reto_diario
 	if id_personaje != "":
 		personaje = id_personaje
 	if id_mesa >= 0:
 		mesa = id_mesa
+	if desfile:
+		mesa = 0  # siempre la misma: así los récords se pueden comparar
 	if semilla == 0:
 		azar.randomize()
 	else:
@@ -217,7 +242,7 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	_sin_coop()
 	var datos: Dictionary = PersonajesDB.PERSONAJES[personaje]
 	# El contrato firmado en la selección; ni el reto, ni el extremo, ni el imposible lo llevan.
-	contrato = [] if reto_diario or extremo or not Progreso.contrato_disponible(personaje) else Progreso.contrato(personaje)
+	contrato = [] if reto_diario or extremo or desfile or not Progreso.contrato_disponible(personaje) else Progreso.contrato(personaje)
 	# En modo extremo hay un solo corazón, y un golpe se lo lleva entero.
 	vida_max = 2 if extremo else int(datos.vida) - (2 if mesa >= 4 else 0)
 	if clausula("corazon"):
@@ -234,6 +259,11 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	oro_total = 0
 	enemigos_eliminados = 0
 	ordagos = ORDAGOS_BASE
+	bote = 0
+	bajas_limpias = [0, 0]
+	pagado = 0
+	mesas_volcadas = 0
+	golpes_piso = 0
 	presion = Director.PRESION_INICIAL
 	progreso_sala = -1.0
 	balas_sala = 1.0
@@ -250,7 +280,11 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 		resto[i] = resto[j]
 		resto[j] = t
 	# El pez abre y el Dueño cierra, siempre; en medio, tres al azar.
-	orden_jefes = ["pez"] + resto.slice(0, PISOS_TOTALES - 2) + ["dueno"]
+	if desfile:
+		resto.insert(azar.randi_range(0, resto.size()), "pez")
+		orden_jefes = resto + ["dueno"]
+	else:
+		orden_jefes = ["pez"] + resto.slice(0, PISOS_TOTALES - 2) + ["dueno"]
 	cartas_cambiadas.emit()
 	estado_cambiado.emit()
 
@@ -302,6 +336,8 @@ func presion_sala() -> float:
 ## Qué cartas y objetos pueden salir. En el reto diario, solo los de partida para todos:
 ## lo que tengas desbloqueado no cambia lo que encuentras.
 func carta_en_bolsa(id: String) -> bool:
+	if CartasDB.es_de_jefe(id):
+		return false
 	if diario:
 		return CartasDB.CARTAS[id].rareza == 0 or Progreso.RARAS_INICIALES.has(id)
 	return Progreso.carta_libre(id)
@@ -353,12 +389,44 @@ func resumen_reto(gano: bool) -> Dictionary:
 	}
 
 
+# ---------------------------------------------------------------- desfile de jefes
+const PUNTOS_JEFE := 1000
+const SEGUNDOS_DESFILE := 1800
+const PISOS_DESFILE := 3  # doce recompensas no dan para más: con el piso 5 los jefes se eternizan
+
+
+## Pasar al jefe siguiente. El piso va de 1 a 3 mientras la ronda va de 1 a 13.
+func poner_ronda(n: int) -> void:
+	ronda = clampi(n, 1, orden_jefes.size())
+	piso = 1 + (ronda - 1) * PISOS_DESFILE / orden_jefes.size()
+	estado_cambiado.emit()
+
+
+func jefes_caidos(gano: bool) -> int:
+	return ronda if gano else maxi(ronda - 1, 0)
+
+
+## 1000 por jefe, menos 100 por golpe recibido, y al ganar 5000 más 5 por cada segundo por debajo
+## de media hora. Nunca baja de 0.
+func puntos_desfile(gano: bool) -> int:
+	var total := jefes_caidos(gano) * PUNTOS_JEFE - golpes * PUNTOS_GOLPE
+	if gano:
+		total += PUNTOS_VICTORIA + maxi(SEGUNDOS_DESFILE - int(tiempo_partida), 0) * 5
+	return maxi(total, 0)
+
+
+func resumen_desfile(gano: bool) -> Dictionary:
+	return {"puntos": puntos_desfile(gano), "jefes": jefes_caidos(gano), "gano": gano,
+		"tiempo": int(tiempo_partida), "golpes": golpes}
+
+
 # ---------------------------------------------------------------- guardado
 const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa", "extremo",
 	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
 	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
 	"coop", "personaje2", "vida2", "vida_max2",
-	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor"]
+	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote",
+	"pagado", "mesas_volcadas", "golpes_piso", "desfile", "ronda"]
 
 
 func volcar() -> Dictionary:
@@ -371,6 +439,13 @@ func volcar() -> Dictionary:
 func restaurar(datos: Dictionary) -> void:
 	# Las partidas guardadas antes de que existieran los órdagos empiezan con los de siempre.
 	ordagos = ORDAGOS_BASE
+	pagado = 0
+	mesas_volcadas = 1  # de una guardada antes no se sabe: no cuenta como limpia
+	golpes_piso = -1
+	bote = 0  # las de antes del Bote empiezan sin él
+	desfile = false
+	ronda = 1
+	bajas_limpias = [0, 0]
 	contrato = []  # las guardadas antes del Contrato de la Casa no traen ninguno
 	_sin_coop()  # ni las de antes del cooperativo traen segundo jugador
 	_reiniciar_ritmo()
@@ -417,10 +492,15 @@ func revisar_logros(gano := false) -> void:
 		"roces": int(c.get("roces", 0)) >= 100,
 		"desatado": int(c.get("desatados", 0)) >= 25,
 		"servicio": int(c.get("propinas", 0)) >= 25,
+		"sin_huellas": gano and mesas_volcadas == 0,
+		"ultimo_baile": gano and not extremo and vida <= 2 and (not coop or vida2 <= 2),
+		"amigos_intimos": int(c.get("reanimaciones", 0)) >= 10,
+		"cliente_habitual": Progreso.racha_viva(fecha_hoy()) >= RETOS_HABITUAL,
+		"botes": int(c.get("botes", 0)) >= 20,
 		"cazador_raros": int(c.get("raros", 0)) >= 50,
 		"mesa_oro": gano and mesa >= 4, "extremo": gano and extremo,
 		"reto": diario,
-		"cartas": Progreso.cartas_libres() >= CartasDB.CARTAS.size(),
+		"cartas": Progreso.cartas_libres() >= CartasDB.baraja().size(),
 	}
 	for id in condiciones:
 		if condiciones[id]:
@@ -432,6 +512,8 @@ func _fila_llena(fila: Array) -> bool:
 
 
 func jefe_del_piso() -> String:
+	if desfile:
+		return orden_jefes[clampi(ronda - 1, 0, orden_jefes.size() - 1)]
 	# En el modo infinito la lista crece: cada cinco pisos vuelve el Dueño.
 	while infinito and orden_jefes.size() < piso:
 		orden_jefes.append("dueno" if orden_jefes.size() % PISOS_TOTALES == PISOS_TOTALES - 1 else _jefe_infinito())
@@ -443,10 +525,53 @@ func jefe_del_piso() -> String:
 func contexto_combo(con_azar := false, i := -1) -> Dictionary:
 	var q := _quien(i)
 	var ctx := {"monedas": oro_de(q), "racha": racha, "vida": vida_de(q), "dano_global": stat("dano_global", q),
-		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(q), "ordagos": ordagos}
+		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(q), "ordagos": ordagos,
+		"mano_doble": mano_doble(q), "repetidas_mudas": stat("repetidas_mudas", q) > 0.0}
 	if con_azar:
 		ctx["azar"] = azar_combate
 	return ctx
+
+
+# ---------------------------------------------------------------- reglas de los personajes
+## Una baja que se apunta a ese jugador (-1: nadie en concreto, y cuenta para los dos).
+func anotar_baja(dueno: int) -> void:
+	var nuevas := bajas_limpias.duplicate()
+	for q in jugadores_n():
+		var meta := int(stat("racha_doble", q))
+		if meta <= 0 or (coop and dueno >= 0 and dueno != q) or int(nuevas[q]) >= meta:
+			continue
+		nuevas[q] = int(nuevas[q]) + 1
+		if int(nuevas[q]) >= meta:
+			mano_lista.emit(q)
+	if nuevas != bajas_limpias:
+		bajas_limpias = nuevas
+		estado_cambiado.emit()
+
+
+## La siguiente mano del Tahúr va doble.
+func mano_doble(i := -1) -> bool:
+	var meta := int(stat("racha_doble", i))
+	return meta > 0 and int(bajas_limpias[_quien(i)]) >= meta
+
+
+## Se ha jugado la mano doble, o le han dado: a contar desde cero.
+func reiniciar_bajas(i := -1) -> void:
+	var q := _quien(i)
+	if int(bajas_limpias[q]) == 0:
+		return
+	var nuevas := bajas_limpias.duplicate()
+	nuevas[q] = 0
+	bajas_limpias = nuevas
+	estado_cambiado.emit()
+
+
+## El Borracho sin una moneda: las cartas, un 10 % más lentas.
+func sediento(i := -1) -> bool:
+	return stat("sangria", i) > 0.0 and oro_de(i) <= 0
+
+
+func copias_max(i := -1) -> int:
+	return COPIAS_MAX + int(stat("copia_extra", i))
 
 
 # ---------------------------------------------------------------- fiebre, voltereta y órdagos
@@ -731,6 +856,9 @@ func cobrar_deuda() -> String:
 	var q := _quien(deudor)
 	if oro_de(q) >= a_pagar:
 		_poner_oro(q, oro_de(q) - a_pagar)
+		pagado += a_pagar
+		if pagado >= DEUDA_SALDADA:
+			marcar_logro("deuda_saldada")
 		estado_cambiado.emit()
 		return Idioma.t("PAGAS TU DEUDA")
 	marcar_logro("deudor")
@@ -797,7 +925,7 @@ func copias(id: String, sin := -1, i := -1) -> int:
 
 ## Ya llevas todas las copias que caben de esa carta: ni sale ni se puede poner otra.
 func carta_al_tope(id: String, sin := -1, i := -1) -> bool:
-	return copias(id, sin, i) >= COPIAS_MAX
+	return copias(id, sin, i) >= copias_max(i)
 
 
 func anadir_carta(id: String, i := -1) -> bool:
@@ -866,6 +994,12 @@ func ganar_oro(cantidad: int, i := -1) -> void:
 	estado_cambiado.emit()
 
 
+## El Bote sube con cada sala limpia, baja con cada golpe y vuelve a cero al cobrarlo.
+func poner_bote(nivel: int) -> void:
+	bote = clampi(nivel, 0, Bote.MAX)
+	estado_cambiado.emit()
+
+
 func gastar_oro(cantidad: int, i := -1) -> bool:
 	if oro_de(i) < cantidad:
 		return false
@@ -886,6 +1020,7 @@ func herir(cantidad: int, i := -1) -> void:
 		i = titular
 	poner_vida(i, 0 if extremo else maxi(vida_de(i) - cantidad, 0), vida_max_de(i))
 	racha = 0
+	reiniciar_bajas(i)
 	estado_cambiado.emit()
 
 

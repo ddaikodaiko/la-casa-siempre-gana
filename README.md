@@ -18,13 +18,15 @@ Solo te mueves. Tu personaje ataca por su cuenta, y lo que hace depende de una f
 - 10 transformaciones si juntas ciertos objetos.
 - 16 tipos de enemigos, entre ellos un crupier que reparte naipes en abanico, un matón con metralleta y un botones que lanza bombas.
 - Voltereta, órdagos que limpian la pantalla, mesas de póker que se vuelcan y una Fiebre que acelera las cartas si encadenas bajas.
-- 6 personajes con su propio mazo y 5 niveles de dificultad.
+- 6 personajes, cada uno con su mazo y una regla solo suya, y 5 niveles de dificultad.
 - Salas de evento: trileros, doble o nada, un prestamista, una caja fuerte, un mendigo y una barra con un chupito que mejor no probar.
 - Reto diario: la misma mazmorra, las mismas oleadas y las mismas tiendas para todo el mundo cada día, con un intento que puntúa y racha de días.
 - 38 logros y partida guardada.
 - Lo que desbloqueas se queda guardado entre partidas.
 - Modo extremo: un golpe y a casa, sin tienda y con jefes que tienen el triple de vida.
 - Modo imposible: como el extremo, pero con solo dos ranuras de cartas y sin salas de tesoro.
+- El Bote: cada sala limpia sube el premio un peldaño (monedas, medio corazón, carta, objeto) y cada golpe lo baja. Al acabar la sala decides si lo cobras o lo dejas correr.
+- Doce logros secretos: hasta que los consigues solo se ve una pista.
 - Modo infinito: al ganar puedes seguir bajando con lo que llevas, y cada piso es peor que el anterior.
 - Se puede jugar en el móvil, con un joystick que aparece donde pones el dedo.
 - Se puede jugar con mando, con vibración y ayudas con los botones de cada marca.
@@ -79,6 +81,7 @@ La última ronda va de que ganar cueste de verdad, sin daño que no se pueda esq
 - **Sala de apuestas**: en algunos pisos hay una sala con una tragaperras y una ruleta. Se juega con monedas del juego (o con un corazón, si vas sin blanca) y lo mismo te sale un 777 que una emboscada.
 - **Raros y élites**: algunos enemigos salen con un modificador (Veloz, Blindado, Explosivo, Divisor...) y los élites con dos, nombre propio y mejor botín.
 - **Contrato de la Casa**: cuando ganas con un personaje puedes firmar cláusulas que lo ponen más difícil (un corazón menos, tienda más cara, jefes con más vida...). Cada una suma calor, y el récord de calor se guarda por personaje. Los premios son solo de aspecto: dorsos de carta y un traje de gala.
+- **Desfile de jefes**: al vencer al Dueño por primera vez aparece un modo nuevo, los trece jefes seguidos en orden aleatorio y el Dueño al final. Entre uno y otro, dos corazones y una carta o un objeto a elegir. Puntúa por jefes, golpes y tiempo, con récord por personaje. También en cooperativo.
 - **Mesas por personaje**: cada personaje sube de mesa por su cuenta y lleva una ficha con la más alta que ha ganado.
 - **La cuenta de las cartas**: en cada ciclo se ve lo que suma o multiplica cada carta y el total.
 - **Otra mano**: al morir puedes repetir sin pasar por el menú, y el Dueño del Casino te suelta un comentario según qué te haya matado.

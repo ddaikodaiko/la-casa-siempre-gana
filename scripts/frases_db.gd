@@ -71,6 +71,8 @@ static func contexto_actual(gano: bool) -> Dictionary:
 	var modo := "normal"
 	if Juego.diario:
 		modo = "diario"
+	elif Juego.desfile:
+		modo = "desfile"
 	elif Juego.infinito:
 		modo = "infinito"
 	elif Juego.extremo:
@@ -130,3 +132,195 @@ static func elegir(ctx: Dictionary, vistas: Array, rng: RandomNumberGenerator) -
 
 static func texto(id: String) -> String:
 	return Idioma.t(FRASES[id].texto) if FRASES.has(id) else ""
+
+
+# ---------------------------------------------------------------- la historia del Dueño
+## Lo que dice al empezar cada partida. "si" lleva condiciones, como las frases del final:
+## "partidas_max"/"partidas_min", "personaje", "racha_min", "victorias_min", "modo", "coop", "mesa_min", "contrato".
+const BIENVENIDAS := {
+	"b_primera": {"si": {"partidas_max": 0}, "texto": "PRIMERA VISITA. DEJA EL ABRIGO Y LAS ESPERANZAS EN EL GUARDARROPA."},
+	"b_nuevo_1": {"si": {"partidas_max": 4}, "texto": "TODAVÍA HUELES A CALLE. SE TE PASARÁ."},
+	"b_nuevo_2": {"si": {"partidas_max": 4}, "texto": "NO TOQUES NADA. BUENO, TÓCALO. PARA ESO HAS PAGADO."},
+	"b_diez": {"si": {"partidas_min": 10}, "texto": "DIEZ NOCHES. LA SILLA YA TIENE TU FORMA."},
+	"b_veinte": {"si": {"partidas_min": 20}, "texto": "VEINTE NOCHES. EN COCINA YA SABEN CÓMO TE GUSTA PERDER."},
+	"b_cincuenta": {"si": {"partidas_min": 50}, "texto": "CINCUENTA NOCHES. HAY CAMAREROS QUE LLEVAN MENOS."},
+	"b_cien": {"si": {"partidas_min": 100}, "texto": "CIEN NOCHES. ESO YA NO ES AFICIÓN: ES MOBILIARIO."},
+	"b_tahur": {"si": {"personaje": "tahur"}, "texto": "UN TAHÚR. LAS MANGAS, DONDE YO LAS VEA."},
+	"b_tahur_2": {"si": {"personaje": "tahur"}, "texto": "LAS CARTAS TE HAN ECHADO DE MENOS. YO, NO TANTO."},
+	"b_borracho": {"si": {"personaje": "borracho"}, "texto": "EL BAR CIERRA A LAS SEIS. TÚ, POR LO VISTO, NUNCA."},
+	"b_borracho_2": {"si": {"personaje": "borracho"}, "texto": "TE HE FIADO TANTAS COPAS QUE YA ERES UNA INVERSIÓN."},
+	"b_crupier": {"si": {"personaje": "crupier"}, "texto": "TRABAJABAS PARA MÍ. LA CAJA TODAVÍA ECHA CUENTAS."},
+	"b_crupier_2": {"si": {"personaje": "crupier"}, "texto": "SABES REPARTIR. HOY APRENDERÁS A RECIBIR."},
+	"b_heredera": {"si": {"personaje": "heredera"}, "texto": "SU FORTUNA TIENE MEJOR ASPECTO QUE SU FUTURO, SEÑORITA."},
+	"b_heredera_2": {"si": {"personaje": "heredera"}, "texto": "AQUÍ LOS APELLIDOS SE APUESTAN COMO TODO LO DEMÁS."},
+	"b_mago": {"si": {"personaje": "mago"}, "texto": "UN ILUSIONISTA. YO TAMBIÉN HAGO DESAPARECER COSAS."},
+	"b_mago_2": {"si": {"personaje": "mago"}, "texto": "NADA POR AQUÍ, NADA POR ALLÁ. ASÍ SE SALE DE MI CASA."},
+	"b_gorila": {"si": {"personaje": "guarda"}, "texto": "EN LA PUERTA DABAS MIEDO. DENTRO, YA VEREMOS."},
+	"b_gorila_2": {"si": {"personaje": "guarda"}, "texto": "NADIE ENTRA SIN PAGAR. TAMPOCO QUIEN COBRABA LA ENTRADA."},
+	"b_racha_2": {"si": {"racha_min": 2}, "texto": "DOS MANOS MALAS. LA TERCERA TAMPOCO PROMETE."},
+	"b_racha_4": {"si": {"racha_min": 4}, "texto": "SIGUES VOLVIENDO. ES LO QUE MÁS ADMIRO EN UN CLIENTE."},
+	"b_racha_7": {"si": {"racha_min": 7}, "texto": "SIETE SEGUIDAS. HE MANDADO BORDAR TU NOMBRE EN EL TAPETE."},
+	"b_racha_10": {"si": {"racha_min": 10}, "texto": "YA NO TE COBRO LA ENTRADA. ME DA APURO."},
+	"b_gano": {"si": {"victorias_min": 1}, "texto": "YA ME GANASTE UNA VEZ. SIÉNTATE DONDE PUEDA VERTE."},
+	"b_gano_3": {"si": {"victorias_min": 3}, "texto": "LA SUERTE SE HA ENCARIÑADO CONTIGO. LE HE BAJADO EL SUELDO."},
+	"b_gano_10": {"si": {"victorias_min": 10}, "texto": "DIEZ VECES ME HAS GANADO. Y SIGUES ENTRANDO. PIÉNSALO."},
+	"b_extremo": {"si": {"modo": "extremo"}, "texto": "UN SOLO CORAZÓN. QUÉ ROMÁNTICO, Y QUÉ BREVE."},
+	"b_extremo_2": {"si": {"modo": "extremo"}, "texto": "SIN TIENDA Y SIN RED. VOY PIDIENDO UNA ESCOBA."},
+	"b_diario": {"si": {"modo": "diario"}, "texto": "LA MESA DE HOY ES IGUAL PARA TODOS. EL RESULTADO, NO."},
+	"b_diario_2": {"si": {"modo": "diario"}, "texto": "UNA OPORTUNIDAD AL DÍA. A MÍ ME SOBRAN TODAS."},
+	"b_coop": {"si": {"coop": true}, "texto": "SOIS DOS. REPARTIR LAS GANANCIAS SERÁ FÁCIL: NO HABRÁ."},
+	"b_coop_2": {"si": {"coop": true}, "texto": "UNO JUEGA Y EL OTRO PAGA. YA DESCUBRIRÉIS QUIÉN ES QUIÉN."},
+	"b_coop_3": {"si": {"coop": true}, "texto": "LA AMISTAD ES UNA COSA PRECIOSA. AQUÍ LA ACEPTAMOS COMO AVAL."},
+	"b_mesa": {"si": {"mesa_min": 2}, "texto": "MESA DIFÍCIL. ALGUIEN TE HA DICHO QUE SABÍAS JUGAR."},
+	"b_mesa_oro": {"si": {"mesa_min": 4}, "texto": "MESA DE ORO. AQUÍ HASTA LA CENIZA SE COBRA AL PESO."},
+	"b_contrato": {"si": {"contrato": true}, "texto": "HAS FIRMADO SIN LEER. EL TIPO DE CLIENTE QUE ME GUSTA."},
+	"b_1": {"si": {}, "texto": "BUENAS NOCHES. LA CASA PAGA LA LUZ. TÚ, TODO LO DEMÁS."},
+	"b_2": {"si": {}, "texto": "LA ORQUESTA TOCA MÁS FUERTE CUANDO ALGUIEN PIERDE. YA LA OIRÁS."},
+	"b_3": {"si": {}, "texto": "FUERA LLUEVE. AQUÍ SIEMPRE HACE BUEN TIEMPO PARA PERDER."},
+	"b_4": {"si": {}, "texto": "LAS REGLAS SON SENCILLAS. LAS EXCEPCIONES SON MÍAS."},
+	"b_5": {"si": {}, "texto": "CADA CARTA TIENE UN PRECIO. ALGUNAS HASTA LO LLEVAN ESCRITO."},
+	"b_6": {"si": {}, "texto": "HE VISTO ENTRAR MUCHAS CARAS COMO ESA. SALIR, NINGUNA."},
+	"b_7": {"si": {}, "texto": "EL RELOJ DEL SALÓN ESTÁ PARADO. NADIE SE HA QUEJADO."},
+	"b_8": {"si": {}, "texto": "LA SUERTE ES UNA EMPLEADA. COBRA POR HORAS."},
+	"b_9": {"si": {}, "texto": "HAY HUMO, HAY MÚSICA Y UN ASIENTO LIBRE. QUÉ CASUALIDAD."},
+	"b_10": {"si": {}, "texto": "POR LA SALIDA NO TE PREOCUPES. NADIE LA USA."},
+	"b_11": {"si": {}, "texto": "LA BARAJA ESTÁ COMPLETA. MI CONCIENCIA, MENOS."},
+	"b_12": {"si": {}, "texto": "HOY LA CASA SE SIENTE GENEROSA. NO LO CONFUNDAS CON BUENA."},
+}
+
+## Tres comentarios por jefe, al caer.
+const TRAS_JEFE := {
+	"pez": ["EL PEZ ROJO LLEVABA AQUÍ MÁS QUE LA PECERA. LO SIENTO POR EL AGUA.", "HAS GANADO A UN PEZ. QUE CONSTE EN ACTA, POR HUMILLANTE QUE SEA.", "COCINA PREGUNTA SI LO QUIERES CON LIMÓN."],
+	"tragaperras": ["LA TRAGAPERRAS HA PAGADO. LLAMARÉ AL TÉCNICO.", "TRES FRUTAS IGUALES. PARA MÍ SIEMPRE FUE UN MAL POSTRE.", "ERA MI EMPLEADA MÁS HONRADA. SOLO ROBABA A LA VISTA."],
+	"ruleta": ["LA BOLA HA CAÍDO DONDE NO DEBÍA. ALGUIEN LO PAGARÁ. TÚ, POR EJEMPLO.", "ROJO, NEGRO... Y TÚ, EN MEDIO, TODAVÍA DE PIE. QUÉ DESCORTÉS.", "ESA RUEDA GIRABA DESDE ANTES DE QUE YO LLEGARA. AHORA HAY SILENCIO."],
+	"baccarat": ["LA MOSCA CRUPIER HA REPARTIDO SU ÚLTIMA MANO. CON LAS SEIS.", "DABA ASCO MIRARLA, PERO NUNCA LLEGÓ TARDE.", "UN MATAMOSCAS HABRÍA SALIDO MÁS BARATO. A LOS DOS."],
+	"blackjack": ["EL REY SE PASÓ DE 21. LE PASA A LOS MEJORES: A MÍ, NUNCA.", "UN REY MENOS. NADIE LLEVARÁ LUTO, PERO ALGUIEN SE QUEDARÁ LA CORONA.", "PIDIÓ CARTA CUANDO TENÍA QUE PLANTARSE. LECCIÓN GRATIS."],
+	"dados": ["LOS DADOS HAN SACADO UN UNO. CADA UNO, EL SUYO.", "ESTABAN LOCOS. ERA SU ÚNICA VIRTUD.", "NO HUBO AZAR. SOLO TÚ, Y UNA MALA EDUCACIÓN ADMIRABLE."],
+	"revolver": ["EL REVÓLVER SE HA QUEDADO SIN BALAS. Y SIN EMPLEO.", "SEIS OPORTUNIDADES TUVO. HAY QUIEN ENTRA CON MENOS.", "LIMPIA LA SALA CON CUIDADO. AÚN HUELE A PÓLVORA Y A SOBERBIA."],
+	"bingo": ["LA BINGO SE HA QUEDADO SIN NÚMEROS QUE CANTAR.", "EL VIEJO PÚBLICO YA NO GRITARÁ. ERAN BUENOS CLIENTES.", "ALGUIEN HA CANTADO LÍNEA. NO ME MIRES A MÍ."],
+	"trilero": ["EL TRILERO MAYOR HA PERDIDO SU PROPIA BOLITA.", "TRES CUBILETES Y NINGUNO DONDE ESCONDERSE. QUÉ IRONÍA.", "ME DEBÍA DINERO. AHORA SE LO DEBE A TU CONCIENCIA."],
+	"cajero": ["LA CAJA REGISTRADORA HA CERRADO EL TURNO. SIN CUADRAR.", "CADA MONEDA QUE LE HAS QUITADO LLEVABA MI NOMBRE. DEVUÉLVELAS ANTES DE IRTE.", "ERA UNA MÁQUINA HONESTA: ROBABA A CUENTA DE OTROS."],
+	"coctelero": ["EL COCTELERO SIRVIÓ SU ÚLTIMA COPA. LA TUYA, POR LO VISTO.", "LE PONÍA DEMASIADO LIMÓN. NUNCA SE LO DIJE. AHORA YA ES TARDE.", "TOMA NOTA DE LA RECETA: UNA PARTE DE SUERTE, DOS DE INSOLENCIA."],
+	"poker": ["EL JUGADOR DE PÓKER NO PUDO DISIMULARLO. A TODOS NOS TRAICIONA ALGO.", "TENÍA UNA BUENA MANO. TÚ, UNA MEJOR MANERA DE MOLESTAR.", "SE ACABÓ EL FAROL. EL RESTO ES SILENCIO Y FICHAS EN EL SUELO."],
+	"dueno": ["ASÍ QUE ESTO ES PERDER. NO ME LO IMAGINABA TAN SILENCIOSO.", "CUIDA LA CASA. TE VA A SOBRAR TIEMPO.", "LA LLAVE PESA MÁS DE LO QUE PARECE. YA LO NOTARÁS."],
+}
+
+## Las tres pistas: el número de partidas jugadas a partir de las que se oye cada una.
+const PISTAS := {
+	5: ["YA QUE VUELVES TANTO, TE CUENTO ALGO. YO TAMBIÉN ENTRÉ POR ESA PUERTA.", "NO CON ESTE TRAJE. CON UN ABRIGO PRESTADO Y TRES FICHAS QUE NO ERAN MÍAS.", "DETRÁS DE LA BARRA HABÍA OTRO DUEÑO. TAMBIÉN SONREÍA SIN MOVER LOS OJOS.", "ESA NOCHE PERDÍ. COMO TÚ. ME DIJE QUE ERA LA ÚLTIMA."],
+	10: ["¿QUIÉN CONSTRUYÓ ESTO? NADIE QUE YO CONOZCA. LO ENCONTRÉ ASÍ, COMO EL ANTERIOR.", "LOS LIBROS DE CUENTAS EMPIEZAN EN LA PÁGINA CUARENTA. LAS DEMÁS LAS ARRANCÓ ALGUIEN.", "LAS FIRMAS CAMBIAN CADA POCOS AÑOS. LA LETRA, CASI NADA.", "HAY UN DETALLE QUE NO ENSEÑO: LA PUERTA PRINCIPAL SE CIERRA POR DENTRO."],
+	20: ["AQUEL DUEÑO DEL QUE TE HABLÉ NO PERDIÓ LA CASA. SE DEJÓ GANAR.", "AQUELLA NOCHE ME REPARTIÓ CUATRO ASES. LE VI LA CARA: ESTABA CANSADO.", "AL LEVANTAR YO LAS CARTAS, SE PUSO EL ABRIGO Y DEJÓ LA LLAVE EN EL TAPETE.", "NO ME FELICITÓ. ME DIO EL PÉSAME. TARDÉ AÑOS EN ENTENDERLO."],
+}
+
+## Al ganar con las tres pistas oídas.
+const FINAL := ["LA PARTIDA HA TERMINADO. LA TUYA, QUIERO DECIR. LA MÍA ACABA AHORA.", "TRES NOCHES TE LO CONTÉ Y TRES NOCHES ME HICISTE CASO A MEDIAS.", "YO FUI EL QUE ENTRÓ. ANTES HUBO OTRO, Y ANTES DE ESE, OTRO MÁS.", "LA CASA NO SE PIERDE. SE HEREDA. Y SIEMPRE LA HEREDA QUIEN GANA.", "POR ESO NINGÚN DUEÑO HA PERDIDO NUNCA. LA CASA SE QUEDA AL GANADOR.", "EL TRAJE TE QUEDARÁ BIEN. TODOS CRECEN UN POCO.", "LA LLAVE ESTÁ EN EL TAPETE. YO ME PONGO EL ABRIGO.", "FUERA LLUEVE, COMO CUANDO LLEGUÉ. HACÍA TANTO QUE NO ME MOJABA.", "UN CONSEJO DE COLEGA: NO DEJES QUE JUEGUEN DESPUÉS DE LAS TRES. A ESA HORA DAN PENA.", "BUENAS NOCHES. AHORA LA CASA ERES TÚ."]
+
+
+## Todas las frases de la historia, por id: "b_*" (bienvenida), "j_<jefe>_<n>", "p_<partidas>_<n>" y "f_<n>".
+static func texto_historia(id: String) -> String:
+	var partes := id.split("_")
+	if id.begins_with("b_"):
+		return Idioma.t(BIENVENIDAS[id].texto) if BIENVENIDAS.has(id) else ""
+	if partes.size() == 3 and partes[0] == "j" and TRAS_JEFE.has(partes[1]):
+		var k := int(partes[2])
+		return Idioma.t(TRAS_JEFE[partes[1]][k]) if k >= 0 and k < TRAS_JEFE[partes[1]].size() else ""
+	if partes.size() == 3 and partes[0] == "p" and PISTAS.has(int(partes[1])):
+		var k := int(partes[2])
+		return Idioma.t(PISTAS[int(partes[1])][k]) if k >= 0 and k < PISTAS[int(partes[1])].size() else ""
+	if partes.size() == 2 and partes[0] == "f":
+		var k := int(partes[1])
+		return Idioma.t(FINAL[k]) if k >= 0 and k < FINAL.size() else ""
+	return ""
+
+
+static func ids_pista(n: int) -> Array:
+	return range(PISTAS[n].size()).map(func(k): return "p_%d_%d" % [n, k])
+
+
+static func ids_final() -> Array:
+	return range(FINAL.size()).map(func(k): return "f_%d" % k)
+
+
+## La pista que toca al empezar una partida: la primera que aún no se ha oído y cuya cifra de
+## partidas ya se ha alcanzado. O 0, si no toca ninguna.
+static func pista_pendiente(partidas: int, vistas: Array) -> int:
+	var cifras: Array = PISTAS.keys()
+	cifras.sort()
+	for n in cifras:
+		if partidas >= int(n) and not vistas.has(int(n)):
+			return int(n)
+	return 0
+
+
+static func pistas_completas(vistas: Array) -> bool:
+	return PISTAS.keys().all(func(n): return vistas.has(int(n)))
+
+
+static func cumple_bienvenida(id: String, ctx: Dictionary) -> bool:
+	var si: Dictionary = BIENVENIDAS[id].si
+	for clave in si:
+		match String(clave):
+			"partidas_max":
+				if int(ctx.get("partidas", 0)) > int(si.partidas_max):
+					return false
+			"partidas_min":
+				if int(ctx.get("partidas", 0)) < int(si.partidas_min):
+					return false
+			"personaje":
+				if ctx.get("personaje", "") != si.personaje:
+					return false
+			"racha_min":
+				if int(ctx.get("racha", 0)) < int(si.racha_min):
+					return false
+			"victorias_min":
+				if int(ctx.get("victorias", 0)) < int(si.victorias_min):
+					return false
+			"mesa_min":
+				if int(ctx.get("mesa", 0)) < int(si.mesa_min):
+					return false
+			"modo":
+				if ctx.get("modo", "") != si.modo:
+					return false
+			"coop":
+				if not bool(ctx.get("coop", false)):
+					return false
+			"contrato":
+				if not bool(ctx.get("contrato", false)):
+					return false
+	return true
+
+
+## La bienvenida: primero las no vistas; entre ellas, las de más condiciones (las más concretas).
+static func elegir_bienvenida(ctx: Dictionary, vistas: Array, rng: RandomNumberGenerator) -> String:
+	var validas: Array = BIENVENIDAS.keys().filter(func(id): return cumple_bienvenida(id, ctx))
+	if validas.is_empty():
+		return ""
+	var nuevas: Array = validas.filter(func(id): return not vistas.has(id))
+	var bolsa: Array = nuevas if not nuevas.is_empty() else validas
+	var mas := 0
+	for id in bolsa:
+		mas = maxi(mas, BIENVENIDAS[id].si.size())
+	# Las concretas salen más, pero no siempre: las de relleno también tienen su sitio.
+	var top: Array = bolsa.filter(func(id): return BIENVENIDAS[id].si.size() == mas)
+	if mas > 0 and rng.randf() < 0.35:
+		var sueltas: Array = bolsa.filter(func(id): return BIENVENIDAS[id].si.is_empty())
+		if not sueltas.is_empty():
+			top = sueltas
+	return top[rng.randi() % top.size()]
+
+
+## El comentario al caer un jefe, sin repetir los últimos vistos.
+static func elegir_tras_jefe(jefe: String, vistas: Array, rng: RandomNumberGenerator) -> String:
+	if not TRAS_JEFE.has(jefe):
+		return ""
+	var n: int = TRAS_JEFE[jefe].size()
+	var nuevas: Array = range(n).filter(func(k): return not vistas.has("j_%s_%d" % [jefe, k]))
+	var bolsa: Array = nuevas if not nuevas.is_empty() else range(n)
+	return "j_%s_%d" % [jefe, int(bolsa[rng.randi() % bolsa.size()])]
+
+
+static func contexto_bienvenida() -> Dictionary:
+	var modo := "diario" if Juego.diario else "desfile" if Juego.desfile else "extremo" if Juego.extremo else "normal"
+	return {"partidas": Progreso.partidas, "personaje": Juego.personaje, "victorias": Progreso.victorias,
+		"racha": int(Progreso.contadores.get("derrotas_seguidas", 0)), "modo": modo, "coop": Juego.coop,
+		"mesa": Juego.mesa, "contrato": not Juego.contrato.is_empty()}

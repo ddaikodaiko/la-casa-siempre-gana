@@ -1502,6 +1502,24 @@ def objetos_punchy():
     guardar(icono_ordago(), "objetos/ordago.png")
 
 
+def bote():
+    """El Bote: seis montones de fichas, cada uno un poco más alto que el anterior."""
+    frames = []
+    for nivel in range(1, 7):
+        img = lienzo(24, 22)
+        # (x, fichas) de cada columna, de atrás adelante.
+        columnas = [(8, nivel), (2, max(nivel - 1, 0)), (14, max(nivel - 2, 0))]
+        for x, n in columnas:
+            for k in range(n):
+                y = 18 - k * 2 - (0 if x != 8 else 1)
+                color, canto = (("y", "o") if nivel == 6 else (("R", "r"), ("B", "b"), ("m", "g"))[k % 3])
+                rect(img, x, y, 8, 2, canto)
+                rect(img, x + 1, y, 1, 2, "c"); rect(img, x + 6, y, 1, 2, "c")
+                rect(img, x, y - 1, 8, 1, color)
+        frames.append(contorno(img))
+    guardar(hoja(frames), "objetos/bote.png")
+
+
 def objetos():
     cerrado = [
         "................", "................", "..kkkkkkkkkkkk..", ".kooooooooooook.", ".koyyyyyyyyyyok.",
@@ -2055,6 +2073,47 @@ CARTAS_VISUAL.update({
 })
 
 
+# ---------------------------------------------------------------- las cartas que la Crupier roba a los jefes
+def icono_bola_bingo():
+    img = lienzo(12, 12)
+    elipse(img, 6, 6, 5, 5, "R"); elipse(img, 6, 6, 3, 3, "c")
+    texto(img, 5, 4, "9", "k")
+    return contorno(img)
+
+
+ICONOS.update({
+    "jefe_pez": ["............", "....kkkk....", "..kkRRRRkk.k", ".kRRRRRRRRkR", "kRcRRRoRRRRR", "kRkRRoRRoRRR",
+                 "kRRRRRoRRRRR", ".kRRRRRRRRkR", "..kkoooRkk.k", "....kkkk...."],
+    "jefe_tragaperras": ["........kkk.", ".......kRRRk", ".......kRcRk", ".......kRRRk", "........ksk.", "........ksk.",
+                         "........ksk.", ".kkkkkkkksk.", ".kyyyyyyksk.", ".kyooooykk..", ".kyyyyyyk...", ".kkkkkkkk..."],
+    "jefe_ruleta": icono_ficha("G", "R"),
+    "jefe_baccarat": ["............", "....kkkkk...", "..kkBBcBBk..", ".kBBcBBBBBk.", "kBBcBBkBBBk.", "kBcBBBBkBBk.",
+                      "kBBBkBBBBk..", ".kBBBkBBk...", "..kkBBkk....", "....kk......"],
+    "jefe_blackjack": varios_naipes(["A", "K"], ["k", "R"]),
+    "jefe_dados": icono_dado(6, "R", "c"),
+    "jefe_revolver": [".....kk.....", "....kook....", "...kooook...", "...kooook...", "...kooook...", "...kyyyyk...",
+                      "...kycyyk...", "...kycyyk...", "...kycyyk...", "...kyyyyk...", "..koooooook.", "..kkkkkkkk.."],
+    "jefe_bingo": icono_bola_bingo(),
+    "jefe_trilero": ["............", "...kkkkkk...", "...koyyok...", "..kRRRRRRk..", "..kRcRRRRk..", "..kRcRRRRk..",
+                     ".kRRcRRRRRk.", ".kRRRRRRRRk.", ".kRRRRRRRRk.", "kyyyyyyyyyyk", "kkkkkkkkkkkk"],
+    "jefe_cajero": ["............", "kkkkkkkkkkkk", "kssssssssssk", "kskkkkkkkksk", "kskyykyyyksk", "kskoyykoyksk",
+                    "kskkkkkkkksk", "kssssyyssssk", "ksssskkssssk", "kkkkkkkkkkkk"],
+    "jefe_coctelero": [".........kk.", "kkkkkkkkkRk.", "kccccccckRRk", ".kBBBBBBkkk.", "..kBRBBk....", "...kBBk.....",
+                       "....kk......", "....kc......", "....kc......", "..kkkkkk....", "..kcccck....", "..kkkkkk...."],
+    "jefe_poker": ["..kkkkkkkk..", ".kcccccccck.", ".kckkcckkck.", ".kcccccccck.", ".kccccccsck.", ".kcccccccck.",
+                   ".kckkkkkkck.", ".kcccccccck.", ".kcccccccck.", "..kkkkkkkk.."],
+    "jefe_dueno": ["............", ".kkkkkkkkkk.", ".kcccccccck.", ".kccccycyck.", ".kcccycyyck.", ".kcyycyccck.",
+                   ".kyccycycck.", ".kcycycyyck.", ".kcccccccck.", ".kcoooooock.", ".kkkkkkkkkk."],
+})
+CARTAS_VISUAL.update({
+    "jefe_pez": ("ataque", 2, "7"), "jefe_tragaperras": ("mult", 2, "X2.5"), "jefe_ruleta": ("ataque", 2, "6"),
+    "jefe_baccarat": ("mod", 2, "+2"), "jefe_blackjack": ("mult", 2, "X5"), "jefe_dados": ("ataque", 2, "8"),
+    "jefe_revolver": ("ataque", 2, "12"), "jefe_bingo": ("ataque", 2, "7"), "jefe_trilero": ("mod", 2, "X2"),
+    "jefe_cajero": ("mult", 2, "X+"), "jefe_coctelero": ("ataque", 2, "9"), "jefe_poker": ("mult", 2, "X4"),
+    "jefe_dueno": ("mult", 2, "X4"),
+})
+
+
 def cartas():
     for id_carta, (tipo, rareza, etiqueta) in CARTAS_VISUAL.items():
         claro, oscuro = ESTILO_CARTA[tipo]
@@ -2408,6 +2467,7 @@ def main():
     proyectiles(); objetos(); baldosas(); cartas(); pasivos(); eventos(); icono_app()
     efectos_punchy(); objetos_punchy(); efectos_ronda2()
     sala_apuestas()
+    bote()
 
 
 if __name__ == "__main__":

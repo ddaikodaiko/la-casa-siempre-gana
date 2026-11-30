@@ -2,7 +2,9 @@
 
 Los cinco agentes Opus se lanzaron y el límite de uso los cortó antes de que escribieran código útil. Los prompts quedan aquí para relanzarlos en frío.
 
-## 1. Personajes con regla propia
+## 1. Personajes con regla propia (HECHO)
+Decisiones: en pareja cada uno lleva su regla. La "carta trampa" del Ilusionista es un Comodín inicial, y además puede llevar una copia más de cada carta. El Borracho solo bebe durante los combates. La Heredera paga cada golpe con 5 monedas (con las 8 de antes y sin ingresos por bajas, el bot no salía del piso 1); en extremo e imposible esa parte no se aplica (un golpe sigue siendo el final). La carta que la Crupier roba espera en la sala del jefe hasta que la coge.
+
 Dar a cada uno de los seis personajes una regla única y memorable, no solo un mazo distinto:
 - **El Tahúr:** cada 10 bajas seguidas sin recibir golpe, el próximo ciclo dobla el daño. Al recibir golpe se reinicia.
 - **El Borracho:** pierde una moneda cada 2 s pero las bajas dan +50 % de oro. Si llega a 0, deja de perder pero las cartas van un 10 % más lentas.
@@ -22,7 +24,9 @@ Archivos principales: `scripts/combo.gd`, `motor_cartas.gd`, `main.gd`, `selecto
 
 Precio: +50 % por edición. Rarezas en la tienda: Normal 70 %, Foil 11 %, Holo 9 %, Policromo 7 %, Negativo 3 %.
 
-## 3. Narrativa del Dueño
+## 3. Narrativa del Dueño (HECHO)
+Decisiones: la historia (quien gana a la casa pasa a ser el siguiente Dueño) son tres pistas y un epílogo, unas 270 palabras en vez de 400-600 para que quepan en el rótulo sin cansar. Las pistas no salen en el reto diario ni en el desfile. El rótulo no para la partida y se calla si empieza una pelea; se salta con Intro, con interactuar en el mando o tocándolo. Lo visto va en `Progreso.vistos` en vez de en un `frases_vistas` nuevo. El epílogo lo ve quien lleva la partida; el invitado online ve el final de siempre.
+
 Ampliar `scripts/frases_db.gd`:
 - 40+ frases de bienvenida al empezar cada partida, según partidas totales, personaje, racha, modo.
 - 3-5 frases propias por cada uno de los 13 jefes al vencerlos.
@@ -31,7 +35,9 @@ Ampliar `scripts/frases_db.gd`:
 
 Historia en 400-600 palabras, cínica, humor seco, estilo noir años 20, sin palabrotas ni marcas. Progreso: `Progreso.frases_vistas`. UI: rótulo bajo con retrato del Dueño, saltable con tecla/botón.
 
-## 4. Boss Rush
+## 4. Boss Rush (HECHO: "desfile de jefes")
+Decisiones: antes del primer jefe hay una antesala con una carta y un objeto, porque solo con las cartas iniciales no se llegaba a nada (el bot caía siempre en el primer jefe). El piso, y con él la vida de los jefes, sube de 1 a 3 en vez de a 5. En el suelo salen a la vez la carta (de tres) y los dos objetos, y coger una cosa retira las demás. En pareja, un respiro para cada uno. La puntuación es 1000 por jefe, -100 por golpe y, al ganar, 5000 más 5 por cada segundo por debajo de media hora. El récord lo guarda quien lleva la partida: el invitado online no sabe los golpes ni el tiempo exactos y ve el marcador sin puntos.
+
 13 jefes seguidos, con "respiro" entre jefes (una de 3 cartas o uno de 2 objetos). Cura de 2 corazones entre jefes. Vida de jefes ×1.4. Dueño siempre al final. Orden aleatorio.
 
 Desbloqueo: al vencer al Dueño por primera vez. Antes NO aparece (no solo bloqueado).
@@ -40,7 +46,9 @@ Modo propio, no combina con extremo/imposible/infinito/Contrato. Puntuación por
 
 Archivos: `scripts/main.gd`, `scripts/juego.gd`, `scripts/menu.gd`, `scripts/seleccion.gd`, `scripts/progreso.gd`.
 
-## 5. Logros secretos
+## 5. Logros secretos (HECHO)
+Diferencias con lo escrito: "Deuda saldada" pide 120 (200 exigía encontrar cuatro prestamistas en una partida) y "Mano vacía" pide llegar al Dueño con dos cartas o menos (a cero no se puede: siempre queda un ataque).
+
 12 logros nuevos con `"secreto": true` en `scripts/logros_db.gd`. Hasta desbloquearlos: silueta y "???". Rótulo propio "LOGRO SECRETO" en color oro oscuro.
 
 Ideas:

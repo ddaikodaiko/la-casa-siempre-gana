@@ -104,6 +104,8 @@ func danar(e: Enemigo, dano: float, retroceso: Vector2, color := Color8(247, 236
 		dano *= 1.0 + Juego.cierre
 	dano = e.reducir_dano(dano, retroceso)  # blindaje y escudo de los raros y élites
 	e.aplicar_golpe(dano, retroceso)
+	if dueno >= 0:
+		e.golpeado_por = dueno
 	Sonido.tocar("golpe", randf_range(0.85, 1.2), -5.0)
 	danio_hecho.emit(e.position + Vector2(0, -8), dano, color)
 	if e.vida <= 0.0:
@@ -247,6 +249,7 @@ func _retirar_muertos() -> void:
 		if e.muerto:
 			enemigos.remove_at(i)
 			Juego.enemigos_eliminados += 1
+			Juego.anotar_baja(e.golpeado_por)
 			Sonido.tocar("muerte", randf_range(0.85, 1.2), -4.0)
 			e.al_morir(self)
 			if e.rango > 0:

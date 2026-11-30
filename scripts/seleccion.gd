@@ -2,7 +2,7 @@ class_name Seleccion
 extends Control
 ## Elegir personaje y mesa antes de empezar.
 
-signal elegido(personaje: String, mesa: int, extremo: bool, imposible: bool)
+signal elegido(personaje: String, mesa: int, extremo: bool, imposible: bool, desfile: bool)
 signal atras
 
 const COLOR_CREMA := Color8(247, 236, 210)
@@ -21,7 +21,7 @@ var _ids: Array = []
 var _texturas := {}
 var _indice := 0
 var _mesa := 0
-var _modo := 0  # 0: normal, 1: extremo, 2: imposible
+var _modo := 0  # 0: normal, 1: extremo, 2: imposible, 3: desfile de jefes
 var _t := 0.0
 var _mesa_deseada := 0  # la última que eligió el jugador: al cambiar de personaje se recorta
 
@@ -63,7 +63,7 @@ func _empezar() -> void:
 		return
 	Sonido.tocar("clic")
 	visible = false
-	elegido.emit(id, _mesa, _modo == 1, _modo == 2)
+	elegido.emit(id, _mesa, _modo == 1, _modo == 2, _modo == 3)
 
 
 func _volver() -> void:
@@ -73,11 +73,13 @@ func _volver() -> void:
 
 
 func _cambiar_extremo() -> void:
-	_modo = (_modo + 1) % 3
+	_modo = (_modo + 1) % (4 if Progreso.desfile_abierto() else 3)
 	Sonido.tocar("mult" if _modo > 0 else "clic")
 
 
 func _cambiar_mesa(sentido: int) -> void:
+	if _modo == 3:
+		return  # el desfile se juega siempre en la misma mesa
 	_mesa = wrapi(_mesa + sentido, 0, Progreso.mesa_elegible(_ids[_indice]) + 1)
 	_mesa_deseada = _mesa
 	Sonido.tocar("mover")
@@ -157,14 +159,22 @@ func _draw() -> void:
 	for i in _ids.size():
 		_dibujar_personaje(i)
 	var mesa: Dictionary = PersonajesDB.MESAS[_mesa]
-	_centrado(Juego.fuente_grande, 16, Idioma.t(mesa.nombre).to_upper(), 214, 212, 254, COLOR_ORO)
-	_centrado(Juego.fuente_grande, 16, "<", FLECHA_IZQ.position.x, FLECHA_IZQ.size.x, 254, COLOR_CREMA)
-	_centrado(Juego.fuente_grande, 16, ">", FLECHA_DER.position.x, FLECHA_DER.size.x, 254, COLOR_CREMA)
+	if _modo == 3:
+		_centrado(Juego.fuente_grande, 16, Idioma.t("DESFILE DE JEFES"), 164, 312, 254, COLOR_ORO)
+	else:
+		_centrado(Juego.fuente_grande, 16, Idioma.t(mesa.nombre).to_upper(), 214, 212, 254, COLOR_ORO)
+		_centrado(Juego.fuente_grande, 16, "<", FLECHA_IZQ.position.x, FLECHA_IZQ.size.x, 254, COLOR_CREMA)
+		_centrado(Juego.fuente_grande, 16, ">", FLECHA_DER.position.x, FLECHA_DER.size.x, 254, COLOR_CREMA)
 	var explicacion: String = Idioma.t("COMO EL EXTREMO, PERO CON DOS RANURAS Y SIN SALAS DE TESORO.") if _modo == 2 else Idioma.t("UN GOLPE Y A CASA. SIN TIENDA. JEFES CON EL TRIPLE DE VIDA.") if _modo == 1 else Idioma.t(mesa.desc)
+	if _modo == 3:
+		explicacion = Idioma.t("LOS TRECE JEFES SEGUIDOS. ENTRE UNO Y OTRO, UNA CARTA O UN OBJETO.")
+		var record := Progreso.desfile_record(_ids[_indice])
+		if record > 0:
+			explicacion += "  " + Idioma.t("RÉCORD: %d") % record
 	_centrado(Juego.fuente, 8, explicacion, 0, 640, 275, COLOR_ROJO_CLARO if _modo > 0 else COLOR_GRIS)
 	draw_rect(CAJA_EXTREMO, Color8(143, 35, 64) if _modo > 0 else Color8(42, 31, 61))
 	draw_rect(CAJA_EXTREMO, COLOR_ROJO_CLARO, false, 1.0)
-	var estado := Idioma.t(["NORMAL", "EXTREMO", "IMPOSIBLE"][_modo])
+	var estado := Idioma.t(["NORMAL", "EXTREMO", "IMPOSIBLE", "DESFILE"][_modo])
 	if Mando.activo:
 		estado += "  (%s)" % Mando.nombre_boton(JOY_BUTTON_X)
 	_centrado(Juego.fuente, 8, Idioma.t("MODO: %s") % estado, CAJA_EXTREMO.position.x, CAJA_EXTREMO.size.x, 293, COLOR_CREMA)

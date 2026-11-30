@@ -169,7 +169,51 @@ const CARTAS := {
 		"desc": "x3 si has hecho una voltereta en los últimos 2 segundos."},
 	"ordago": {"nombre": "Órdago", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "mult": "ordago", "valor": 1.0,
 		"desc": "x1 más x1 por cada órdago que guardes sin gastar."},
+
+	# ---- Las de los jefes: solo las consigue la Crupier, robándoselas al vencerlos. No salen en
+	# tiendas, tesoros ni colección. "como" es el ataque al que se parecen (efecto y sonido).
+	"jefe_pez": {"nombre": "Escama Roja", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "pez", "como": "bola", "dano": 7.0, "n": 2, "rebote": 4,
+		"desc": "Dos bolas que rebotan entre los enemigos."},
+	"jefe_tragaperras": {"nombre": "Palanca Trucada", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "jefe": "tragaperras", "mult": "fijo", "valor": 2.5,
+		"desc": "x2.5 a todo lo que tiene a la izquierda."},
+	"jefe_ruleta": {"nombre": "Cilindro Robado", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "ruleta", "como": "ruleta_gira", "dano": 6.0, "n": 3,
+		"desc": "Tres ruletas que giran a tu alrededor."},
+	"jefe_baccarat": {"nombre": "Ala de Mosca", "tipo": Tipo.MODIFICADOR, "rareza": 2, "jefe": "baccarat", "mod": "n", "valor": 2,
+		"desc": "El siguiente ataque lanza 2 más."},
+	"jefe_blackjack": {"nombre": "Veintiuno", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "jefe": "blackjack", "mult": "tres_ataques", "valor": 5.0,
+		"desc": "x5 si a su izquierda hay exactamente tres ataques."},
+	"jefe_dados": {"nombre": "Dados Cargados", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "dados", "como": "dados", "dano": 8.0, "n": 3, "azar": true,
+		"desc": "Tres dados: de la cuarta parte a casi el doble de daño."},
+	"jefe_revolver": {"nombre": "La Sexta Bala", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "revolver", "como": "ruleta_rusa", "dano": 12.0, "n": 1,
+		"desc": "Una de cada seis veces hace x6 de daño."},
+	"jefe_bingo": {"nombre": "Bombo del Bingo", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "bingo", "como": "lluvia", "dano": 7.0, "n": 6, "radio": 24.0,
+		"desc": "Llueven seis bolas sobre los enemigos."},
+	"jefe_trilero": {"nombre": "Cubilete Vacío", "tipo": Tipo.MODIFICADOR, "rareza": 2, "jefe": "trilero", "mod": "pct", "valor": 1.0,
+		"desc": "El siguiente ataque hace el doble de daño."},
+	"jefe_cajero": {"nombre": "Cajón de la Caja", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "jefe": "cajero", "mult": "hucha", "valor": 0.5,
+		"desc": "+x0.5 por cada 10 monedas que tengas."},
+	"jefe_coctelero": {"nombre": "Combinado de la Casa", "tipo": Tipo.ATAQUE, "rareza": 2, "jefe": "coctelero", "como": "molotov", "dano": 9.0, "n": 2, "quema": 1,
+		"desc": "Dos cócteles que dejan el suelo ardiendo."},
+	"jefe_poker": {"nombre": "Cara de Póker", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "jefe": "poker", "mult": "iguales", "cuantas": 2, "valor": 4.0,
+		"desc": "x4 si a su izquierda hay dos cartas iguales."},
+	"jefe_dueno": {"nombre": "Firma del Dueño", "tipo": Tipo.MULTIPLICADOR, "rareza": 2, "jefe": "dueno", "mult": "fijo", "valor": 4.0,
+		"desc": "x4 a todo lo que tiene a la izquierda."},
 }
+
+
+## Las que se roban a los jefes: fuera de la baraja normal.
+static func es_de_jefe(id: String) -> bool:
+	return CARTAS.has(id) and CARTAS[id].has("jefe")
+
+
+## Todas menos las de los jefes: lo que sale en el juego, se desbloquea y se colecciona.
+static func baraja() -> Array:
+	return CARTAS.keys().filter(func(id): return not es_de_jefe(id))
+
+
+## La carta única de ese jefe, o "".
+static func carta_de_jefe(jefe: String) -> String:
+	return "jefe_" + jefe if es_de_jefe("jefe_" + jefe) else ""
 
 
 static func nombre(id: String) -> String:

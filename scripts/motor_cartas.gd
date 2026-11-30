@@ -11,6 +11,8 @@ const DURACION_CICLO := 0.62
 const HUECO_MAX := 0.07
 const REPARTO := 0.4  # lo que pueden ocupar los huecos entre cartas en un ciclo
 const ESPERA_MIN := 0.1
+const SEDIENTO := 1.1  # el Borracho sin monedas
+const MATEMATICAS := 25.0  # el logro secreto: lo que hay que multiplicar un ciclo
 
 var ataques: Ataques
 var activo := false
@@ -32,7 +34,8 @@ func parar() -> void:
 
 ## La Fiebre acelera el ciclo un 15 % por nivel (y el desatado, x1,5), encima de los objetos.
 func _duracion_ciclo() -> float:
-	return DURACION_CICLO / (1.0 + Juego.stat("ciclo", maxi(indice, 0))) / Juego.factor_fiebre()
+	var f := maxi(indice, 0)
+	return DURACION_CICLO / (1.0 + Juego.stat("ciclo", f)) / Juego.factor_fiebre() * (SEDIENTO if Juego.sediento(f) else 1.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -64,6 +67,11 @@ func _nuevo_ciclo() -> void:
 	plan["record"] = Juego.mejor_combo > 0.0 and roundi(plan.total) > roundi(Juego.mejor_combo)
 	plan["duracion"] = _duracion_ciclo()
 	Juego.mejor_combo = maxf(Juego.mejor_combo, plan.total)
+	if multiplicador(plan) >= MATEMATICAS:
+		Juego.marcar_logro("matematicas")
+	if Juego.mano_doble(f) and not plan.ataques.is_empty():
+		plan["doble"] = true
+		Juego.reiniciar_bajas(f)
 	if plan.coste > 0:
 		Juego.gastar_oro(mini(plan.coste, Juego.oro_de(f)), f)
 	ciclo_empezado.emit(plan)
@@ -75,3 +83,12 @@ func _nuevo_ciclo() -> void:
 	_espera = 0.0
 	if _cola.is_empty():
 		_espera = _duracion_ciclo()
+
+
+## Lo que multiplica un ciclo entero: el producto de sus multiplicadores.
+static func multiplicador(plan: Dictionary) -> float:
+	var total := 1.0
+	for paso in plan.pasos:
+		if String(paso.get("aporte", "")) == "mult":
+			total *= float(paso.get("valor", 1.0))
+	return total

@@ -34,7 +34,7 @@ create table if not exists public.versiones (
 	activa boolean not null default true,
 	creada timestamptz not null default now()
 );
-insert into public.versiones (version) values ('2.3') on conflict do nothing;
+insert into public.versiones (version) values ('2.3'), ('2.4') on conflict do nothing;
 
 -- Una cuenta anónima por dispositivo. No se guarda ni el identificador del dispositivo
 -- ni el token: solo su huella (sha256), así una filtración de la base no da acceso.

@@ -32,6 +32,12 @@ static func generar(azar: RandomNumberGenerator, cuantas := 11) -> Dictionary:
 	return {}
 
 
+## El desfile de jefes: una sola sala, la del jefe, sin puertas.
+static func solo_jefe(azar: RandomNumberGenerator, antesala := false) -> Dictionary:
+	return {INICIO: {"pos": INICIO, "tipo": Tipo.INICIO if antesala else Tipo.JEFE, "limpia": antesala, "visitada": false,
+		"semilla": azar.randi(), "tienda": [], "cofre_abierto": false}}
+
+
 static func _hacer_celdas(azar: RandomNumberGenerator, cuantas: int) -> Dictionary:
 	var celdas := {INICIO: true}
 	var frontera: Array = [INICIO]
