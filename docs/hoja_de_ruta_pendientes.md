@@ -24,7 +24,9 @@ Archivos principales: `scripts/combo.gd`, `motor_cartas.gd`, `main.gd`, `selecto
 
 Precio: +50 % por edición. Rarezas en la tienda: Normal 70 %, Foil 11 %, Holo 9 %, Policromo 7 %, Negativo 3 %.
 
-## 3. Narrativa del Dueño
+## 3. Narrativa del Dueño (HECHO)
+Decisiones: la historia (quien gana a la casa pasa a ser el siguiente Dueño) son tres pistas y un epílogo, unas 270 palabras en vez de 400-600 para que quepan en el rótulo sin cansar. Las pistas no salen en el reto diario ni en el desfile. El rótulo no para la partida y se calla si empieza una pelea; se salta con Intro, con interactuar en el mando o tocándolo. Lo visto va en `Progreso.vistos` en vez de en un `frases_vistas` nuevo. El epílogo lo ve quien lleva la partida; el invitado online ve el final de siempre.
+
 Ampliar `scripts/frases_db.gd`:
 - 40+ frases de bienvenida al empezar cada partida, según partidas totales, personaje, racha, modo.
 - 3-5 frases propias por cada uno de los 13 jefes al vencerlos.

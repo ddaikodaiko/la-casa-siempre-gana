@@ -23,6 +23,7 @@ const Y_BOTONES := 334.0
 const COLOR_DUENO := Color8(232, 160, 190)  # la voz del Dueño, en otro color
 
 var _gano := false
+var _historia := false  # con las tres pistas oídas, el final es otro
 var _opcion := 0
 var _t := 0.0
 var _inicio_datos := 0.4
@@ -53,8 +54,9 @@ func _ready() -> void:
 	_tex_dueno = load("res://assets/personajes/dueno_retrato.png")
 
 
-func mostrar_final(gano: bool) -> void:
+func mostrar_final(gano: bool, historia := false) -> void:
 	_gano = gano
+	_historia = gano and historia
 	_opcion = 0
 	_t = 0.0
 	_sonados.clear()
@@ -380,7 +382,7 @@ func _dibujar_rodillos() -> void:
 
 
 func _dibujar_titulo() -> void:
-	var titulo := Idioma.t("HAS DESBANCADO A LA CASA") if _gano else Idioma.t("LA CASA GANA")
+	var titulo := Idioma.t("LA CASA ERES TÚ") if _historia else Idioma.t("HAS DESBANCADO A LA CASA") if _gano else Idioma.t("LA CASA GANA")
 	var ancho := Juego.fuente_grande.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 2.0
 	var origen := Vector2(320.0 - ancho * 0.5, 46.0)
 	var principal := COLOR_ORO if _gano else COLOR_ROJO

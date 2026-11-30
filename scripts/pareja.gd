@@ -42,6 +42,7 @@ const VIBRAR := 11  # [_, [débil, fuerte, segundos]]
 const CICLO := 12  # [_, plan, fila]
 const PASO := 13  # [_, paso, fila]
 const CICLO_FIN := 14  # [_, fila]
+const DUENO := 15  # [_, [ids de frases del Dueño]]
 
 ## Lo que puede llegar en cada efecto del jugo (Jugo.REENVIABLES), argumento a argumento: su
 ## tipo y, si es un número o un texto, entre qué valores. Lo de fuera de rango se acota, así
@@ -974,6 +975,10 @@ func _aplicar_evento(ev: Variant) -> void:
 		CARTEL:
 			if ev.size() >= 3 and ev[1] is String and ev[2] is String:
 				p.mostrar_cartel(ev[1], ev[2])
+		DUENO:
+			if ev.size() >= 2 and ev[1] is Array and ev[1].size() <= 12 \
+					and ev[1].all(func(id): return id is String and FrasesDB.texto_historia(id) != ""):
+				p._rotulo.decir(ev[1])
 		VIBRAR:
 			if ev.size() >= 2 and ev[1] is Array and ev[1].size() >= 3:
 				Mando.vibrar([clampf(float(ev[1][0]), 0.0, 1.0), clampf(float(ev[1][1]), 0.0, 1.0), clampf(float(ev[1][2]), 0.0, 1.0)])

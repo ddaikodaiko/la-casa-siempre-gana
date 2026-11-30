@@ -144,6 +144,8 @@ var _seleccion: Seleccion
 var _coleccion: Coleccion
 var _panel: PanelEvento
 var _tactiles: ControlesTactiles
+var _rotulo: RotuloDueno
+var _epilogo: Epilogo
 var _logros: PantallaLogros
 var _reto: PantallaReto
 var _online: Online  # la tabla mundial; sin online.cfg no hace nada ni se ve
@@ -243,7 +245,12 @@ func _crear_pantallas_extra() -> void:
 	add_child(_online)
 	_reto.online = _online
 	_crear_online()
-	for pantalla in [_tactiles, _panel, _seleccion, _coleccion, _logros, _reto, _sala_online]:
+	_rotulo = RotuloDueno.new()
+	$UI.add_child(_rotulo)
+	$UI.move_child(_rotulo, _cartel.get_index())
+	_epilogo = Epilogo.new()
+	_epilogo.terminado.connect(func() -> void: _pantalla.mostrar_final(true, true))
+	for pantalla in [_epilogo, _tactiles, _panel, _seleccion, _coleccion, _logros, _reto, _sala_online]:
 		$UI.add_child(pantalla)
 	$UI.move_child(_tactiles, _menu.get_index())
 	_menu.jugar.connect(_seleccion.abrir)
@@ -391,6 +398,9 @@ func _input(evento: InputEvent) -> void:
 	if not _espera_j2.is_empty():
 		_mirar_espera_j2(evento)
 		return
+	if not get_tree().paused and _rotulo.evento(evento):
+		get_viewport().set_input_as_handled()
+		return
 	if Juego.coop:
 		_filtrar_panel(evento)
 
@@ -496,6 +506,45 @@ func _arrancar() -> void:
 	_prob_carta = 0.55
 	_generar_piso()
 	get_tree().paused = false
+	_saludar()
+
+
+## Al empezar, el Dueño saluda. A las 5, 10 y 20 partidas, en vez de saludar cuenta una pista de
+## su historia (una por partida, y solo en las de verdad: ni en el reto ni en el desfile).
+func _saludar() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var pista := 0
+	if not Juego.diario and not Juego.desfile:
+		pista = FrasesDB.pista_pendiente(Progreso.partidas, Progreso.vistos.get("pistas", []))
+	if pista > 0:
+		_decir(FrasesDB.ids_pista(pista))
+		Progreso.vistos["pistas"] = (Progreso.vistos.get("pistas", []) as Array) + [pista]
+		Progreso.guardar()
+		return
+	var id := FrasesDB.elegir_bienvenida(FrasesDB.contexto_bienvenida(), Progreso.vistos.get("bienvenidas", []), rng)
+	if id == "":
+		return
+	_decir([id])
+	if Progreso.ver("bienvenidas", id):
+		Progreso.guardar()
+
+
+## Al caer un jefe, el Dueño comenta.
+func _comentar_jefe() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var id := FrasesDB.elegir_tras_jefe(Juego.jefe_del_piso(), Progreso.vistos.get("tras_jefe", []), rng)
+	if id == "":
+		return
+	_decir([id])
+	if Progreso.ver("tras_jefe", id):
+		Progreso.guardar()
+
+
+func _decir(ids: Array) -> void:
+	_rotulo.decir(ids)
+	Pareja.evento([Pareja.DUENO, ids])  # el invitado lo ve en su idioma
 
 
 func _generar_piso() -> void:
@@ -669,6 +718,7 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------ combate
 func _empezar_combate() -> void:
 	en_combate = true
+	_rotulo.callar()
 	_sala.poner_puertas(false)
 	Sonido.tocar("puerta_cierra")
 	# Todo el plan sale de la semilla de la sala: la misma sala trae lo mismo, pase lo que pase antes.
@@ -981,6 +1031,7 @@ func _cobrar_bote(r: Recogible) -> void:
 
 func _empezar_jefe() -> void:
 	en_combate = true
+	_rotulo.callar()
 	_sala.poner_puertas(false)
 	_oleadas = []
 	_sala_t = 0.0
@@ -1047,6 +1098,7 @@ func _terminar_combate() -> void:
 		else:
 			_crear_salida_jefe(true)
 		_robar_al_jefe(true)
+		_comentar_jefe()
 		Sonido.musica("piso")
 		return
 	if actual.tipo == TIPO.APUESTAS:
@@ -2270,6 +2322,10 @@ func _acabar(gano: bool) -> void:
 		else:
 			Progreso.registrar_practica(Juego.fecha_reto, int(resumen.puntos))
 	_pareja.al_acabar(gano)
+	_rotulo.callar()
+	if gano and not Juego.desfile and FrasesDB.pistas_completas(Progreso.vistos.get("pistas", [])):
+		_epilogo.mostrar(FrasesDB.ids_final())  # y al acabar, el marcador
+		return
 	_pantalla.mostrar_final(gano)
 
 
@@ -2842,6 +2898,7 @@ func acabar_espejo(gano: bool, contar := true) -> void:
 		Juego.novedades += Progreso.al_terminar_partida()
 	get_tree().paused = true
 	_aviso.text = ""
+	_rotulo.callar()
 	_pantalla.mostrar_final(gano)
 
 
