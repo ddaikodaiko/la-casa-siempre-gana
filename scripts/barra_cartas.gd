@@ -720,9 +720,11 @@ func _dibujar_info_compacta() -> void:
 		return
 	var lineas := 3 if nombre == "" else 2
 	var alto := 4.0 + (11.0 if nombre != "" else 0.0) + lineas * 12.0
-	draw_rect(Rect2(0, -alto - 2.0, size.x, alto), Color(COLOR_FONDO, 0.92))
-	draw_rect(Rect2(0, -alto - 2.0, size.x, 1), COLOR_MARCO)
-	var y := -alto + 8.0
+	# Por encima de los órdagos y la Fiebre (HUD, 14 px sobre la fila): no los puede tapar.
+	var abajo := -17.0
+	draw_rect(Rect2(0, abajo - alto, size.x, alto), Color(COLOR_FONDO, 0.92))
+	draw_rect(Rect2(0, abajo - alto, size.x, 1), COLOR_MARCO)
+	var y := abajo - alto + 10.0
 	if nombre != "":
 		draw_string(fuente, Vector2(4, y), nombre, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, color_nombre)
 		y += 11.0

@@ -20,6 +20,10 @@ const PRIMERA_OLEADA := 0.05
 # sala (Director). ENTRE_OLEADAS es solo el tope: si tardas más que eso, entra igual.
 const ENTRE_OLEADAS := 4.5
 const CAMPANA_SEG := 1.0  # la Campana: lo que tardan en reaccionar los que nacen
+## Hora de cerrar: los segundos que aguanta la última oleada antes de que la casa se canse, y
+## lo que sube cada segundo el daño que reciben (los vampíricos, además, dejan de curar).
+const CIERRE_ESPERA := 45.0
+const CIERRE_RITMO := 0.06
 const ULTIMOS := 4  # cuando quedan estos y no viene nadie más, se desesperan
 const OLEADA_MINIMO := 0.9  # aunque queden pocos, una oleada no pisa a la anterior antes de esto
 # Nacen cerca de ti, pero antes se marca el sitio en el suelo.
@@ -88,7 +92,6 @@ const VIDA_AL_LIMPIAR := 1  # y si nadie lo levanta, vuelve con medio al limpiar
 ## Cada jugador tiene su inventario: las monedas de enemigo y jefe se reparten por turnos
 ## (cada una es de uno, teñida de su color) y la tienda es entera para cada uno.
 const COOP_MONEDAS_REPARTIDAS := true
-const COOP_TIENDA_ENTERA := true
 
 var jugador: CharacterBody2D
 ## Todos los jugadores: [jugador] o, en cooperativo, [jugador, jugador2]. Horda y Ataques
@@ -118,6 +121,7 @@ var _sala_bajas := 0
 var _golpes_sala := 0
 var _por_nacer: Array = []  # [tiempo, tipo, posición, vida, rango, modificadores] de los que aún se están avisando
 var _sala_t := 0.0  # cronómetro de la propina
+var _cierre_t := 0.0  # lo que lleva la última oleada ya dentro (ver CIERRE_ESPERA)
 var _propina_t := 0.0  # lo que hay para cobrarla; 0 = ya no hay propina
 var _cadena := 0
 var _cadena_t := 0.0
@@ -664,6 +668,8 @@ func _empezar_combate() -> void:
 		mostrar_cartel(Idioma.t(regla.nombre), Idioma.t(regla.desc))
 	_oleada_t = PRIMERA_OLEADA
 	_sala_t = 0.0
+	_cierre_t = 0.0
+	Juego.cierre = 0.0
 	_propina_t = PROPINA_BASE + PROPINA_POR_OLEADA * _oleadas_total
 	if Juego.clausula("propina"):
 		_propina_t *= 0.6
@@ -734,11 +740,27 @@ func _actualizar_combate(delta: float) -> void:
 		_oleada_t = ENTRE_OLEADAS
 		_oleada_base = _horda.enemigos.size() + _por_nacer.size()
 		return
+	_contar_cierre(delta)
 	if _oleadas.is_empty() and vivos == 0:
 		_terminar_combate()
 	elif _oleadas.is_empty() and _por_nacer.is_empty() and vivos <= (COOP_ULTIMOS if Juego.coop else ULTIMOS) and _horda.jefe == null:
 		for e in _horda.enemigos:
 			e.desesperar()
+
+
+## Una sala no puede eternizarse: con todo ya dentro, pasado un rato la casa se cansa y
+## cada segundo duele más todo lo que les des. Los jefes van a su ritmo.
+func _contar_cierre(delta: float) -> void:
+	if not _oleadas.is_empty() or not _por_nacer.is_empty() or _horda.jefe != null:
+		return
+	var antes := _cierre_t
+	_cierre_t += delta
+	if _cierre_t < CIERRE_ESPERA:
+		return
+	if antes < CIERRE_ESPERA:
+		mostrar_cartel(Idioma.t("HORA DE CERRAR"), Idioma.t("LA CASA SE CANSA: CADA SEGUNDO AGUANTAN MENOS"))
+		Sonido.tocar("aviso", 0.7)
+	Juego.cierre += CIERRE_RITMO * delta
 
 
 ## La oleada no sale de golpe: primero se marca en el suelo dónde va a nacer cada uno.
@@ -870,6 +892,8 @@ func _terminar_combate() -> void:
 	actual.limpia = true
 	Juego.progreso_sala = -1.0
 	Juego.balas_sala = 1.0
+	Juego.cierre = 0.0
+	_cierre_t = 0.0
 	# El que estaba fuera de juego vuelve con medio corazón.
 	for j in jugadores:
 		if j.caido:
@@ -1393,8 +1417,25 @@ func _crear_cofre() -> void:
 ## Lo suelto en pareja que es de uno solo: lleva su dueño y se tiñe de su color.
 func _dar_dueno(r: Recogible, i: int) -> void:
 	r.datos["dueno"] = i
-	if i < jugadores.size():
-		r.modulate = Color.WHITE.lerp(jugadores[i].color_jugador(), 0.55)
+	if i >= jugadores.size():
+		return
+	var color: Color = jugadores[i].color_jugador()
+	# Solo el dibujo propio (la moneda, el pedestal): el icono y el precio conservan su color.
+	r.self_modulate = Color.WHITE.lerp(color, 0.55 if r.clase == Recogible.Clase.MONEDA else 0.3)
+	if r.clase == Recogible.Clase.MONEDA:
+		return
+	var letra := Label.new()
+	letra.text = Idioma.t("J1") if i == 0 else Idioma.t("J2")
+	letra.add_theme_color_override("font_color", color)
+	letra.add_theme_color_override("font_outline_color", Color8(20, 16, 30))
+	letra.add_theme_constant_override("outline_size", 2)
+	letra.position = POS_DUENO.get(r.clase, Vector2(-5, 8))
+	r.add_child(letra)
+
+
+## Dónde va el "J1"/"J2" en cada cosa con dueño (en lo demás, debajo).
+const POS_DUENO := {Recogible.Clase.ARTICULO: Vector2(-23, 3), Recogible.Clase.OBJETO: Vector2(-5, 13),
+	Recogible.Clase.CARTA: Vector2(-5, 22), Recogible.Clase.COFRE: Vector2(-5, 9)}
 
 
 ## Sufijo de las etiquetas de azar: el J1 (y el solitario) no lo llevan, así que su botín es el de siempre.
@@ -1494,7 +1535,7 @@ func _pintar_tienda() -> void:
 			_dar_dueno(r, dueno)
 		r.offset = Vector2(0, 8)
 		r.add_child(_icono_articulo(String(articulo.id), dueno))
-		r.add_child(_etiqueta_precio(int(articulo.precio)))
+		r.add_child(_etiqueta_precio(int(articulo.precio), jugadores[dueno].color_jugador() if Juego.coop and dueno >= 0 else Color8(247, 198, 74)))
 
 
 func _icono_articulo(id: String, dueno := -1) -> Sprite2D:
@@ -1529,12 +1570,12 @@ func _icono_articulo(id: String, dueno := -1) -> Sprite2D:
 
 
 ## El precio: el número y al lado la moneda.
-func _etiqueta_precio(cantidad: int) -> Node2D:
+func _etiqueta_precio(cantidad: int, color := Color8(247, 198, 74)) -> Node2D:
 	var grupo := Node2D.new()
 	grupo.position = Vector2(0, 19)
 	var numero := Label.new()
 	numero.text = str(cantidad)
-	numero.add_theme_color_override("font_color", Color8(247, 198, 74))
+	numero.add_theme_color_override("font_color", color)
 	var ancho: float = Juego.fuente.get_string_size(numero.text).x
 	var total := ancho + 2.0 + 8.0
 	numero.position = Vector2(-total * 0.5, 0)

@@ -340,7 +340,7 @@ func frente() -> Vector2:
 
 ## Lo de los modificadores que va con el tiempo. Solo lo pagan los que tienen alguno.
 func _tick_mods(delta: float, horda: Horda, dist: float) -> void:
-	if mods.has("vampirico"):
+	if mods.has("vampirico") and Juego.cierre <= 0.0:
 		_vampiro_t -= delta
 		if _vampiro_t <= 0.0:
 			_vampiro_t = VAMPIRO_SEG

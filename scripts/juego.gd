@@ -96,6 +96,8 @@ var presion := Director.PRESION_INICIAL
 ## y lo que acelera las balas la regla de la sala.
 var progreso_sala := -1.0
 var balas_sala := 1.0
+## "Hora de cerrar": si la última oleada se eterniza, lo que aumenta el daño que reciben (0: nada).
+var cierre := 0.0
 var fiebre := 0.0  # de 0 a 3: el nivel es la parte entera
 var ultima_voltereta := -100.0  # tiempo_partida de la última voltereta
 var desatado := false  # lo lee todo el mundo; solo lo cambia este archivo
@@ -456,6 +458,7 @@ func _reiniciar_ritmo() -> void:
 	_al_maximo_t = 0.0
 	_poner_desatado(false)
 	en_combate = false
+	cierre = 0.0
 
 
 func nivel_fiebre() -> int:
@@ -934,8 +937,6 @@ var transformaciones2: Array = []
 ## Quién pidió el préstamo (0 el J1, 1 el J2).
 var deudor := 0
 var _ultima_voltereta2 := -100.0  # no se guarda
-## Un objeto no puede estar en los dos inventarios.
-const COOP_OBJETOS_UNICOS := true
 ## Quién maneja lo que se abra (tienda, evento, apuestas): 0 el J1, 1 el J2. Lo pone main.
 var titular := 0
 
@@ -976,7 +977,7 @@ func _poner_oro(i: int, v: int) -> void:
 		oro = v
 
 
-## Los objetos de los dos jugadores.
+## Los objetos de los dos jugadores (un objeto no puede estar en los dos inventarios).
 func objetos_equipo() -> Array:
 	return objetos + objetos2 if coop else objetos
 

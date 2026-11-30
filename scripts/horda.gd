@@ -100,6 +100,8 @@ func danar(e: Enemigo, dano: float, retroceso: Vector2, color := Color8(247, 236
 	# La Bala de Plata: más daño a quien de verdad aguanta.
 	if e.elite or e is Jefe:
 		dano *= 1.0 + (Juego.stat_equipo("dano_gordos") if dueno < 0 else Juego.stat("dano_gordos", dueno))
+	if Juego.cierre > 0.0 and not (e is Jefe):
+		dano *= 1.0 + Juego.cierre
 	dano = e.reducir_dano(dano, retroceso)  # blindaje y escudo de los raros y élites
 	e.aplicar_golpe(dano, retroceso)
 	Sonido.tocar("golpe", randf_range(0.85, 1.2), -5.0)

@@ -229,7 +229,7 @@ func _resolver_sala() -> bool:
 		if not m.en_combate and m.actual.tipo == GeneradorMazmorra.Tipo.NORMAL and m.get("_sala_t") != null:
 			_salas_t.append(m._sala_t)
 		if t > 60 * 300:
-			push_error("sala interminable en %s: %s, jugador %s, columnas %s, cartas %s, enemigos %s" % [m.actual.pos, m.actual.tipo, m.jugador.position, m._sala.solidos.size(), J.cartas, m._horda.enemigos.map(func(e): return [e.tipo, e.position, e.activo(), e.rango, e.mods, e.vida, e.vida_max])])
+			push_error("sala interminable en %s (piso %d, cierre %.1f): %s, jugador %s, columnas %s, cartas %s, cartas2 %s, enemigos %s" % [m.actual.pos, J.piso, J.cierre, m.actual.tipo, m.jugador.position, m._sala.solidos.size(), J.cartas, J.cartas2, m._horda.enemigos.map(func(e): return [e.tipo, e.position, e.activo(), e.rango, e.mods, e.vida, e.vida_max])])
 			quit(3)
 			return true
 	_soltar_teclas()
@@ -353,9 +353,13 @@ func _ordenar_fila(q: int) -> void:
 	var ataques: Array = []
 	var mults: Array = []
 	var huecos := 0
+	var finales := 0
 	for id in J.cartas_de(q):
 		if id == "":
 			huecos += 1
+			continue
+		if id == "all_in":  # solo cuenta en la última ranura, con la fila llena
+			finales += 1
 			continue
 		match CartasDB.CARTAS[id].tipo:
 			CartasDB.Tipo.MODIFICADOR: mods.append(id)
@@ -367,6 +371,8 @@ func _ordenar_fila(q: int) -> void:
 			fila.append(mods.pop_front())
 		fila.append(a)
 	fila = mods + fila + mults
+	for _i in finales:
+		fila.append("all_in")
 	for _i in huecos:
 		fila.append("")
 	J.cartas_de(q).assign(fila)
