@@ -136,7 +136,7 @@ def main():
 
         def envio(token, puntos=None, firma=None, mano=None, **cambios):
             e = dict(fecha=hoy, modo="diario", piso=3, pisos=2, gano=False, tiempo=600, bajas=300, monedas=120, golpes=4,
-                     version="2.3")
+                     version="2.4")
             e.update(cambios)
             if puntos is None:
                 puntos = falso.calcular_puntos(e["pisos"], e["gano"], e["tiempo"], e["bajas"], e["monedas"], e["golpes"])
