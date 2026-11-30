@@ -2,7 +2,9 @@
 
 Los cinco agentes Opus se lanzaron y el límite de uso los cortó antes de que escribieran código útil. Los prompts quedan aquí para relanzarlos en frío.
 
-## 1. Personajes con regla propia
+## 1. Personajes con regla propia (HECHO)
+Decisiones: en pareja cada uno lleva su regla. La "carta trampa" del Ilusionista es un Comodín inicial, y además puede llevar una copia más de cada carta. El Borracho solo bebe durante los combates. La Heredera paga los golpes con monedas; en extremo e imposible esa parte no se aplica (un golpe sigue siendo el final). La carta que la Crupier roba espera en la sala del jefe hasta que la coge.
+
 Dar a cada uno de los seis personajes una regla única y memorable, no solo un mazo distinto:
 - **El Tahúr:** cada 10 bajas seguidas sin recibir golpe, el próximo ciclo dobla el daño. Al recibir golpe se reinicia.
 - **El Borracho:** pierde una moneda cada 2 s pero las bajas dan +50 % de oro. Si llega a 0, deja de perder pero las cartas van un 10 % más lentas.

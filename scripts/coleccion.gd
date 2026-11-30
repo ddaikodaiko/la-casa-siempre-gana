@@ -33,7 +33,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	size = Vector2(640, 360)
 	visible = false
-	_cartas = CartasDB.CARTAS.keys()
+	_cartas = CartasDB.baraja()
 	_objetos = ObjetosDB.OBJETOS.keys()
 	_cerrada = load("res://assets/cartas/_cerrada.png")
 	for id in _cartas:

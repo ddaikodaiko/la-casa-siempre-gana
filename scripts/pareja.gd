@@ -80,7 +80,7 @@ const CAMPOS_JUEGO := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados",
 	"extremo", "diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats",
 	"transformaciones", "mejor_combo", "oro_total", "ordagos", "contrato", "coop", "personaje2", "vida2",
 	"vida_max2", "titular", "en_combate", "progreso_sala", "balas_sala", "desatado", "cartas2", "objetos2", "stats2", "oro2",
-	"transformaciones2", "deudor", "bote"]
+	"transformaciones2", "deudor", "bote", "bajas_limpias"]
 
 var red: Red
 var p  # main.gd (sin tipo: no tiene class_name)
@@ -778,6 +778,8 @@ static func _vale_para_juego(campo: String, v: Variant) -> bool:
 			return v >= 0 and v < PersonajesDB.MESAS.size()
 		"bote":
 			return v >= 0 and v <= Bote.MAX
+		"bajas_limpias":
+			return v.size() == 2 and v[0] is int and v[1] is int
 	return true
 
 

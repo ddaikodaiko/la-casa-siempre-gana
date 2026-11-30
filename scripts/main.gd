@@ -125,6 +125,7 @@ var _sala_bajas := 0
 var _golpes_sala := 0
 var _por_nacer: Array = []  # [tiempo, tipo, posición, vida, rango, modificadores] de los que aún se están avisando
 var _sala_t := 0.0  # cronómetro de la propina
+var _sangria_t: Array = [0.0, 0.0]  # el Borracho: lo que falta para la siguiente moneda
 var _cierre_t := 0.0  # lo que lleva la última oleada ya dentro (ver CIERRE_ESPERA)
 var _propina_t := 0.0  # lo que hay para cobrarla; 0 = ya no hay propina
 var _cadena := 0
@@ -277,6 +278,8 @@ func _crear_jugo() -> void:
 	jugador.voltereta.connect(_jugo.al_rodar.bind(jugador))
 	jugador.por_los_pelos.connect(_al_rozar_bala)
 	jugador.roce.connect(_al_rozar_sin_rodar)
+	jugador.porrazo.connect(_al_dar_porrazo)
+	Juego.mano_lista.connect(_al_tener_mano_lista)
 	_sala.mesa_volcada.connect(_al_volcar_mesa)
 	_sala.mesa_rota.connect(_al_romper_mesa)
 	_sala.mesa_golpeada.connect(_al_golpear_mesa)
@@ -600,6 +603,7 @@ func entrar_sala(c: Vector2i, venimos: Vector2i) -> void:
 				_empezar_jefe()
 			else:
 				_crear_salida_jefe()
+				_robar_al_jefe()
 		TIPO.TESORO:
 			_crear_cofre()
 			_crear_premio_tesoro()
@@ -638,6 +642,7 @@ func _physics_process(delta: float) -> void:
 	if Juego.coop:
 		_actualizar_reanimacion(delta)
 	if en_combate:
+		_contar_sangria(delta)
 		_actualizar_combate(delta)
 	else:
 		_mirar_puertas()
@@ -1022,6 +1027,7 @@ func _terminar_combate() -> void:
 			Juego.ganar_oro(int(Juego.stat("monedas_sala", i)), i)
 	if actual.tipo == TIPO.JEFE:
 		_crear_salida_jefe(true)
+		_robar_al_jefe(true)
 		Sonido.musica("piso")
 		return
 	if actual.tipo == TIPO.APUESTAS:
@@ -1145,14 +1151,65 @@ func _mirar_ultima_baja(tipo: String) -> bool:
 	return true
 
 
-## En pareja cada moneda de enemigo es de uno (por turnos) y vuela hacia él.
+## En pareja cada moneda de enemigo es de uno (por turnos) y vuela hacia él. A la Heredera no le
+## caen; al Borracho, a veces, dos.
 func _soltar_moneda(posicion: Vector2, dueno := -1) -> void:
-	var m := _crear_recogible(Recogible.Clase.MONEDA, "res://assets/objetos/moneda.png", posicion)
-	m.hframes = 4
 	if dueno < 0 and COOP_MONEDAS_REPARTIDAS and Juego.coop and jugadores.size() > 1:
 		dueno = _siguiente_dueno()
-	if dueno >= 0 and Juego.coop:
-		_dar_dueno(m, dueno)
+	var de := maxi(dueno, 0)
+	if Juego.stat("sin_oro_bajas", de) > 0.0:
+		return
+	var extra := Juego.stat("oro_bajas", de)
+	for _i in 2 if extra > 0.0 and Juego.azar_combate.randf() < extra else 1:
+		var m := _crear_recogible(Recogible.Clase.MONEDA, "res://assets/objetos/moneda.png", posicion)
+		m.hframes = 4
+		if dueno >= 0 and Juego.coop:
+			_dar_dueno(m, dueno)
+
+
+## El Borracho: en plena pelea, una moneda cada tanto (a cero ya no hay nada que beber).
+func _contar_sangria(delta: float) -> void:
+	for j in jugadores:
+		var cada := Juego.stat("sangria", j.indice)
+		if cada <= 0.0 or j.caido:
+			continue
+		_sangria_t[j.indice] += delta
+		if _sangria_t[j.indice] < cada:
+			continue
+		_sangria_t[j.indice] = 0.0
+		if Juego.gastar_oro(1, j.indice):
+			_jugo.texto(j.position + Vector2(0, -18), "-1", COLOR_LIMITE)
+
+
+## La Crupier le roba su carta al jefe: queda en el suelo, para quien la ha robado. Si se va sin
+## cogerla, ahí sigue al volver (como el premio del jefe).
+func _robar_al_jefe(recien_ganado := false) -> void:
+	var id := CartasDB.carta_de_jefe(Juego.jefe_del_piso())
+	if id == "":
+		return
+	for i in _indices_botin():
+		if Juego.stat("roba_jefe", i) <= 0.0:
+			continue
+		if recien_ganado:
+			actual[Juego.clave("robada_cogida", i)] = false
+		elif actual.get(Juego.clave("robada_cogida", i), true):
+			continue
+		var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), Sala.CENTRO + Vector2(-22 if i == 0 else 22, 34))
+		carta.datos = {"fija": id}
+		if Juego.coop:
+			_dar_dueno(carta, i)
+
+
+func _al_tener_mano_lista(i: int) -> void:
+	if i < jugadores.size():
+		Sonido.tocar("fiebre", 1.4)
+		_jugo.texto(jugadores[i].position + Vector2(0, -24), Idioma.t("MANO DOBLE"), COLOR_CRITICO, true)
+
+
+func _al_dar_porrazo(posicion: Vector2) -> void:
+	Sonido.tocar("mesa", randf_range(0.7, 0.8))
+	_jugo.polvo(posicion, 10)
+	sacudir(3.0)
 
 
 func _efecto_muerte(posicion: Vector2, grande: bool) -> void:
@@ -1876,7 +1933,7 @@ func comprar(r, quien: Node2D = null) -> void:
 		_aviso.text = Idioma.t("NO CABEN MÁS RANURAS")
 		return
 	if CartasDB.CARTAS.has(id) and Juego.carta_al_tope(id, -1, i):
-		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA CARTA")
+		_aviso.text = Idioma.t("YA NO CABEN MÁS DE ESA CARTA")
 		return
 	if id == ARTICULO_REBARAJAR and not actual.tienda.any(func(a): return CartasDB.CARTAS.has(a.id) and not a.get("vendido", false) and (not Juego.coop or int(a.get("dueno", i)) == i)):
 		_aviso.text = Idioma.t("NO QUEDAN CARTAS QUE REBARAJAR")
@@ -1976,6 +2033,10 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			r.queue_free()
 			_tomar_panel(quien)
 			Sonido.tocar("carta_coger")
+			if r.datos.has("fija"):  # la que la Crupier le ha robado al jefe
+				actual[Juego.clave("robada_cogida", i)] = true
+				abrir_selector([String(r.datos.fija)], Idioma.t("CARTA ROBADA AL JEFE"))
+				return
 			# La del Bote ofrece más y mejores; la de siempre, dos.
 			abrir_selector(Juego.robar_cartas(int(r.datos.get("cuantas", 2)), float(r.datos.get("suerte", 0.0)),
 					Juego.azar_para(int(actual.semilla), String(r.datos.get("etiqueta", "eleccion")) + _sufijo(i)), i), Idioma.t("ELIGE UNA CARTA"))
@@ -2045,7 +2106,7 @@ func _dar_carta(id: String, i := -1) -> void:
 	if Juego.carta_al_tope(id, -1, i):  # la tercera copia no entra: te la compran
 		Juego.ganar_oro(Apuestas.CARTA_SOBRANTE, i)
 		Sonido.tocar("comprar")
-		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA: TE LA COMPRAN POR %d.") % Apuestas.CARTA_SOBRANTE
+		_aviso.text = Idioma.t("YA LLEVAS LAS QUE CABEN DE ESA: TE LA COMPRAN POR %d.") % Apuestas.CARTA_SOBRANTE
 		return
 	if Juego.anadir_carta(id, i):
 		return
@@ -2063,7 +2124,7 @@ func _al_sustituir(ranura: int) -> void:
 		_aviso.text = Idioma.t("NECESITAS AL MENOS UNA CARTA DE ATAQUE")
 		return
 	if Juego.carta_al_tope(_carta_pendiente, ranura, i):
-		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA CARTA")
+		_aviso.text = Idioma.t("YA NO CABEN MÁS DE ESA CARTA")
 		return
 	_aviso.text = ""
 	Juego.sustituir_carta(ranura, _carta_pendiente, i)
@@ -2235,6 +2296,7 @@ func _crear_j2() -> void:
 	jugador2.voltereta.connect(_jugo.al_rodar.bind(jugador2))
 	jugador2.por_los_pelos.connect(_al_rozar_bala.bind(jugador2))
 	jugador2.roce.connect(_al_rozar_sin_rodar)
+	jugador2.porrazo.connect(_al_dar_porrazo)
 	jugadores.append(jugador2)
 	_jugo.poner_segundo(jugador2)
 

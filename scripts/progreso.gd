@@ -193,7 +193,7 @@ static func visto(tipo: String, id: String) -> bool:
 
 
 static func cartas_libres() -> int:
-	return CartasDB.CARTAS.keys().filter(func(id): return carta_libre(id)).size()
+	return CartasDB.baraja().filter(func(id): return carta_libre(id)).size()
 
 
 static func objetos_libres() -> int:
@@ -205,7 +205,7 @@ static func al_vencer_jefe(jefe: String, azar: RandomNumberGenerator) -> Array:
 	var nuevo: Array = []
 	if not jefes_vencidos.has(jefe):
 		jefes_vencidos.append(jefe)
-	var cartas: Array = CartasDB.CARTAS.keys().filter(func(id): return not carta_libre(id))
+	var cartas: Array = CartasDB.baraja().filter(func(id): return not carta_libre(id))
 	for _i in 3:
 		if cartas.is_empty():
 			break

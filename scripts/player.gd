@@ -5,6 +5,7 @@ signal golpeado
 signal voltereta(direccion: Vector2)
 signal por_los_pelos
 signal roce(posicion: Vector2)
+signal porrazo(posicion: Vector2)  # el Gorila cae de la voltereta y golpea alrededor
 
 # Tras un golpe, menos respiro que antes (1,1 s): todo va más rápido, pero sigue siendo justo.
 const INVULNERABLE_SEG := 0.5  # hardcore: antes 0,8
@@ -20,6 +21,11 @@ const ROCE_RADIO := 17.0
 const ROCE_TOCA := 7.5
 const REMATE_ENFRIAMIENTO := 0.1  # cada baja recorta la espera de la siguiente voltereta
 const RADIO_CUERPO := 6.0
+# El porrazo del Gorila: lo que alcanza, lo que empuja y lo que quita (sube con el piso).
+const PORRAZO_RADIO := 46.0
+const PORRAZO_EMPUJE := 240.0
+const PORRAZO_DANO := 8.0
+const PORRAZO_POR_PISO := 6.0
 const CENTRO_CUERPO := Vector2(0, 2)  # donde está la caja de choque, respecto al dibujo
 
 # Mucho más ágil (antes 138 y 1700): arranca y frena en seco.
@@ -142,9 +148,16 @@ func recibir_golpe(cantidad := 1, causa: Dictionary = {}) -> void:
 		return
 	Juego.vaciar_fiebre()
 	var coste := int(Juego.stat("golpe_monedas", indice))
-	if coste > 0 and not Juego.extremo and Juego.gastar_oro(coste, indice):
-		Sonido.tocar("perder")
-		return
+	if coste > 0 and not Juego.extremo:
+		# La Heredera paga con lo que le quede; sin una moneda, el golpe es el último.
+		var sin_fondo := Juego.stat("vida_monedas", indice) > 0.0
+		if sin_fondo and Juego.oro_de(indice) > 0:
+			coste = mini(coste, Juego.oro_de(indice))
+		if Juego.gastar_oro(coste, indice):
+			Sonido.tocar("perder")
+			return
+		if sin_fondo:
+			cantidad = maxi(cantidad, Juego.vida_de(indice))
 	# En el modo infinito, cada cuatro pisos extra los golpes quitan un corazón más.
 	# Hardcore: desde el piso 3 cada golpe se lleva un corazón entero.
 	Juego.ultima_causa = causa.duplicate()
@@ -215,10 +228,25 @@ func _rodar(delta: float) -> void:
 		_rodar_t = 0.0
 		_aterrizaje = 1.0
 		_enfriamiento = _enfriamiento_tras_rodar()
+		if not Red.espejo:  # online lo da el anfitrión, con su muñeco
+			_dar_porrazo()
 
 
 func _enfriamiento_tras_rodar() -> float:
-	return VOLTERETA_ENFRIAMIENTO * (1.0 - clampf(Juego.stat("voltereta_rapida", indice), 0.0, 0.8))
+	return VOLTERETA_ENFRIAMIENTO * (1.0 + Juego.stat("voltereta_lenta", indice)) * (1.0 - clampf(Juego.stat("voltereta_rapida", indice), 0.0, 0.8))
+
+
+## El Gorila: al caer de la voltereta, todo lo que tiene cerca se lleva el golpe.
+func _dar_porrazo() -> void:
+	var fuerza := Juego.stat("voltereta_golpe", indice)
+	if fuerza <= 0.0 or horda == null:
+		return
+	var centro := position + CENTRO_CUERPO
+	for e in horda.en_radio(centro, PORRAZO_RADIO):
+		var d: Vector2 = e.position - centro
+		horda.danar(e, (PORRAZO_DANO + (Juego.piso - 1) * PORRAZO_POR_PISO) * fuerza, d.normalized() * PORRAZO_EMPUJE, Color8(247, 236, 210), indice)
+		e.aturdir(0.3)
+	porrazo.emit(position)
 
 
 func _mirar_pelos() -> void:
@@ -422,6 +450,8 @@ func _mover_remoto(delta: float) -> void:
 			_rodar_t = 0.0
 			_aterrizaje = 1.0
 			_enfriamiento = _enfriamiento_tras_rodar()
+			if remoto_manda:
+				_dar_porrazo()
 	if position.distance_to(remoto_pos) > REMOTO_SALTO:
 		position = remoto_pos
 	else:

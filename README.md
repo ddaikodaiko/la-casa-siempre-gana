@@ -18,7 +18,7 @@ Solo te mueves. Tu personaje ataca por su cuenta, y lo que hace depende de una f
 - 10 transformaciones si juntas ciertos objetos.
 - 16 tipos de enemigos, entre ellos un crupier que reparte naipes en abanico, un matón con metralleta y un botones que lanza bombas.
 - Voltereta, órdagos que limpian la pantalla, mesas de póker que se vuelcan y una Fiebre que acelera las cartas si encadenas bajas.
-- 6 personajes con su propio mazo y 5 niveles de dificultad.
+- 6 personajes, cada uno con su mazo y una regla solo suya, y 5 niveles de dificultad.
 - Salas de evento: trileros, doble o nada, un prestamista, una caja fuerte, un mendigo y una barra con un chupito que mejor no probar.
 - Reto diario: la misma mazmorra, las mismas oleadas y las mismas tiendas para todo el mundo cada día, con un intento que puntúa y racha de días.
 - 38 logros y partida guardada.

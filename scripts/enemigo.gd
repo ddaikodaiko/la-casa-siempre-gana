@@ -120,6 +120,7 @@ var vel := 40.0
 var radio := 6.0
 var oro_prob := 0.3
 var muerto := false
+var golpeado_por := -1  # el último jugador que le ha dado (la baja es suya)
 var empuje := Vector2.ZERO
 var monedas_al_morir := 0
 var elite := false

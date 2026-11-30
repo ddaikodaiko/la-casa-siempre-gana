@@ -9,6 +9,8 @@ signal fiebre_cambiada(nivel: int)
 signal desatado_cambiado(activo: bool)
 ## Te falta una pieza para esa transformación (ya filtrado por ObjetosDB.pista_permitida).
 signal a_un_paso(id: String)
+## El Tahúr (ese jugador) tiene lista la mano doble.
+signal mano_lista(i: int)
 
 const VIDA_INICIAL := 8
 const RANURAS_INICIALES := 5
@@ -32,6 +34,9 @@ const STATS_BASE := {
 	"fiebre_dura": 0.0, "voltereta_bala": 0.0, "mesas": 0.0, "retroceso": 0.0,
 	"chaleco": 0.0, "espuelas": 0.0, "propina_extra": 0.0, "elite_cura": 0.0, "dano_gordos": 0.0,
 	"roce_extra": 0.0, "campana": 0.0, "espejo": 0.0,
+	# Las reglas propias de los personajes (ver PersonajesDB).
+	"racha_doble": 0.0, "sangria": 0.0, "oro_bajas": 0.0, "roba_jefe": 0.0, "sin_oro_bajas": 0.0, "vida_monedas": 0.0,
+	"voltereta_lenta": 0.0, "voltereta_golpe": 0.0, "copia_extra": 0.0, "repetidas_mudas": 0.0,
 }
 
 const DEUDA_SALDADA := 120
@@ -102,6 +107,9 @@ var balas_sala := 1.0
 var cierre := 0.0
 ## El Bote (ver bote.gd): salas limpias seguidas menos golpes, de 0 a Bote.MAX.
 var bote := 0
+## El Tahúr: las bajas seguidas sin recibir un golpe, de cada jugador. Al llegar a su cifra, la
+## siguiente mano va doble y vuelven a cero. Siempre se cambia el Array entero, nunca por dentro.
+var bajas_limpias: Array = [0, 0]
 ## Para los logros secretos: lo pagado al prestamista, las mesas volcadas y los golpes al empezar el piso.
 var pagado := 0
 var mesas_volcadas := 0
@@ -243,6 +251,7 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	enemigos_eliminados = 0
 	ordagos = ORDAGOS_BASE
 	bote = 0
+	bajas_limpias = [0, 0]
 	pagado = 0
 	mesas_volcadas = 0
 	golpes_piso = 0
@@ -314,6 +323,8 @@ func presion_sala() -> float:
 ## Qué cartas y objetos pueden salir. En el reto diario, solo los de partida para todos:
 ## lo que tengas desbloqueado no cambia lo que encuentras.
 func carta_en_bolsa(id: String) -> bool:
+	if CartasDB.es_de_jefe(id):
+		return false
 	if diario:
 		return CartasDB.CARTAS[id].rareza == 0 or Progreso.RARAS_INICIALES.has(id)
 	return Progreso.carta_libre(id)
@@ -388,6 +399,7 @@ func restaurar(datos: Dictionary) -> void:
 	mesas_volcadas = 1  # de una guardada antes no se sabe: no cuenta como limpia
 	golpes_piso = -1
 	bote = 0  # las de antes del Bote empiezan sin él
+	bajas_limpias = [0, 0]
 	contrato = []  # las guardadas antes del Contrato de la Casa no traen ninguno
 	_sin_coop()  # ni las de antes del cooperativo traen segundo jugador
 	_reiniciar_ritmo()
@@ -442,7 +454,7 @@ func revisar_logros(gano := false) -> void:
 		"cazador_raros": int(c.get("raros", 0)) >= 50,
 		"mesa_oro": gano and mesa >= 4, "extremo": gano and extremo,
 		"reto": diario,
-		"cartas": Progreso.cartas_libres() >= CartasDB.CARTAS.size(),
+		"cartas": Progreso.cartas_libres() >= CartasDB.baraja().size(),
 	}
 	for id in condiciones:
 		if condiciones[id]:
@@ -465,10 +477,53 @@ func jefe_del_piso() -> String:
 func contexto_combo(con_azar := false, i := -1) -> Dictionary:
 	var q := _quien(i)
 	var ctx := {"monedas": oro_de(q), "racha": racha, "vida": vida_de(q), "dano_global": stat("dano_global", q),
-		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(q), "ordagos": ordagos}
+		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(q), "ordagos": ordagos,
+		"mano_doble": mano_doble(q), "repetidas_mudas": stat("repetidas_mudas", q) > 0.0}
 	if con_azar:
 		ctx["azar"] = azar_combate
 	return ctx
+
+
+# ---------------------------------------------------------------- reglas de los personajes
+## Una baja que se apunta a ese jugador (-1: nadie en concreto, y cuenta para los dos).
+func anotar_baja(dueno: int) -> void:
+	var nuevas := bajas_limpias.duplicate()
+	for q in jugadores_n():
+		var meta := int(stat("racha_doble", q))
+		if meta <= 0 or (coop and dueno >= 0 and dueno != q) or int(nuevas[q]) >= meta:
+			continue
+		nuevas[q] = int(nuevas[q]) + 1
+		if int(nuevas[q]) >= meta:
+			mano_lista.emit(q)
+	if nuevas != bajas_limpias:
+		bajas_limpias = nuevas
+		estado_cambiado.emit()
+
+
+## La siguiente mano del Tahúr va doble.
+func mano_doble(i := -1) -> bool:
+	var meta := int(stat("racha_doble", i))
+	return meta > 0 and int(bajas_limpias[_quien(i)]) >= meta
+
+
+## Se ha jugado la mano doble, o le han dado: a contar desde cero.
+func reiniciar_bajas(i := -1) -> void:
+	var q := _quien(i)
+	if int(bajas_limpias[q]) == 0:
+		return
+	var nuevas := bajas_limpias.duplicate()
+	nuevas[q] = 0
+	bajas_limpias = nuevas
+	estado_cambiado.emit()
+
+
+## El Borracho sin una moneda: las cartas, un 10 % más lentas.
+func sediento(i := -1) -> bool:
+	return stat("sangria", i) > 0.0 and oro_de(i) <= 0
+
+
+func copias_max(i := -1) -> int:
+	return COPIAS_MAX + int(stat("copia_extra", i))
 
 
 # ---------------------------------------------------------------- fiebre, voltereta y órdagos
@@ -822,7 +877,7 @@ func copias(id: String, sin := -1, i := -1) -> int:
 
 ## Ya llevas todas las copias que caben de esa carta: ni sale ni se puede poner otra.
 func carta_al_tope(id: String, sin := -1, i := -1) -> bool:
-	return copias(id, sin, i) >= COPIAS_MAX
+	return copias(id, sin, i) >= copias_max(i)
 
 
 func anadir_carta(id: String, i := -1) -> bool:
@@ -917,6 +972,7 @@ func herir(cantidad: int, i := -1) -> void:
 		i = titular
 	poner_vida(i, 0 if extremo else maxi(vida_de(i) - cantidad, 0), vida_max_de(i))
 	racha = 0
+	reiniciar_bajas(i)
 	estado_cambiado.emit()
 
 
