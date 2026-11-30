@@ -84,6 +84,11 @@ func _hasta(condicion: Callable) -> void:
 		await _fotograma()
 
 
+func _hasta_n(fotogramas: int) -> void:
+	for _i in fotogramas:
+		await _fotograma()
+
+
 func comprobar_sin_configurar() -> void:
 	var o = _nuevo_online()
 	await process_frame
@@ -551,11 +556,22 @@ func comprobar_pantalla_cuenta() -> void:
 	r.tecla(KEY_Y)
 	_ok(cuenta.visible, "Y (mando) abre la cuenta en MUNDIAL")
 	cuenta.tecla(KEY_ESCAPE)
-	# Ranking por mejor mano en la pantalla: M o X alternan, tocar el botón también.
+	# Con la vinculación en vuelo nada sale con el token viejo: se espera y luego va.
+	await _hasta(func(): return not o._vinculando)
+	o._vinculando = true
+	var antes: int = o.peticiones_hechas
 	o.elegir_nombre("PANTALLA-X")  # sin nombre no se sale en las tablas
-	await _esperar("nombre")
 	o.enviar_reto(_resumen(5, 55555.0))
-	await _hasta(func(): return o.pendientes() == 0)
+	await _hasta_n(10)
+	_ok(o.peticiones_hechas == antes and o.pendientes() == 1, "mientras se vincula, ni el nombre ni la puntuación salen")
+	o._al_vincular(false, {}, func(_bien: bool): pass)
+	await _hasta(func(): return o.nombre == "PANTALLA-X" and o.pendientes() == 0)
+	_ok(o.nombre == "PANTALLA-X" and o.pendientes() == 0, "al acabar (aunque falle), van los dos")
+	var mio: String = o.token
+	o._al_enviar(true, {"ok": false, "error": "token"}, "uno-viejo")
+	_ok(mio != "" and o.token == mio, "un rechazo del token viejo no tira el nuevo")
+	_avisos.clear()
+	# Ranking por mejor mano en la pantalla: M o X alternan, tocar el botón también.
 	r._pestana = 1
 	r.tecla(KEY_M)
 	_ok(r._vista_mano and r._tipo_actual() == "mano_dia", "M: ranking por mejor mano")

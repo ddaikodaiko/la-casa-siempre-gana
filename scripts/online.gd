@@ -88,6 +88,10 @@ var _oauth_restante := 0.0
 var _pendientes: Array = []
 var _registrando := false
 var _al_registrar: Array = []  # lo que espera a tener cuenta
+## La vinculación con el login está en vuelo: puede cambiar el token, así que nada que lo lleve
+## (el nombre, las puntuaciones) sale hasta que acabe.
+var _vinculando := false
+var _tras_vincular: Array = []
 var _enviando := false
 var _reintento_t := 0.0
 
@@ -206,6 +210,9 @@ func pendientes() -> int:
 
 ## Pide cuenta al servidor si aún no hay token, y luego llama a `siguiente(ok)`.
 func _con_cuenta(siguiente: Callable) -> void:
+	if _vinculando:
+		_tras_vincular.append(siguiente)
+		return
 	if token != "":
 		siguiente.call(true)
 		return
@@ -355,10 +362,10 @@ func _enviar(e: Dictionary) -> void:
 		"p_monedas": int(e.monedas), "p_golpes": int(e.golpes), "p_version": String(e.version),
 		"p_firma": firmar(secreto, texto_firma(token, e)), "p_mejor_mano": int(e.get("mejor_mano", 0)),
 	}
-	_llamar("enviar_puntuacion", cuerpo, _al_enviar)
+	_llamar("enviar_puntuacion", cuerpo, _al_enviar.bind(token))
 
 
-func _al_enviar(red: bool, datos: Dictionary) -> void:
+func _al_enviar(red: bool, datos: Dictionary, usado: String) -> void:
 	_enviando = false
 	if not red:
 		# Sin red: se queda en la cola y se reintenta más tarde.
@@ -366,9 +373,11 @@ func _al_enviar(red: bool, datos: Dictionary) -> void:
 		return
 	var error := String(datos.get("error", ""))
 	if error == "token":
-		# La cuenta ya no existe en el servidor: se pide otra y se reintenta.
-		token = ""
-		_guardar_cuenta()
+		# La cuenta ya no existe en el servidor: se pide otra y se reintenta. Si el token ha
+		# cambiado mientras (se ha vinculado), el nuevo vale: solo se reintenta.
+		if token == usado:
+			token = ""
+			_guardar_cuenta()
 		_reintento_t = 1.0
 		envio_terminado.emit(false, error)
 		return
@@ -613,6 +622,7 @@ func _al_recibir_sesion(red: bool, codigo: int, datos: Dictionary, proveedor: St
 
 ## Guarda la sesión (solo el refresh token va a disco), averigua quién es y vincula la cuenta.
 func _adoptar_sesion(datos: Dictionary, proveedor: String, correo: String) -> void:
+	_vinculando = true  # desde ya: con la sesión abierta, lo siguiente es vincular
 	_guardar_sesion(datos)
 	auth_correo = correo
 	auth_proveedor = proveedor
@@ -690,6 +700,7 @@ func _asegurar_vinculo() -> void:
 ## Le dice al servidor que esta cuenta de dispositivo es la de ese usuario (vincular_cuenta en
 ## esquema.sql): así no se pierde ninguna puntuación. `luego(ok)`: si no se da, se avisa por señal.
 func _vincular(luego := Callable()) -> void:
+	_vinculando = true
 	_llamar("vincular_cuenta", {"p_token": token}, _al_vincular.bind(luego), access_token)
 
 
@@ -709,10 +720,15 @@ func _al_vincular(red: bool, datos: Dictionary, luego: Callable) -> void:
 		nombre = del_servidor if del_servidor is String else ""
 		_vinculada = true
 		_guardar_cuenta()
+	_vinculando = false
 	if luego.is_valid():
 		luego.call(ok)
 	else:
 		auth_resultado.emit(ok, aviso if ok else ("sin_conexion" if not red else "servidor"))
+	var esperando := _tras_vincular
+	_tras_vincular = []
+	for siguiente in esperando:
+		_con_cuenta(siguiente)
 	if ok:
 		sesion_cambiada.emit()
 		_procesar_cola()
