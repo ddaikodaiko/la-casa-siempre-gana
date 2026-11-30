@@ -208,10 +208,10 @@ func _heredera() -> void:
 		m._soltar_moneda(Vector2(10, 10))
 	await _esperar(1)
 	_ok(_hay(MONEDA).is_empty(), "Heredera: los enemigos no sueltan monedas")
-	J.oro = 11
+	J.oro = 8
 	m.jugador._invulnerable_t = 0.0
 	m.jugador.recibir_golpe(1)
-	_ok(J.oro == 3 and J.vida == 4, "Heredera: paga 8")
+	_ok(J.oro == 3 and J.vida == 4, "Heredera: paga 5")
 	m.jugador._invulnerable_t = 0.0
 	m.jugador.recibir_golpe(1)
 	_ok(J.oro == 0 and J.vida == 4, "Heredera: si no le llega, paga lo que le queda")

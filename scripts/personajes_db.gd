@@ -22,7 +22,7 @@ const PERSONAJES := {
 		"cartas": ["reparto", "propina"], "vida": 6, "oro": 20, "efecto": {"descuento": 0.25, "roba_jefe": 1.0},
 		"requisito": "Vence a 3 jefes distintos."},
 	"heredera": {"nombre": "La Heredera", "desc": "Paga los golpes con monedas. Nadie le suelta más y, sin ellas, un golpe es el último.",
-		"cartas": ["bala", "hucha"], "vida": 4, "oro": 40, "efecto": {"golpe_monedas": 8.0, "vida_monedas": 1.0, "sin_oro_bajas": 1.0, "descuento": 0.2},
+		"cartas": ["bala", "hucha"], "vida": 4, "oro": 40, "efecto": {"golpe_monedas": 5.0, "vida_monedas": 1.0, "sin_oro_bajas": 1.0, "descuento": 0.2},
 		"requisito": "Gana una partida."},
 	"mago": {"nombre": "El Ilusionista", "desc": "Una ranura y una copia más, pero sus repetidas no hacen combo.",
 		"cartas": ["boomerang", "doble", "comodin"], "vida": 8, "oro": 0, "efecto": {"copia_extra": 1.0, "repetidas_mudas": 1.0}, "ranuras": 6,
