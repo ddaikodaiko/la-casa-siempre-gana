@@ -174,7 +174,7 @@ func _draw() -> void:
 		_dibujar_corazones_j2()
 	draw_texture_rect_region(_moneda, Rect2(6, 15, 8, 8), Rect2(0, 0, 8, 8))
 	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro_de(0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
-	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("JEFE %d/%d") % [Juego.ronda, Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
+	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("JEFE %d/%d") % [maxi(Juego.ronda, 1), Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 	_dibujar_objetos()
 	_dibujar_logro()
 	_dibujar_transformaciones()

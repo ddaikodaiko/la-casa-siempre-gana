@@ -261,7 +261,7 @@ func _resolver_sala() -> bool:
 	_ordenar_cartas()
 	if m.actual.tipo == GeneradorMazmorra.Tipo.TIENDA:
 		await _comprar()
-	if m.actual.tipo == GeneradorMazmorra.Tipo.JEFE and m.actual.limpia:
+	if (m.actual.tipo == GeneradorMazmorra.Tipo.JEFE or (J.desfile and J.ronda == 0)) and m.actual.limpia:
 		m.jugador.position = Sala.CENTRO + Vector2(0, 60)
 		await _esperar(10)
 		m.jugador.position = Sala.CENTRO

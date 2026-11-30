@@ -504,7 +504,7 @@ func _generar_piso() -> void:
 		# La fecha del reto, no la de ahora: si pasas la medianoche jugando, sigue siendo tu reto.
 		Juego.azar.seed = Juego.semilla_de("reto:%s:%d" % [Juego.fecha_reto, Juego.piso])
 	if Juego.desfile:
-		salas = GeneradorMazmorra.solo_jefe(Juego.azar)
+		salas = GeneradorMazmorra.solo_jefe(Juego.azar, Juego.ronda == 0)
 		_hud.salas = salas
 		_pintar_piso()
 		entrar_sala(GeneradorMazmorra.INICIO, Vector2i.ZERO)
@@ -613,6 +613,9 @@ func entrar_sala(c: Vector2i, venimos: Vector2i) -> void:
 			else:
 				_crear_salida_jefe()
 				_robar_al_jefe()
+		TIPO.INICIO:
+			if Juego.desfile:
+				_crear_antesala()
 		TIPO.TESORO:
 			_crear_cofre()
 			_crear_premio_tesoro()
@@ -1463,11 +1466,24 @@ func _crear_respiro() -> void:
 	if Juego.ronda >= Juego.orden_jefes.size():
 		return
 	Juego.curar_equipo(CURA_DESFILE)
+	_poner_respiro(1)
+	mostrar_cartel(Idioma.t("RESPIRO"), Idioma.t("COGE UNA COSA: LA CARTA O UNO DE LOS OBJETOS."))
+
+
+## Antes del primer jefe: una carta y un objeto, los dos. Con solo las cartas iniciales no se llega.
+func _crear_antesala() -> void:
+	_crear_recogible(Recogible.Clase.TRAMPILLA, "res://assets/objetos/trampilla.png", Sala.CENTRO)
+	_poner_respiro(2)
+	mostrar_cartel(Idioma.t("DESFILE DE JEFES"), Idioma.t("INVITA LA CASA: UNA CARTA Y UN OBJETO."))
+
+
+## Lo que se elige. Con grupo_objetos 1, la carta y los objetos van juntos: coger uno retira los demás.
+func _poner_respiro(grupo_objetos: int) -> void:
 	var vistos: Array = []
 	for i in _indices_botin():
 		var x := -80.0 if i == 0 else 80.0
 		var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), Sala.CENTRO + Vector2(x, -22))
-		carta.datos = {"cuantas": 3, "suerte": 0.8, "etiqueta": "respiro", "respiro": true}
+		carta.datos = {"cuantas": 3, "suerte": 0.8, "etiqueta": "respiro", "respiro": 1}
 		if Juego.coop:
 			_dar_dueno(carta, i)
 		for k in 2:
@@ -1475,14 +1491,13 @@ func _crear_respiro() -> void:
 			if id != "":
 				vistos.append(id)
 				var o := _crear_objeto_suelo(id, Sala.CENTRO + Vector2(x, 34 + 56 * k), i if Juego.coop else -1)
-				o.datos["respiro"] = true
-	mostrar_cartel(Idioma.t("RESPIRO"), Idioma.t("COGE UNA COSA: LA CARTA O UNO DE LOS OBJETOS."))
+				o.datos["respiro"] = grupo_objetos
 
 
 ## Has cogido algo del respiro: lo demás que era para ti, fuera.
 func _cerrar_respiro(cogido: Recogible) -> void:
 	for r in _recogibles.get_children():
-		if r != cogido and r.datos.get("respiro", false) and int(r.datos.get("dueno", -1)) == int(cogido.datos.get("dueno", -1)):
+		if r != cogido and int(r.datos.get("respiro", 0)) == int(cogido.datos.respiro) and int(r.datos.get("dueno", -1)) == int(cogido.datos.get("dueno", -1)):
 			r.queue_free()
 
 
@@ -2065,7 +2080,7 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 	var i: int = quien.indice if Juego.coop else 0
 	if Juego.coop and r.datos.has("dueno") and int(r.datos.dueno) != i:
 		return  # es del otro
-	if r.datos.get("respiro", false):
+	if int(r.datos.get("respiro", 0)) > 0:
 		_cerrar_respiro(r)
 	match r.clase:
 		Recogible.Clase.MONEDA:

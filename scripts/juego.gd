@@ -77,7 +77,8 @@ var diario := false
 var imposible := false
 var infinito := false
 ## El desfile de jefes: los trece seguidos, en su propio modo. "ronda" es el jefe por el que vas (1-13);
-## el piso va detrás (1-5), y con él todo lo que crece con el piso, como en una partida normal.
+## en la antesala, 0. El piso va detrás (1-3), y con él todo lo que crece con el piso, como en una
+## partida normal.
 var desfile := false
 var ronda := 1
 var transformaciones: Array = []
@@ -220,7 +221,7 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	imposible = modo_imposible
 	infinito = false
 	desfile = modo_desfile
-	ronda = 1
+	ronda = 0 if desfile else 1
 	diario = reto_diario
 	if id_personaje != "":
 		personaje = id_personaje
@@ -391,17 +392,18 @@ func resumen_reto(gano: bool) -> Dictionary:
 # ---------------------------------------------------------------- desfile de jefes
 const PUNTOS_JEFE := 1000
 const SEGUNDOS_DESFILE := 1800
+const PISOS_DESFILE := 3  # doce recompensas no dan para más: con el piso 5 los jefes se eternizan
 
 
-## Pasar al jefe siguiente. El piso va de 1 a 5 mientras la ronda va de 1 a 13.
+## Pasar al jefe siguiente. El piso va de 1 a 3 mientras la ronda va de 1 a 13.
 func poner_ronda(n: int) -> void:
 	ronda = clampi(n, 1, orden_jefes.size())
-	piso = 1 + (ronda - 1) * PISOS_TOTALES / orden_jefes.size()
+	piso = 1 + (ronda - 1) * PISOS_DESFILE / orden_jefes.size()
 	estado_cambiado.emit()
 
 
 func jefes_caidos(gano: bool) -> int:
-	return ronda if gano else ronda - 1
+	return ronda if gano else maxi(ronda - 1, 0)
 
 
 ## 1000 por jefe, menos 100 por golpe recibido, y al ganar 5000 más 5 por cada segundo por debajo

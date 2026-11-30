@@ -33,13 +33,20 @@ func _hay(clase: int) -> Array:
 
 
 func _respiro(dueno := -1) -> Array:
-	return m._recogibles.get_children().filter(func(r): return r.datos.get("respiro", false) and int(r.datos.get("dueno", -1)) == dueno and not r.is_queued_for_deletion())
+	return m._recogibles.get_children().filter(func(r): return int(r.datos.get("respiro", 0)) > 0 and int(r.datos.get("dueno", -1)) == dueno and not r.is_queued_for_deletion())
 
 
 func _empezar(pj: String, coop := "") -> void:
 	paused = false
 	m._coop_cfg = {} if coop == "" else {"personaje2": coop, "entrada1": 0, "entrada2": 1}
 	m.empezar_partida(pj, 0, false, false, true)
+
+
+## Empieza y pasa la antesala: queda delante del primer jefe.
+func _al_jefe(pj: String, coop := "") -> void:
+	_empezar(pj, coop)
+	await _esperar(2)
+	m._bajar_piso()
 
 
 ## Mata al jefe de la sala y deja que la sala se dé por limpia.
@@ -121,7 +128,26 @@ func _partida() -> void:
 		distintos[o[0]] = true
 	_ok(true, "los trece, sin repetir y el Dueño al final (40 veces)")
 	_ok(distintos.size() > 4, "el orden cambia (primeros vistos: %d)" % distintos.size())
-	_ok(m.salas.size() == 1 and m.actual.tipo == 4 and not m.actual.limpia, "una sola sala: la del jefe")
+	await _esperar(2)
+	_empezar("tahur")
+	await _esperar(2)
+	_ok(J.ronda == 0 and m.salas.size() == 1 and m.actual.tipo == 0 and not m.en_combate, "se empieza en la antesala, sin pelea")
+	_ok(_respiro().size() == 3 and _hay(TRAMPILLA).size() == 1, "con una carta, dos objetos y la salida")
+	m.recogido(_hay(OBJETO)[0])
+	_ok(_hay(OBJETO).is_empty() and _hay(CARTA).size() == 1, "el objeto y la carta de la antesala son independientes")
+	m.recogido(_hay(CARTA)[0])
+	m._selector.cerrar()
+	paused = false
+	_ok(_respiro().is_empty(), "y la carta se lleva la suya")
+	_ok(J.jefes_caidos(false) == 0 and J.puntos_desfile(false) == 0, "en la antesala no hay puntos")
+	m._bajar_piso()
+	_ok(J.ronda == 1 and m.salas.size() == 1 and m.actual.tipo == 4 and not m.actual.limpia, "y por la trampilla, el primer jefe")
+	# Al continuar una partida guardada en la antesala, sigue ahí lo que se puede coger.
+	_empezar("tahur")
+	await _esperar(2)
+	m.entrar_sala(m.actual.pos, Vector2i.ZERO)
+	await _esperar(2)
+	_ok(_respiro().size() == 3, "volver a entrar en la antesala no la deja vacía")
 	P.contrato_pj = {}
 
 
@@ -133,7 +159,7 @@ func _jefes() -> void:
 		pisos.append(J.piso)
 		if r == 6:
 			_ok(J.jefe_del_piso() == J.orden_jefes[6], "el jefe es el de la ronda")
-	_ok(pisos[0] == 1 and pisos[12] == 5 and pisos == pisos.duplicate() and range(12).all(func(k): return pisos[k] <= pisos[k + 1]), "el piso sube de 1 a 5 con la ronda: " + str(pisos))
+	_ok(pisos[0] == 1 and pisos[12] == 3 and pisos == pisos.duplicate() and range(12).all(func(k): return pisos[k] <= pisos[k + 1]), "el piso sube de 1 a 3 con la ronda: " + str(pisos))
 	# La vida: x1,4 frente a una partida normal en el mismo piso.
 	J.poner_ronda(1)
 	J.orden_jefes[0] = "pez"
@@ -157,7 +183,7 @@ func _jefes() -> void:
 
 
 func _respiros() -> void:
-	_empezar("tahur")
+	await _al_jefe("tahur")
 	await _esperar(2)
 	J.vida = 1
 	P.cartas_extra = []
@@ -257,7 +283,7 @@ func _final() -> void:
 	m._acabar(false)
 	m._pantalla.visible = false
 	m._otra_mano()
-	_ok(J.desfile and J.ronda == 1 and J.personaje == "guarda", "OTRA MANO repite el desfile")
+	_ok(J.desfile and J.ronda == 0 and J.personaje == "guarda", "OTRA MANO repite el desfile")
 
 
 func _guardado() -> void:
@@ -268,7 +294,7 @@ func _guardado() -> void:
 	m._coop_cfg = {}
 	m.empezar_partida("tahur", 0)
 	J.restaurar(d)
-	_ok(J.desfile and J.ronda == 4 and J.orden_jefes == orden and J.piso == 2, "se guarda por dónde ibas")
+	_ok(J.desfile and J.ronda == 4 and J.orden_jefes == orden and J.piso == 1, "se guarda por dónde ibas")
 	d.erase("desfile")
 	d.erase("ronda")
 	J.restaurar(d)
@@ -276,7 +302,7 @@ func _guardado() -> void:
 
 
 func _pareja() -> void:
-	_empezar("tahur", "borracho")
+	await _al_jefe("tahur", "borracho")
 	await _esperar(2)
 	_ok(J.coop and J.desfile, "en pareja también")
 	J.vida = 1
@@ -296,4 +322,4 @@ func _pareja() -> void:
 func _red() -> void:
 	var Pa = load("res://scripts/pareja.gd")
 	_ok(Pa.CAMPOS_JUEGO.has("desfile") and Pa.CAMPOS_JUEGO.has("ronda"), "el invitado sabe que es un desfile y la ronda")
-	_ok(Pa._vale_para_juego("ronda", 13) and not Pa._vale_para_juego("ronda", 0) and not Pa._vale_para_juego("ronda", 99), "una ronda imposible no entra")
+	_ok(Pa._vale_para_juego("ronda", 13) and Pa._vale_para_juego("ronda", 0) and not Pa._vale_para_juego("ronda", -1) and not Pa._vale_para_juego("ronda", 99), "una ronda imposible no entra")

@@ -3,7 +3,7 @@
 Los cinco agentes Opus se lanzaron y el límite de uso los cortó antes de que escribieran código útil. Los prompts quedan aquí para relanzarlos en frío.
 
 ## 1. Personajes con regla propia (HECHO)
-Decisiones: en pareja cada uno lleva su regla. La "carta trampa" del Ilusionista es un Comodín inicial, y además puede llevar una copia más de cada carta. El Borracho solo bebe durante los combates. La Heredera paga los golpes con monedas; en extremo e imposible esa parte no se aplica (un golpe sigue siendo el final). La carta que la Crupier roba espera en la sala del jefe hasta que la coge.
+Decisiones: en pareja cada uno lleva su regla. La "carta trampa" del Ilusionista es un Comodín inicial, y además puede llevar una copia más de cada carta. El Borracho solo bebe durante los combates. La Heredera paga cada golpe con 5 monedas (con las 8 de antes y sin ingresos por bajas, el bot no salía del piso 1); en extremo e imposible esa parte no se aplica (un golpe sigue siendo el final). La carta que la Crupier roba espera en la sala del jefe hasta que la coge.
 
 Dar a cada uno de los seis personajes una regla única y memorable, no solo un mazo distinto:
 - **El Tahúr:** cada 10 bajas seguidas sin recibir golpe, el próximo ciclo dobla el daño. Al recibir golpe se reinicia.
@@ -34,7 +34,7 @@ Ampliar `scripts/frases_db.gd`:
 Historia en 400-600 palabras, cínica, humor seco, estilo noir años 20, sin palabrotas ni marcas. Progreso: `Progreso.frases_vistas`. UI: rótulo bajo con retrato del Dueño, saltable con tecla/botón.
 
 ## 4. Boss Rush (HECHO: "desfile de jefes")
-Decisiones: en el suelo salen a la vez la carta (de tres) y los dos objetos, y coger una cosa retira las demás. En pareja, un respiro para cada uno. La puntuación es 1000 por jefe, -100 por golpe y, al ganar, 5000 más 5 por cada segundo por debajo de media hora. El récord lo guarda quien lleva la partida: el invitado online no sabe los golpes ni el tiempo exactos y ve el marcador sin puntos.
+Decisiones: antes del primer jefe hay una antesala con una carta y un objeto, porque solo con las cartas iniciales no se llegaba a nada (el bot caía siempre en el primer jefe). El piso, y con él la vida de los jefes, sube de 1 a 3 en vez de a 5. En el suelo salen a la vez la carta (de tres) y los dos objetos, y coger una cosa retira las demás. En pareja, un respiro para cada uno. La puntuación es 1000 por jefe, -100 por golpe y, al ganar, 5000 más 5 por cada segundo por debajo de media hora. El récord lo guarda quien lleva la partida: el invitado online no sabe los golpes ni el tiempo exactos y ve el marcador sin puntos.
 
 13 jefes seguidos, con "respiro" entre jefes (una de 3 cartas o uno de 2 objetos). Cura de 2 corazones entre jefes. Vida de jefes ×1.4. Dueño siempre al final. Orden aleatorio.
 

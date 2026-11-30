@@ -779,7 +779,7 @@ static func _vale_para_juego(campo: String, v: Variant) -> bool:
 		"bote":
 			return v >= 0 and v <= Bote.MAX
 		"ronda":
-			return v >= 1 and v <= PersonajesDB.JEFES.size()
+			return v >= 0 and v <= PersonajesDB.JEFES.size()
 		"bajas_limpias":
 			return v.size() == 2 and v[0] is int and v[1] is int
 	return true
