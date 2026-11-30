@@ -31,6 +31,10 @@ func _correr() -> void:
 	if await _arrancar_servidor():
 		await comprobar_cuenta_y_envio()
 		await comprobar_pantalla()
+		comprobar_utilidades_login()
+		await comprobar_login()
+		await comprobar_oauth()
+		await comprobar_pantalla_cuenta()
 	else:
 		_ok(false, "arranca el servidor falso (¿hay python3?)")
 	if _pid > 0:
@@ -51,6 +55,8 @@ func _nuevo_online(url := "", clave := "", secreto := ""):
 	o.tabla_fallida.connect(func(t, m): _avisos.append(["fallo", t, m]))
 	o.nombre_resultado.connect(func(ok, e): _avisos.append(["nombre", ok, e]))
 	o.envio_terminado.connect(func(ok, e): _avisos.append(["envio", ok, e]))
+	o.auth_resultado.connect(func(ok, e): _avisos.append(["auth", ok, e]))
+	o.sesion_cambiada.connect(func(): _avisos.append(["sesion"]))
 	return o
 
 
@@ -152,7 +158,8 @@ func _url() -> String:
 	return "http://127.0.0.1:%d" % _puerto
 
 
-func _resumen(puntos_extra := 0) -> Dictionary:
+func _resumen(puntos_extra := 0, mano := 1234.4) -> Dictionary:
+	J.mejor_combo = mano
 	J.fecha_reto = J.fecha_hoy()
 	J.piso = 3
 	J.tiempo_partida = 500.0
@@ -204,7 +211,9 @@ func comprobar_cuenta_y_envio() -> void:
 	b.elegir_nombre("CRUPIER")
 	n = await _esperar("nombre")
 	_ok(n.size() == 3 and n[1], "otro nombre libre")
-	b.enviar_reto(_resumen(500))
+	var resumen_b: Dictionary = _resumen(500, 4000.2)
+	_ok(resumen_b.mejor_mano == 4000 and _resumen().mejor_mano == 1234, "el resumen del reto lleva la mejor mano (mejor_combo redondeado)")
+	b.enviar_reto(resumen_b)
 	e = await _esperar("envio")
 	_ok(e.size() == 3 and e[1], "envío del segundo jugador")
 
@@ -219,6 +228,16 @@ func comprobar_cuenta_y_envio() -> void:
 	a.pedir_historico()
 	t = await _esperar("tabla")
 	_ok(t.size() == 2 and t[1].tipo == "historico" and t[1].top.size() == 2, "histórico")
+	# Ranking por mejor mano: el envío la lleva (y va en la firma, o el servidor la rechazaría).
+	a.pedir_manos(J.fecha_hoy())
+	t = await _esperar("tabla")
+	d = t[1] if t.size() == 2 else {}
+	_ok(d.get("tipo", "") == "mano_dia" and d.get("top", []).map(func(x): return x.nombre) == ["CRUPIER", "TAHUR-UNO"]
+			and d.top.map(func(x): return int(x.mano)) == [4000, 1234], "ranking de mejores manos del día (con la mano firmada)")
+	_ok(d.get("yo") is Dictionary and int(d.yo.pos) == 2 and d.top[1].yo, "tu fila en el ranking de manos")
+	a.pedir_manos_historico()
+	t = await _esperar("tabla")
+	_ok(t.size() == 2 and t[1].tipo == "mano_historico" and t[1].top.size() == 2 and int(t[1].top[0].mano) == 4000, "histórico de manos")
 
 	# Firma: con otro secreto el servidor lo rechaza (y no se queda atascado en la cola).
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
@@ -288,3 +307,263 @@ func comprobar_pantalla() -> void:
 ## Puntos de la pantalla del reto, para tocar sin nombrar la clase (que usa Juego).
 class PantallaRetoCajas:
 	const MUNDIAL := Vector2(369, 52)
+
+
+# ---------------------------------------------------------------- login
+func comprobar_utilidades_login() -> void:
+	_ok(Online.revisar_credenciales("sin-arroba", "12345678") == "correo_invalido", "correo sin arroba: no vale")
+	_ok(Online.revisar_credenciales("a@b.co", "1234567") == "clave_corta", "contraseña de menos de 8: no vale")
+	_ok(Online.revisar_credenciales("a@b.co", "x".repeat(80)) == "clave_larga", "contraseña de más de 72 bytes: no vale")
+	_ok(Online.revisar_credenciales(" a@b.co ", "12345678") == "", "correo y contraseña buenos")
+	_ok(Online.parsear_proveedores("google, Discord,github,,mal prov,google,X") == ["google", "discord", "github"],
+			"los proveedores salen de la lista (minúsculas, sin repetir, sin nombres raros)")
+	_ok(Online.parsear_proveedores("").is_empty(), "lista vacía: sin proveedores")
+	_ok(Online.error_auth({"error_code": "invalid_credentials"}) == "credenciales"
+			and Online.error_auth({"msg": "User already registered"}) == "ya_existe"
+			and Online.error_auth({"error_code": "weak_password"}) == "clave_debil"
+			and Online.error_auth({"error_code": "over_request_rate_limit"}) == "limite"
+			and Online.error_auth({"error_code": "x"}) == "servidor", "errores de GoTrue traducidos a los nuestros")
+	var f := Online.parsear_fragmento("#access_token=abc.def&refresh_token=r%2F1&expires_in=3600&error_description=No+se+pudo")
+	_ok(f.access_token == "abc.def" and f.refresh_token == "r/1" and f.expires_in == "3600" and f.error_description == "No se pudo",
+			"el fragmento de la URL del regreso OAuth (web) se lee")
+	_ok(Online.parsear_peticion_oauth("GET /auth?code=XYZ&x=1 HTTP/1.1").get("code", "") == "XYZ"
+			and Online.parsear_peticion_oauth("GET /favicon.ico HTTP/1.1").is_empty()
+			and Online.parsear_peticion_oauth("GET /auth?error=access_denied HTTP/1.1").has("error"),
+			"la vuelta del navegador (escritorio) se lee; lo demás se ignora")
+
+
+func _cuenta_bytes() -> String:
+	return FileAccess.get_file_as_string(CUENTA_PRUEBA)
+
+
+func comprobar_login() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
+	_avisos.clear()
+	# Dispositivo A: juega anónimo, con nombre, y luego crea una cuenta de correo: nada se pierde.
+	var a = _nuevo_online(_url(), CLAVE, SECRETO)
+	await process_frame
+	a.elegir_nombre("LOGIN-A")
+	await _esperar("nombre")
+	a.enviar_reto(_resumen(10, 777.0))
+	await _esperar("envio")
+	var token_anonimo: String = a.token
+	var jugador_a: String = a.jugador_id
+	a.crear_cuenta_con_correo("a@prueba.test", "contraseña-secreta")
+	var r := await _esperar("auth")
+	_ok(r.size() == 3 and r[1] and r[2] == "vinculada" and a.tiene_sesion(), "crear cuenta de correo: sesión y vinculada (%s)" % [r])
+	_ok(a.token == token_anonimo and a.jugador_id == jugador_a and a.nombre == "LOGIN-A", "la cuenta anónima pasa a ser la del login (mismo token y nombre)")
+	_ok(a.auth_correo == "a@prueba.test" and a.auth_proveedor == "email", "se sabe quién ha entrado")
+	var guardado := _cuenta_bytes()
+	_ok(guardado.contains("refresh_token") and not guardado.contains("contraseña-secreta") and not guardado.contains("password"),
+			"en disco solo el refresh token: la contraseña no se guarda")
+	a.entrar_con_correo("a@prueba.test", "otra-clave-larga")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "credenciales", "contraseña mala: credenciales")
+	a.crear_cuenta_con_correo("a@prueba.test", "contraseña-secreta")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "ya_existe", "crear una cuenta que ya existe: avisa")
+	a.entrar_con_correo("a@prueba.test", "123")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "clave_corta", "contraseña corta: ni se pregunta al servidor")
+
+	# Dispositivo B (otro ordenador): juega y puntúa distinto, y entra con la misma cuenta: se juntan.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
+	var b = _nuevo_online(_url(), CLAVE, SECRETO)
+	await process_frame
+	b.elegir_nombre("DISP-DOS")
+	await _esperar("nombre")
+	b.enviar_reto(_resumen(300, 9000.0))
+	await _esperar("envio")
+	var token_b: String = b.token
+	b.entrar_con_correo("a@prueba.test", "contraseña-secreta")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and r[1] and r[2] == "recuperada", "otro dispositivo, mismo login: cuenta recuperada y fundida (%s)" % [r])
+	_ok(b.token != token_b and b.token != "" and b.jugador_id == jugador_a and b.nombre == "LOGIN-A", "recibe el token de la cuenta y su nombre")
+	b.pedir_manos(J.fecha_hoy())
+	var t := await _esperar("tabla")
+	var nombres: Array = t[1].top.map(func(x): return x.nombre) if t.size() == 2 else []
+	var fila_a: Dictionary = {}
+	for x in (t[1].top if t.size() == 2 else []):
+		if x.nombre == "LOGIN-A":
+			fila_a = x
+	_ok(nombres.has("LOGIN-A") and not nombres.has("DISP-DOS") and int(fila_a.get("mano", 0)) == 9000,
+			"la cuenta tiene la mejor mano de las dos y la anónima fundida ya no sale (%s)" % [nombres])
+	_ok(int(fila_a.get("puntos", 0)) == J.calcular_puntos(2, false, 500, 500, 80, 3), "y la mejor puntuación del día")
+
+	# Reabrir el juego: la sesión sale del refresh token, y si se pierde el token del dispositivo se recupera sin crear otra cuenta.
+	var cuenta_b: String = b.jugador_id
+	b.queue_free()
+	await process_frame
+	var c = _nuevo_online(_url(), CLAVE, SECRETO)
+	await process_frame
+	_ok(c.tiene_sesion() and c.auth_correo == "a@prueba.test", "al reabrir, la sesión sigue ahí")
+	var listo := [false, false]
+	c._con_acceso(func(ok: bool) -> void:
+		listo[0] = true
+		listo[1] = ok)
+	await _hasta(func(): return listo[0])
+	_ok(listo[1] and c.access_token != "", "el refresh token da un access token nuevo")
+	c.token = ""
+	c.enviar_reto(_resumen(300, 100.0))
+	var e := await _esperar("envio")
+	_ok(e.size() == 3 and e[1] and c.token != "" and c.jugador_id == cuenta_b, "sin token de dispositivo, recupera la cuenta con el login (no crea otra)")
+
+	# Cerrar sesión: este dispositivo vuelve a ser uno nuevo y anónimo.
+	var dispositivo_antes: String = c.dispositivo
+	c.cerrar_sesion()
+	_ok(not c.tiene_sesion() and c.token == "" and c.nombre == "" and c.dispositivo != dispositivo_antes
+			and not _cuenta_bytes().contains("refresh_token"), "cerrar sesión: sin sesión, sin cuenta y sin refresh token en disco")
+
+	# Un proyecto que exige confirmar el correo: se crea el usuario pero aún no hay sesión.
+	await _peticion_get("/__confirmar?on=1")
+	c.crear_cuenta_con_correo("nuevo@prueba.test", "otra-contraseña-1")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and r[1] and r[2] == "confirmar_correo" and not c.tiene_sesion(), "con confirmación de correo: avisa y no entra")
+	await _peticion_get("/__confirmar?on=0")
+	# Sin esa opción no hay login de correo.
+	c.configurar_login("google", false)
+	c.entrar_con_correo("a@prueba.test", "contraseña-secreta")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "apagado", "login de correo desactivado en la configuración: no se hace")
+	for o in [a, c]:
+		o.queue_free()
+	await process_frame
+
+
+func _peticion_get(ruta: String) -> void:
+	var http := HTTPRequest.new()
+	http.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(http)
+	http.request(_url() + ruta)
+	await http.request_completed
+	http.queue_free()
+
+
+## Hace de navegador: abre el enlace y sigue las redirecciones (el "proveedor" falso redirige a la vuelta local).
+func _navegar(destino: String) -> void:
+	var http := HTTPRequest.new()
+	http.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(http)
+	http.request(destino)
+	await http.request_completed
+	http.queue_free()
+
+
+func comprobar_oauth() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
+	_avisos.clear()
+	var o = _nuevo_online(_url(), CLAVE, SECRETO)
+	await process_frame
+	o.abrir_url = func(destino: String) -> void: _navegar(destino)
+	o.entrar_con_proveedor("facebook")
+	var r := await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "apagado", "un proveedor que no está en la lista no se usa")
+	# Escritorio: PKCE con servidor local; el "navegador" sigue la redirección hasta él.
+	o.elegir_nombre("OAUTH-UNO")
+	await _esperar("nombre")
+	var token_anonimo: String = o.token
+	o.entrar_con_proveedor("github")
+	_ok(o.esperando_navegador() and o.url_oauth.contains("provider=github") and o.url_oauth.contains("code_challenge=")
+			and o.url_oauth.contains("127.0.0.1"), "escritorio: abre el navegador con PKCE y vuelta a 127.0.0.1")
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and r[1] and r[2] == "vinculada" and o.tiene_sesion() and o.auth_proveedor == "github"
+			and o.auth_correo == "github@prueba.test", "escritorio: vuelve con el código, lo canjea y entra (%s)" % [r])
+	_ok(not o.esperando_navegador() and o.token == token_anonimo and o.nombre == "OAUTH-UNO", "y la cuenta anónima queda vinculada")
+	# Cancelar mientras se espera, y el tiempo agotado.
+	o.cerrar_sesion()
+	o.abrir_url = func(_u: String) -> void: pass
+	o.entrar_con_proveedor("google")
+	_ok(o.esperando_navegador(), "esperando al navegador")
+	o.cancelar_oauth()
+	_ok(not o.esperando_navegador(), "cancelar deja de esperar (y libera el puerto)")
+	o.entrar_con_proveedor("discord")
+	o._oauth_restante = 0.01
+	r = await _esperar("auth")
+	_ok(r.size() == 3 and not r[1] and r[2] == "tiempo" and not o.esperando_navegador(), "si no vuelves a tiempo, avisa")
+	o.queue_free()
+	await process_frame
+
+
+func comprobar_pantalla_cuenta() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
+	_avisos.clear()
+	var m = load("res://scenes/main.tscn").instantiate()
+	root.add_child(m)
+	await physics_frame
+	m._menu.cerrar()
+	var o = m._online
+	o.ruta_cuenta = CUENTA_PRUEBA
+	o.nombre = ""
+	o.token = ""
+	o.refresh_token = ""
+	o.configurar(_url(), CLAVE, SECRETO)
+	o.configurar_login("google,discord,github", true)
+	o.abrir_url = func(destino: String) -> void: _navegar(destino)
+	var r = m._reto
+	r.abrir()
+	await process_frame
+	r._cerrar_nombre()
+	_ok(r.hay_cuenta(), "con online y algún login configurado hay pantalla de cuenta")
+	r.tocar(r.CAJA_CUENTA.get_center())
+	_ok(r._cuenta.visible, "tocar CUENTA la abre")
+	_ok(r._cuenta._items.size() == 8, "correo, contraseña, entrar, crear, tres proveedores y volver (%d)" % r._cuenta._items.size())
+	var cuenta = r._cuenta
+	# Teclado / mando: abajo recorre las filas, y entrar/crear están en la misma fila.
+	cuenta._sel = 0
+	cuenta.tecla(KEY_DOWN)
+	cuenta.tecla(KEY_DOWN)
+	_ok(cuenta._items[cuenta._sel].id == "entrar", "abajo, abajo: ENTRAR")
+	cuenta.tecla(KEY_RIGHT)
+	_ok(cuenta._items[cuenta._sel].id == "crear", "derecha: CREAR CUENTA")
+	cuenta.tecla(KEY_DOWN)
+	_ok(cuenta._items[cuenta._sel].id == "p:google", "abajo: primer proveedor")
+	cuenta.tecla(KEY_UP)
+	cuenta.tecla(KEY_UP)
+	_ok(cuenta._items[cuenta._sel].id == "clave", "arriba, arriba: la contraseña")
+	# Credenciales malas: avisa sin ir al servidor.
+	cuenta._campo_correo.text = "no-es-un-correo"
+	cuenta._campo_clave.text = "12345678"
+	var peticiones: int = o.peticiones_hechas
+	cuenta.tocar(cuenta._items[cuenta._indice("entrar")].caja.get_center())
+	_ok(cuenta._mensaje != "" and o.peticiones_hechas == peticiones, "un correo malo se avisa en la pantalla sin pedir nada")
+	# Crear cuenta tocando.
+	cuenta._campo_correo.text = "pantalla@prueba.test"
+	cuenta._campo_clave.text = "una-clave-larga"
+	cuenta.tocar(cuenta._items[cuenta._indice("crear")].caja.get_center())
+	await _hasta(func(): return o.tiene_sesion())
+	await _hasta(func(): return not cuenta._ocupado)
+	_ok(o.tiene_sesion() and cuenta._mensaje != "" and not cuenta._mensaje_malo, "crear cuenta desde la pantalla: entra y lo dice")
+	_ok(cuenta._items.size() == 2 and cuenta._items[0].id == "salir", "con sesión: CERRAR SESIÓN y VOLVER")
+	_ok(cuenta._campo_clave.text == "", "la contraseña se borra de la pantalla")
+	cuenta.tecla(KEY_ENTER)
+	_ok(not o.tiene_sesion() and cuenta._items.size() == 8, "Intro en CERRAR SESIÓN: sale y vuelve el formulario")
+	# Proveedor tocando.
+	cuenta.tocar(cuenta._items[cuenta._indice("p:discord")].caja.get_center())
+	await _hasta(func(): return o.tiene_sesion())
+	_ok(o.tiene_sesion() and o.auth_proveedor == "discord", "entrar con un proveedor desde la pantalla")
+	cuenta.tecla(KEY_ESCAPE)
+	_ok(not cuenta.visible and r.visible, "Esc cierra la cuenta y deja el reto abierto")
+	# Las teclas del reto no llegan al reto con la cuenta abierta; U y Y la abren.
+	r._pestana = 1
+	r.tecla(KEY_U)
+	_ok(cuenta.visible, "U abre la cuenta")
+	cuenta.tecla(KEY_ESCAPE)
+	r.tecla(KEY_Y)
+	_ok(cuenta.visible, "Y (mando) abre la cuenta en MUNDIAL")
+	cuenta.tecla(KEY_ESCAPE)
+	# Ranking por mejor mano en la pantalla: M o X alternan, tocar el botón también.
+	o.elegir_nombre("PANTALLA-X")  # sin nombre no se sale en las tablas
+	await _esperar("nombre")
+	o.enviar_reto(_resumen(5, 55555.0))
+	await _hasta(func(): return o.pendientes() == 0)
+	r._pestana = 1
+	r.tecla(KEY_M)
+	_ok(r._vista_mano and r._tipo_actual() == "mano_dia", "M: ranking por mejor mano")
+	await _hasta(func(): return r._estado == "" and not r._filas.is_empty())
+	_ok(not r._filas.is_empty() and int(r._filas[0].mano) == 55555, "la tabla de manos llega con la mano en cada fila")
+	r.tecla(KEY_H)
+	_ok(r._tipo_actual() == "mano_historico", "H con la vista de manos: histórico de manos")
+	r.tocar(r.CAJA_VISTA.get_center())
+	_ok(not r._vista_mano and r._tipo_actual() == "historico", "tocar el botón vuelve a los puntos")
+	m.queue_free()
+	await process_frame

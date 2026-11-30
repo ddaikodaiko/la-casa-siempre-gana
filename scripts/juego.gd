@@ -340,6 +340,8 @@ func resumen_reto(gano: bool) -> Dictionary:
 		"fecha": fecha_reto, "modo": "diario", "puntos": puntos_reto(gano), "piso": piso,
 		"pisos": pisos_superados(gano), "gano": gano, "tiempo": int(tiempo_partida),
 		"bajas": enemigos_eliminados, "monedas": oro_total, "golpes": golpes,
+		# El mayor daño de un ciclo de la fila de cartas (mejor_combo = Combo.resolver().total).
+		"mejor_mano": clampi(roundi(mejor_combo), 0, 10000000),
 	}
 
 
