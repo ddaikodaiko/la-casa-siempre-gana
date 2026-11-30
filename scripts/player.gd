@@ -93,9 +93,9 @@ func _physics_process(delta: float) -> void:
 	if rodando():
 		_rodar(delta)
 	else:
-		var tope := velocidad * (1.0 + Juego.stat("velocidad")) * Juego.factor_velocidad(indice if en_coop else -1)
-		if Juego.rodo_hace_poco():
-			tope *= 1.0 + Juego.stat("espuelas")
+		var tope := velocidad * (1.0 + Juego.stat("velocidad", indice)) * Juego.factor_velocidad(indice if en_coop else -1)
+		if Juego.rodo_hace_poco(indice):
+			tope *= 1.0 + Juego.stat("espuelas", indice)
 		velocity = velocity.move_toward(direccion * tope, aceleracion * delta)
 	_mirar_roces()
 	var propia := velocity
@@ -136,21 +136,21 @@ func _unhandled_input(evento: InputEvent) -> void:
 func recibir_golpe(cantidad := 1, causa: Dictionary = {}) -> void:
 	if _invulnerable_t > 0.0 or invulnerable or rodando() or caido:
 		return
-	_invulnerable_t = INVULNERABLE_SEG + Juego.stat("invulnerable")
+	_invulnerable_t = INVULNERABLE_SEG + Juego.stat("invulnerable", indice)
 	if seguro_listo:
 		seguro_listo = false
 		return
 	Juego.vaciar_fiebre()
-	var coste := int(Juego.stat("golpe_monedas"))
-	if coste > 0 and not Juego.extremo and Juego.gastar_oro(coste):
+	var coste := int(Juego.stat("golpe_monedas", indice))
+	if coste > 0 and not Juego.extremo and Juego.gastar_oro(coste, indice):
 		Sonido.tocar("perder")
 		return
 	# En el modo infinito, cada cuatro pisos extra los golpes quitan un corazón más.
 	# Hardcore: desde el piso 3 cada golpe se lleva un corazón entero.
 	Juego.ultima_causa = causa.duplicate()
-	Juego.herir(cantidad + Juego.pisos_extra() / 4 + (1 if Juego.piso >= GOLPE_DOBLE_PISO and Juego.stat("chaleco") <= 0.0 else 0), indice)
+	Juego.herir(cantidad + Juego.pisos_extra() / 4 + (1 if Juego.piso >= GOLPE_DOBLE_PISO and Juego.stat("chaleco", indice) <= 0.0 else 0), indice)
 	# El Espejo de Mano: el golpe te lo llevas, pero la sala se queda sin balas.
-	if Juego.stat("espejo") > 0.0 and ataques != null:
+	if Juego.stat("espejo", indice) > 0.0 and ataques != null:
 		ataques.borrar_balas_enemigas()
 	Sonido.tocar("dano")
 	golpeado.emit()
@@ -193,12 +193,12 @@ func _empezar_voltereta(direccion: Vector2) -> void:
 	_rodar_t = VOLTERETA_SEG
 	_pelos_hecho = false
 	_rodados.clear()
-	Juego.ultima_voltereta = Juego.tiempo_partida
+	Juego.marcar_voltereta(indice)
 	Sonido.tocar("voltereta", randf_range(0.95, 1.1))
 	# As en la Manga: al rodar sueltas naipes en todas direcciones. En el invitado online no:
 	# los suelta el anfitrión con su muñeco (y se ven aquí en espejo).
-	if Juego.stat("voltereta_bala") > 0.0 and ataques != null and not Red.espejo:
-		ataques.ataque_suelto("nova", 3.0, 6, position)
+	if Juego.stat("voltereta_bala", indice) > 0.0 and ataques != null and not Red.espejo:
+		ataques.ataque_suelto("nova", 3.0, 6, position, indice)
 	voltereta.emit(_rodar_dir)
 
 
@@ -206,7 +206,7 @@ func _rodar(delta: float) -> void:
 	_rodar_t -= delta
 	var avance := 1.0 - _rodar_t / VOLTERETA_SEG
 	# Sale disparado y frena al final: así se nota el impulso.
-	velocity = _rodar_dir * VOLTERETA_VEL * lerpf(1.2, 0.65, avance) * (1.0 + Juego.stat("velocidad") * 0.5) * (Juego.DESATADO_VELOCIDAD if Juego.desatado else 1.0)
+	velocity = _rodar_dir * VOLTERETA_VEL * lerpf(1.2, 0.65, avance) * (1.0 + Juego.stat("velocidad", indice) * 0.5) * (Juego.DESATADO_VELOCIDAD if Juego.desatado else 1.0)
 	_mirar_pelos()
 	_atropellar()
 	if sala != null:
@@ -218,7 +218,7 @@ func _rodar(delta: float) -> void:
 
 
 func _enfriamiento_tras_rodar() -> float:
-	return VOLTERETA_ENFRIAMIENTO * (1.0 - clampf(Juego.stat("voltereta_rapida"), 0.0, 0.8))
+	return VOLTERETA_ENFRIAMIENTO * (1.0 - clampf(Juego.stat("voltereta_rapida", indice), 0.0, 0.8))
 
 
 func _mirar_pelos() -> void:
@@ -226,7 +226,7 @@ func _mirar_pelos() -> void:
 		return
 	if ataques.balas_enemigas_cerca(position, PELOS_RADIO) > 0:
 		_pelos_hecho = true
-		Juego.subir_fiebre(Juego.FIEBRE_POR_PELOS * (1.0 + Juego.stat("roce_extra")))
+		Juego.subir_fiebre(Juego.FIEBRE_POR_PELOS * (1.0 + Juego.stat("roce_extra", indice)))
 		Sonido.tocar("por_los_pelos")
 		por_los_pelos.emit()
 
@@ -271,14 +271,14 @@ func _mirar_roces() -> void:
 
 
 func _rozar(donde: Vector2) -> void:
-	Juego.subir_fiebre(Juego.FIEBRE_POR_ROCE * (1.0 + Juego.stat("roce_extra")))
+	Juego.subir_fiebre(Juego.FIEBRE_POR_ROCE * (1.0 + Juego.stat("roce_extra", indice)))
 	Sonido.tocar("roce", randf_range(0.95, 1.15))
 	roce.emit(donde)
 
 
 ## Zapatos de Claqué: rodar a través de un enemigo le hace daño (una vez por voltereta).
 func _atropellar() -> void:
-	var fuerza := Juego.stat("voltereta_dano")
+	var fuerza := Juego.stat("voltereta_dano", indice)
 	if fuerza <= 0.0 or horda == null:
 		return
 	var dano := (6.0 + (Juego.piso - 1) * 5.0) * fuerza
@@ -286,7 +286,7 @@ func _atropellar() -> void:
 		if _rodados.has(e):
 			continue
 		_rodados[e] = true
-		horda.danar(e, dano, _rodar_dir * 160.0)
+		horda.danar(e, dano, _rodar_dir * 160.0, Color8(247, 236, 210), indice)
 		e.aturdir(0.35)
 
 
@@ -308,7 +308,7 @@ func _leer_direccion() -> Vector2:
 		direccion = Mando.direccion()
 	if Juego.direccion_tactil != Vector2.ZERO:
 		direccion = Juego.direccion_tactil
-	if Juego.stat("tambaleo") > 0.0 and direccion != Vector2.ZERO:
+	if Juego.stat("tambaleo", indice) > 0.0 and direccion != Vector2.ZERO:
 		direccion = direccion.rotated(sin(_anim_t * 3.2) * 0.55)
 	return direccion
 
@@ -369,7 +369,7 @@ func _direccion_coop() -> Vector2:
 		direccion = Vector2(x, y).normalized()
 	if direccion == Vector2.ZERO and entrada >= 0 and not Mando.bloquea(entrada):
 		direccion = Mando.direccion(entrada)
-	if Juego.stat("tambaleo") > 0.0 and direccion != Vector2.ZERO:
+	if Juego.stat("tambaleo", indice) > 0.0 and direccion != Vector2.ZERO:
 		direccion = direccion.rotated(sin(_anim_t * 3.2) * 0.55)
 	return direccion
 
@@ -446,9 +446,9 @@ func rodar_remoto(direccion: Vector2, con_sonido: bool) -> void:
 	if con_sonido:
 		Sonido.tocar("voltereta", randf_range(0.95, 1.1))
 	if remoto_manda:
-		Juego.ultima_voltereta = Juego.tiempo_partida
-		if Juego.stat("voltereta_bala") > 0.0 and ataques != null:
-			ataques.ataque_suelto("nova", 3.0, 6, position)
+		Juego.marcar_voltereta(indice)
+		if Juego.stat("voltereta_bala", indice) > 0.0 and ataques != null:
+			ataques.ataque_suelto("nova", 3.0, 6, position, indice)
 	voltereta.emit(_rodar_dir)
 
 

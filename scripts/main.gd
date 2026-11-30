@@ -85,6 +85,10 @@ const REANIMAR_SEG := 3.0  # lo que hay que quedarse al lado del caído para lev
 const REANIMAR_RADIO := 24.0
 const REANIMAR_VIDA := 2  # se levanta con un corazón
 const VIDA_AL_LIMPIAR := 1  # y si nadie lo levanta, vuelve con medio al limpiar la sala
+## Cada jugador tiene su inventario: las monedas de enemigo y jefe se reparten por turnos
+## (cada una es de uno, teñida de su color) y la tienda es entera para cada uno.
+const COOP_MONEDAS_REPARTIDAS := true
+const COOP_TIENDA_ENTERA := true
 
 var jugador: CharacterBody2D
 ## Todos los jugadores: [jugador] o, en cooperativo, [jugador, jugador2]. Horda y Ataques
@@ -141,7 +145,12 @@ var _prob_carta := 0.55
 var _cambiando_sala := false
 var _carta_pendiente := ""
 var _hint_tienda := ""
-var _articulo_mostrado := ""
+var _articulo_mostrado := ["", ""]  # por jugador: el último artículo señalado
+var _motor2: MotorCartas  # la fila del J2 (cooperativo)
+var _barra2: BarraCartas
+var _sustituyendo := -1  # a quién le toca cambiar carta (-1: nadie; si no, el titular)
+var _turno_botin := 0  # a quién le toca la siguiente moneda o carta de élite
+var _info := [{}, {}]  # lo que señala cada jugador fuera de su fila
 var _jugo: Jugo
 var _lenta_hecha := false  # la cámara lenta de la última baja, una vez por sala
 var _hint_mesa := ""
@@ -187,8 +196,7 @@ func _ready() -> void:
 	_hud.barra = _barra
 	_cartel.add_theme_font_override("font", Juego.fuente_grande)
 	_cartel.add_theme_font_size_override("font_size", 16)
-	_barra.conectar_motor(_motor)
-	_barra.es_del_dueno = _es_del_dueno
+	_crear_segunda_fila()
 	_crear_jugo()
 	_horda.enemigo_muerto.connect(_al_morir_enemigo)
 	_horda.rango_muerto.connect(_al_morir_rango)
@@ -197,8 +205,6 @@ func _ready() -> void:
 	jugador.golpeado.connect(_al_golpear_jugador.bind(jugador))
 	_selector.elegida.connect(_al_elegir_carta)
 	_selector.saltada.connect(_cerrar_selector)
-	_barra.sustitucion_elegida.connect(_al_sustituir)
-	_barra.sustitucion_cancelada.connect(_cerrar_selector)
 	_pantalla.aceptada.connect(_al_cerrar_final)
 	_pantalla.seguir_infinito.connect(_seguir_infinito)
 	_pantalla.otra_mano.connect(_otra_mano)
@@ -304,13 +310,11 @@ func _recoger_partida() -> void:
 	en_combate = false
 	_por_nacer.clear()
 	_crono.visible = false
-	_barra.en_combate = false
-	_motor.parar()
-	_barra.parar_animacion()
+	_parar_filas()
 	_horda.limpiar()
 	_ataques.limpiar()
 	_selector.cerrar()
-	_barra.modo_sustituir = false
+	_quitar_sustituir()
 	_carta_pendiente = ""
 	_hud.jefe_espejo = []
 	_letrero_coop.visible = false
@@ -319,6 +323,8 @@ func _recoger_partida() -> void:
 	_panel.visible = false
 	_panel_apuestas.visible = false
 	_pareja.soltar_paneles()
+	if not Juego.coop:
+		_configurar_filas()
 	get_tree().paused = true
 
 
@@ -438,8 +444,7 @@ func continuar_partida() -> void:
 
 func _seguir_continuar(datos: Dictionary, reto_caducado: bool) -> void:
 	_preparar_jugadores()
-	if not Juego.transformaciones.is_empty():
-		_al_tenir(Juego.transformaciones[-1])
+	retenir()
 	Sonido.musica("piso")
 	get_tree().paused = false
 	entrar_sala(datos.pos, Vector2i.ZERO)
@@ -458,9 +463,15 @@ func _pintar_piso() -> void:
 	_sala.modulate = TINTE_PISO[clampi(Juego.piso - 1, 0, TINTE_PISO.size() - 1)]
 
 
-func _al_tenir(id: String) -> void:
-	for j in jugadores:
-		j.teñir(Color.html(ObjetosDB.TRANSFORMACIONES[id].color).lerp(Color.WHITE, 0.45))
+## Cada jugador lleva el color de su última transformación (la de su inventario).
+func _tenir(j: Node2D) -> void:
+	var lista := Juego.transformaciones_de(j.indice)
+	if not lista.is_empty() and ObjetosDB.TRANSFORMACIONES.has(lista[-1]):
+		_teñir_con(j, lista[-1])
+
+
+func _teñir_con(j: Node2D, id: String) -> void:
+	j.teñir(Color.html(ObjetosDB.TRANSFORMACIONES[id].color).lerp(Color.WHITE, 0.45))
 
 
 func _arrancar() -> void:
@@ -561,9 +572,11 @@ func entrar_sala(c: Vector2i, venimos: Vector2i) -> void:
 	_hint_tienda = ""
 	_hint_maquina = ""
 	_aviso.text = ""
-	_barra.info_externa = {}
+	poner_info(0, {})
+	poner_info(1, {})
+	_articulo_mostrado = ["", ""]
 	for j in jugadores:
-		j.seguro_listo = Juego.stat("seguro") > 0.0
+		j.seguro_listo = Juego.stat("seguro", j.indice) > 0.0
 		if Juego.coop:
 			j.mostrar_etiqueta()
 	_sin_golpes = true
@@ -631,7 +644,6 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------ combate
 func _empezar_combate() -> void:
 	en_combate = true
-	_barra.en_combate = true
 	_sala.poner_puertas(false)
 	Sonido.tocar("puerta_cierra")
 	# Todo el plan sale de la semilla de la sala: la misma sala trae lo mismo, pase lo que pase antes.
@@ -655,7 +667,7 @@ func _empezar_combate() -> void:
 	_propina_t = PROPINA_BASE + PROPINA_POR_OLEADA * _oleadas_total
 	if Juego.clausula("propina"):
 		_propina_t *= 0.6
-	_motor.activo = true
+	_arrancar_filas()
 
 
 func _planificar_oleadas(rng: RandomNumberGenerator) -> Array:
@@ -766,7 +778,7 @@ func _nacer_pendientes(delta: float) -> void:
 			_por_nacer.remove_at(i)
 			var e := _horda.crear(pendiente[1], pendiente[2], pendiente[3])
 			e.vel *= float(_plan.get("vel", 1.0))
-			if Juego.stat("campana") > 0.0:
+			if Juego.stat_equipo("campana") > 0.0:
 				e.aturdir(CAMPANA_SEG)
 			if int(pendiente[4]) > 0:
 				e.hacer_rango(int(pendiente[4]), pendiente[5])
@@ -815,18 +827,19 @@ func _cobrar_propina() -> void:
 		return
 	# Más rápido aún, el doble.
 	var monedas := (1 + Juego.piso) * (2 if _sala_t <= _propina_t * PROPINA_DOBLE else 1)
-	monedas = roundi(monedas * (1.0 + Juego.stat("propina_extra")))
 	_propina_t = 0.0
-	Juego.ganar_oro(monedas)
-	Progreso.sumar("monedas", monedas)
 	Progreso.sumar("propinas", 1)
 	Sonido.tocar("moneda", 1.3)
-	_jugo.texto(jugador.position + Vector2(0, -26), Idioma.t("¡PROPINA! +%d") % monedas, COLOR_CRITICO, true)
+	# Cada uno cobra la suya, con su propia propina extra.
+	for i in _indices_botin():
+		var suyas := roundi(monedas * (1.0 + Juego.stat("propina_extra", i)))
+		Juego.ganar_oro(suyas, i)
+		Progreso.sumar("monedas", suyas)
+		_jugo.texto(jugadores[i].position + Vector2(0, -26), Idioma.t("¡PROPINA! +%d") % suyas, COLOR_CRITICO, true)
 
 
 func _empezar_jefe() -> void:
 	en_combate = true
-	_barra.en_combate = true
 	_sala.poner_puertas(false)
 	_oleadas = []
 	var jefe := Jefe.crear(Juego.jefe_del_piso())
@@ -848,14 +861,12 @@ func _empezar_jefe() -> void:
 	Sonido.tocar("jefe_aparece")
 	Sonido.musica("jefe")
 	_horda.anadir_jefe(jefe)
-	_motor.activo = true
+	_arrancar_filas()
 
 
 func _terminar_combate() -> void:
 	en_combate = false
-	_barra.en_combate = false
-	_motor.parar()
-	_barra.parar_animacion()
+	_parar_filas()
 	actual.limpia = true
 	Juego.progreso_sala = -1.0
 	Juego.balas_sala = 1.0
@@ -878,8 +889,9 @@ func _terminar_combate() -> void:
 		Juego.estado_cambiado.emit()
 	Juego.revisar_logros()
 	Progreso.guardar()
-	if Juego.stat("monedas_sala") > 0.0:
-		Juego.ganar_oro(int(Juego.stat("monedas_sala")))
+	for i in _indices_botin():
+		if Juego.stat("monedas_sala", i) > 0.0:
+			Juego.ganar_oro(int(Juego.stat("monedas_sala", i)), i)
 	if actual.tipo == TIPO.JEFE:
 		_crear_salida_jefe(true)
 		Sonido.musica("piso")
@@ -892,7 +904,7 @@ func _terminar_combate() -> void:
 		_prob_carta = 0.4
 		if Juego.coop and jugadores.size() > 1:
 			# Una carta para cada uno, con su propia oferta.
-			for i in 2:
+			for i in _indices_botin():
 				var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), Sala.CENTRO + Vector2(-18 if i == 0 else 18, 0))
 				_dar_dueno(carta, i)
 		else:
@@ -905,8 +917,10 @@ func _al_morir_enemigo(posicion: Vector2, oro_prob: float, tipo: String, monedas
 	Progreso.sumar("enemigos", 1)
 	if tipo != "jefe":
 		_sala_bajas += 1
-	if elite and Juego.stat("elite_cura") > 0.0:
-		Juego.curar_equipo(1)
+	if elite:
+		for i in _indices_botin():  # el Collar cura solo a quien lo lleva (y sigue en pie)
+			if Juego.stat("elite_cura", i) > 0.0 and Juego.vida_de(i) > 0:
+				Juego.curar(1, i)
 	for _i in monedas:
 		_soltar_moneda(posicion)
 	if Juego.azar_combate.randf() < oro_prob:
@@ -956,7 +970,9 @@ func _al_morir_rango(e: Enemigo) -> void:
 		Juego.marcar_logro("elite_limpio")
 	var tirada := Juego.azar.randf()
 	if tirada < BOTIN_ELITE_CARTA:
-		_crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), e.position)
+		var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), e.position)
+		if Juego.coop and jugadores.size() > 1:
+			_dar_dueno(carta, _siguiente_dueno())  # la carta de élite, por turnos
 	elif tirada < BOTIN_ELITE_CARTA + BOTIN_ELITE_CORAZON:
 		var corazon := _crear_recogible(Recogible.Clase.CORAZON, "res://assets/objetos/corazon.png", e.position)
 		corazon.hframes = 3
@@ -996,9 +1012,14 @@ func _mirar_ultima_baja(tipo: String) -> bool:
 	return true
 
 
-func _soltar_moneda(posicion: Vector2) -> void:
+## En pareja cada moneda de enemigo es de uno (por turnos) y vuela hacia él.
+func _soltar_moneda(posicion: Vector2, dueno := -1) -> void:
 	var m := _crear_recogible(Recogible.Clase.MONEDA, "res://assets/objetos/moneda.png", posicion)
 	m.hframes = 4
+	if dueno < 0 and COOP_MONEDAS_REPARTIDAS and Juego.coop and jugadores.size() > 1:
+		dueno = _siguiente_dueno()
+	if dueno >= 0 and Juego.coop:
+		_dar_dueno(m, dueno)
 
 
 func _efecto_muerte(posicion: Vector2, grande: bool) -> void:
@@ -1080,11 +1101,11 @@ func lanzar_ordago(quien: Node2D = null) -> void:
 	_ataques.borrar_balas_enemigas()
 	_horda.empujar_todos(centro, ORDAGO_EMPUJE, ORDAGO_ATURDIR)
 	# Pitillera de Plata: además hace daño a todos.
-	if Juego.stat("ordago_dano") > 0.0:
-		var dano := (10.0 + (Juego.piso - 1) * 8.0) * Juego.stat("ordago_dano")
+	if Juego.stat("ordago_dano", quien.indice) > 0.0:
+		var dano := (10.0 + (Juego.piso - 1) * 8.0) * Juego.stat("ordago_dano", quien.indice)
 		for e in _horda.enemigos.duplicate():
 			if e.activo():
-				_horda.danar(e, dano, Vector2.ZERO, COLOR_FIEBRE)
+				_horda.danar(e, dano, Vector2.ZERO, COLOR_FIEBRE, quien.indice)
 	for j in jugadores:  # la reserva es de los dos, y el respiro también
 		j.proteger(ORDAGO_RESPIRO)
 	Sonido.tocar("ordago")
@@ -1154,7 +1175,7 @@ func _al_golpear_mesa(posicion: Vector2) -> void:
 
 ## Lo que depende de la partida y la mesa necesita para hacer daño y aguantar.
 func _ajustar_mesas() -> void:
-	_sala.refuerzo_mesas = Juego.stat("mesas")
+	_sala.refuerzo_mesas = Juego.stat_equipo("mesas")
 	_sala.dano_mesas = 6.0 + (Juego.piso - 1) * 5.0
 
 
@@ -1226,14 +1247,26 @@ func _crear_recogible(clase: int, ruta: String, posicion: Vector2) -> Recogible:
 
 func _crear_salida_jefe(recien_ganado := false) -> void:
 	_crear_recogible(Recogible.Clase.TRAMPILLA, "res://assets/objetos/trampilla.png", Sala.CENTRO)
-	if recien_ganado or not actual.get("premio_cogido", true):
-		var id: String = actual.get("premio", "")
-		if id == "":
-			id = Juego.robar_objeto([], Juego.azar_para(int(actual.semilla), "premio"))
-			actual["premio"] = id
-			actual["premio_cogido"] = false
-		if id != "":
-			_crear_objeto_suelo(id, Sala.CENTRO + Vector2(-80, 0))
+	# Un premio para cada uno (en pareja, a un lado y al otro de la trampilla).
+	for i in _indices_botin():
+		if recien_ganado or not actual.get(Juego.clave("premio_cogido", i), true):
+			var id := _premio_de(i)
+			if id != "":
+				_crear_objeto_suelo(id, Sala.CENTRO + Vector2(-80 if i == 0 else 80, 0), i if Juego.coop else -1)
+
+
+## El objeto del premio de ese jugador en esta sala (se decide una vez y se guarda). El del J2
+## no repite el del J1.
+func _premio_de(i: int) -> String:
+	var id: String = actual.get(Juego.clave("premio", i), "")
+	if id == "":
+		var excluir: Array = []
+		if i == 1 and String(actual.get("premio", "")) != "":
+			excluir.append(String(actual.premio))
+		id = Juego.robar_objeto(excluir, Juego.azar_para(int(actual.semilla), "premio" + Juego.sufijo(i)))
+		actual[Juego.clave("premio", i)] = id
+		actual[Juego.clave("premio_cogido", i)] = false
+	return id
 
 
 func _crear_evento() -> void:
@@ -1244,7 +1277,7 @@ func _crear_evento() -> void:
 
 
 func _al_cerrar_evento(carta: String) -> void:
-	actual["evento_hecho"] = true
+	actual[Juego.clave("evento_hecho")] = true  # el titular es quien lo abrió
 	get_tree().paused = false
 	if carta != "":
 		_dar_carta(carta)
@@ -1298,11 +1331,19 @@ func _al_cerrar_apuestas() -> void:
 
 ## La carta que ganaste con la fila llena: ahora eliges qué cambiar.
 func _entregar_carta_apuestas() -> void:
-	var carta := String(actual.get("carta_pendiente", ""))
-	if carta == "" or _panel_apuestas.visible:
+	if _panel_apuestas.visible:
 		return
-	actual["carta_pendiente"] = ""
-	_dar_carta(carta)
+	# Una pendiente por jugador; si la de uno exige elegir qué cambiar, la otra espera.
+	for i in _indices_botin():
+		var k := Juego.clave("carta_pendiente", i)
+		var carta := String(actual.get(k, ""))
+		if carta == "":
+			continue
+		actual[k] = ""
+		if Juego.coop and i < jugadores.size():
+			_tomar_panel(jugadores[i])
+		_dar_carta(carta, i)
+		return
 
 
 ## Tres pistolas en la tragaperras: los matones de la casa. Una pelea corta (dos oleadas
@@ -1338,7 +1379,7 @@ func _actualizar_hint_maquina() -> void:
 
 func _crear_cofre() -> void:
 	if Juego.coop and jugadores.size() > 1:
-		for i in 2:
+		for i in _indices_botin():
 			var cofre := _crear_recogible(Recogible.Clase.COFRE, "res://assets/objetos/cofre.png", Sala.CENTRO + Vector2(-76 + 32 * i, 0))
 			cofre.hframes = 2
 			cofre.frame = 1 if actual.get(_clave_cofre(i), false) else 0
@@ -1358,30 +1399,30 @@ func _dar_dueno(r: Recogible, i: int) -> void:
 
 ## Sufijo de las etiquetas de azar: el J1 (y el solitario) no lo llevan, así que su botín es el de siempre.
 func _sufijo(i: int) -> String:
-	return "#1" if Juego.coop and i == 1 else ""
+	return Juego.sufijo(i)
 
 
 func _clave_cofre(i: int) -> String:
-	return "cofre_abierto1" if Juego.coop and i == 1 else "cofre_abierto"
+	return Juego.clave("cofre_abierto", i)
 
 
 func _crear_premio_tesoro() -> void:
-	if actual.get("premio_cogido", false):
-		return
-	var id: String = actual.get("premio", "")
-	if id == "":
-		id = Juego.robar_objeto([], Juego.azar_para(int(actual.semilla), "premio"))
-		actual["premio"] = id
-	if id != "":
-		_crear_objeto_suelo(id, Sala.CENTRO + Vector2(46, 0))
+	for i in _indices_botin():
+		if actual.get(Juego.clave("premio_cogido", i), false):
+			continue
+		var id := _premio_de(i)
+		if id != "":
+			_crear_objeto_suelo(id, Sala.CENTRO + Vector2(46 + 32 * i, 0), i if Juego.coop else -1)
 
 
-func _crear_objeto_suelo(id: String, posicion: Vector2) -> void:
+func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1) -> void:
 	var r := _crear_recogible(Recogible.Clase.OBJETO, "res://assets/objetos/pedestal.png", posicion)
 	r.datos = {"id": id}
+	if dueno >= 0 and Juego.coop:
+		_dar_dueno(r, dueno)
 	r.offset = Vector2(0, 8)
 	_ver_objeto(id)
-	if objeto_completa(id) != "":
+	if objeto_completa(id, dueno) != "":
 		r.add_child(Brillo.new(Vector2(0, -12), 12.0))
 	var icono := Sprite2D.new()
 	icono.texture = ObjetosDB.textura(id)
@@ -1398,51 +1439,65 @@ func _crear_tienda() -> void:
 
 func _llenar_tienda() -> void:
 	var ya_ofrecidos: Array = []
-	for i in (2 if Juego.coop else 1):
+	# En pareja la tienda es entera para cada uno (cartas, objeto, corazón, ranura, órdago y
+	# barajar), con sus precios; en solitario, la de siempre.
+	for i in _indices_botin():
 		var rng := Juego.azar_para(int(actual.semilla), "tienda" + _sufijo(i))
 		var suyo := {"dueno": i} if Juego.coop else {}
-		for id in Juego.robar_cartas(3, 0.0, rng):
-			actual.tienda.append({"id": id, "precio": Juego.precio_final(CartasDB.PRECIO_RAREZA[CartasDB.CARTAS[id].rareza])}.merged(suyo))
+		for id in Juego.robar_cartas(3, 0.0, rng, i):
+			actual.tienda.append({"id": id, "precio": Juego.precio_final(CartasDB.PRECIO_RAREZA[CartasDB.CARTAS[id].rareza], i)}.merged(suyo))
 		var objeto := Juego.robar_objeto(ya_ofrecidos, rng)
 		if objeto != "":
 			ya_ofrecidos.append(objeto)
-			actual.tienda.append({"id": PREFIJO_OBJETO + objeto, "precio": Juego.precio_final(ObjetosDB.PRECIO)}.merged(suyo))
-	if not Juego.clausula("sin_cura"):
-		actual.tienda.append({"id": ARTICULO_CORAZON, "precio": Juego.precio_final(PRECIO_CORAZON)})
-	actual.tienda.append({"id": ARTICULO_RANURA, "precio": Juego.precio_final(PRECIO_RANURA)})
-	actual.tienda.append({"id": ARTICULO_ORDAGO, "precio": Juego.precio_final(PRECIO_ORDAGO)})
-	actual.tienda.append({"id": ARTICULO_REBARAJAR, "precio": PRECIO_REBARAJAR})
+			actual.tienda.append({"id": PREFIJO_OBJETO + objeto, "precio": Juego.precio_final(ObjetosDB.PRECIO, i)}.merged(suyo))
+		if not Juego.clausula("sin_cura"):
+			actual.tienda.append({"id": ARTICULO_CORAZON, "precio": Juego.precio_final(PRECIO_CORAZON, i)}.merged(suyo))
+		actual.tienda.append({"id": ARTICULO_RANURA, "precio": Juego.precio_final(PRECIO_RANURA, i)}.merged(suyo))
+		actual.tienda.append({"id": ARTICULO_ORDAGO, "precio": Juego.precio_final(PRECIO_ORDAGO, i)}.merged(suyo))
+		actual.tienda.append({"id": ARTICULO_REBARAJAR, "precio": PRECIO_REBARAJAR}.merged(suyo))
 
 
+## En pareja: la tienda de cada uno en su mitad (J1 a la izquierda, J2 a la derecha), con las
+## cartas y el objeto arriba y lo demás debajo. Las tiendas antiguas (artículos sin dueño)
+## se pintan en una fila común más abajo.
 func _pintar_tienda() -> void:
 	var total: int = actual.tienda.size()
-	# En pareja: la fila de cada uno arriba (J1 a la izquierda, J2 a la derecha) y la común debajo.
-	var filas := {0: [], 1: [], -1: []}
-	for i in total:
-		filas[int(actual.tienda[i].get("dueno", -1)) if Juego.coop else -1].append(i)
+	var grupos := {}
+	if Juego.coop:
+		for i in total:
+			var dueno := int(actual.tienda[i].get("dueno", -1))
+			var id: String = actual.tienda[i].id
+			var arriba := CartasDB.CARTAS.has(id) or id.begins_with(PREFIJO_OBJETO)
+			var clave := Vector2i(dueno, 0 if arriba or dueno < 0 else 1)
+			if not grupos.has(clave):
+				grupos[clave] = []
+			grupos[clave].append(i)
 	for i in total:
 		var articulo: Dictionary = actual.tienda[i]
 		if articulo.get("vendido", false):
 			continue
+		var dueno := -1
 		var p := Vector2(320 + (i - (total - 1) * 0.5) * 72.0, 136)
 		if Juego.coop:
-			var dueno := int(articulo.get("dueno", -1))
-			var fila: Array = filas[dueno]
+			dueno = int(articulo.get("dueno", -1))
+			var id: String = articulo.id
+			var arriba := CartasDB.CARTAS.has(id) or id.begins_with(PREFIJO_OBJETO)
+			var fila: Array = grupos[Vector2i(dueno, 0 if arriba or dueno < 0 else 1)]
 			var k := fila.find(i)
 			if dueno >= 0:
-				p = Vector2((140.0 if dueno == 0 else 500.0) + (k - (fila.size() - 1) * 0.5) * 60.0, 112)
+				p = Vector2((160.0 + 320.0 * dueno) + (k - (fila.size() - 1) * 0.5) * 64.0, 112 if arriba else 196)
 			else:
-				p = Vector2(320 + (k - (fila.size() - 1) * 0.5) * 72.0, 196)
+				p = Vector2(320 + (k - (fila.size() - 1) * 0.5) * 72.0, 250)
 		var r := _crear_recogible(Recogible.Clase.ARTICULO, "res://assets/objetos/pedestal.png", p)
 		r.datos = articulo
-		if Juego.coop and articulo.has("dueno"):
-			_dar_dueno(r, int(articulo.dueno))
+		if Juego.coop and dueno >= 0:
+			_dar_dueno(r, dueno)
 		r.offset = Vector2(0, 8)
-		r.add_child(_icono_articulo(String(articulo.id)))
+		r.add_child(_icono_articulo(String(articulo.id), dueno))
 		r.add_child(_etiqueta_precio(int(articulo.precio)))
 
 
-func _icono_articulo(id: String) -> Sprite2D:
+func _icono_articulo(id: String, dueno := -1) -> Sprite2D:
 	var icono := Sprite2D.new()
 	icono.position = Vector2(0, -22)
 	if id.begins_with(PREFIJO_OBJETO):
@@ -1450,7 +1505,7 @@ func _icono_articulo(id: String) -> Sprite2D:
 		icono.scale = Vector2(2, 2)
 		icono.position = Vector2(0, -12)
 		_ver_objeto(id.trim_prefix(PREFIJO_OBJETO))
-		if objeto_completa(id.trim_prefix(PREFIJO_OBJETO)) != "":
+		if objeto_completa(id.trim_prefix(PREFIJO_OBJETO), dueno) != "":
 			icono.add_child(Brillo.new(Vector2.ZERO, 6.0))
 		return icono
 	match id:
@@ -1496,18 +1551,21 @@ func _etiqueta_precio(cantidad: int) -> Node2D:
 func _actualizar_hint_tienda() -> void:
 	if actual.get("tipo") != TIPO.TIENDA:
 		return
-	var articulo := _articulo_cerca()
-	if articulo == null:
-		if _articulo_mostrado != "":
-			_articulo_mostrado = ""
-			_aviso.text = ""
-			_barra.info_externa = {}
-		return
-	var id: String = articulo.datos.id
-	if id != _articulo_mostrado:
-		_articulo_mostrado = id
-		_aviso.text = "" if Juego.tactil else (Idioma.t("%s: COMPRAR") % Mando.nombre("interactuar")) if Mando.activo else Idioma.t("E: COMPRAR")
-		_barra.info_externa = _info_articulo(id)
+	for i in _indices_botin():
+		var quien: Node2D = jugadores[i] if Juego.coop else null
+		var articulo := _articulo_cerca(quien)
+		if articulo == null:
+			if _articulo_mostrado[i] != "":
+				_articulo_mostrado[i] = ""
+				poner_info(i, {})
+				if _articulo_mostrado.all(func(a): return a == ""):
+					_aviso.text = ""
+			continue
+		var id: String = articulo.datos.id
+		if id != _articulo_mostrado[i]:
+			_articulo_mostrado[i] = id
+			_aviso.text = "" if Juego.tactil else (Idioma.t("%s: COMPRAR") % Mando.nombre("interactuar")) if Mando.activo else Idioma.t("E: COMPRAR")
+			poner_info(i, _info_articulo(id))
 
 
 func _articulo_cerca(quien: Node2D = null) -> Recogible:
@@ -1643,8 +1701,8 @@ func poner_letrero(texto: String) -> void:
 
 
 func retenir() -> void:
-	if not Juego.transformaciones.is_empty() and ObjetosDB.TRANSFORMACIONES.has(Juego.transformaciones[-1]):
-		_al_tenir(Juego.transformaciones[-1])
+	for j in jugadores:
+		_tenir(j)
 
 
 func comprar(r, quien: Node2D = null) -> void:
@@ -1662,16 +1720,16 @@ func comprar(r, quien: Node2D = null) -> void:
 	if id == ARTICULO_CORAZON and Juego.vida_de(i) >= Juego.vida_max_de(i):
 		_aviso.text = Idioma.t("YA TIENES LA VIDA LLENA")
 		return
-	if id == ARTICULO_RANURA and Juego.cartas.size() >= Juego.ranuras_tope():
+	if id == ARTICULO_RANURA and Juego.cartas_de(i).size() >= Juego.ranuras_tope():
 		_aviso.text = Idioma.t("NO CABEN MÁS RANURAS")
 		return
-	if CartasDB.CARTAS.has(id) and Juego.carta_al_tope(id):
+	if CartasDB.CARTAS.has(id) and Juego.carta_al_tope(id, -1, i):
 		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA CARTA")
 		return
 	if id == ARTICULO_REBARAJAR and not actual.tienda.any(func(a): return CartasDB.CARTAS.has(a.id) and not a.get("vendido", false) and (not Juego.coop or int(a.get("dueno", i)) == i)):
 		_aviso.text = Idioma.t("NO QUEDAN CARTAS QUE REBARAJAR")
 		return
-	if not Juego.gastar_oro(int(r.datos.precio)):
+	if not Juego.gastar_oro(int(r.datos.precio), i):
 		_aviso.text = Idioma.t("NO TE LLEGA")
 		return
 	Sonido.tocar("comprar")
@@ -1681,17 +1739,17 @@ func comprar(r, quien: Node2D = null) -> void:
 	r.datos["vendido"] = true
 	r.queue_free()
 	_tomar_panel(quien)  # si la carta no cabe, elige quien la ha comprado
-	_articulo_mostrado = ""
+	_articulo_mostrado[i] = ""
 	_aviso.text = ""
-	_barra.info_externa = {}
+	poner_info(i, {})
 	if id.begins_with(PREFIJO_OBJETO):
-		_recoger_objeto(id.trim_prefix(PREFIJO_OBJETO))
+		_recoger_objeto(id.trim_prefix(PREFIJO_OBJETO), i)
 		return
 	match id:
 		ARTICULO_CORAZON: Juego.curar(2, i)  # para quien lo compra
-		ARTICULO_RANURA: Juego.anadir_ranura()
+		ARTICULO_RANURA: Juego.anadir_ranura(i)
 		ARTICULO_ORDAGO: Juego.ganar_ordagos(1)
-		_: _dar_carta(id)
+		_: _dar_carta(id, i)
 
 
 func _rebarajar(r: Recogible, quien := 0) -> void:
@@ -1701,27 +1759,27 @@ func _rebarajar(r: Recogible, quien := 0) -> void:
 	var clave := "rebarajadas" + ("1" if Juego.coop and quien == 1 else "")
 	var veces := int(actual.get(clave, 0)) + 1
 	actual[clave] = veces
-	var nuevas := Juego.robar_cartas(3, 0.0, Juego.azar_para(int(actual.semilla), "rebarajar%d" % veces + _sufijo(quien)))
+	var nuevas := Juego.robar_cartas(3, 0.0, Juego.azar_para(int(actual.semilla), "rebarajar%d" % veces + _sufijo(quien)), quien)
 	var i := 0
 	for articulo in actual.tienda:
 		if Juego.coop and int(articulo.get("dueno", quien)) != quien:
 			continue
 		if i < nuevas.size() and CartasDB.CARTAS.has(articulo.id) and not articulo.get("vendido", false):
 			articulo["id"] = nuevas[i]
-			articulo["precio"] = Juego.precio_final(CartasDB.PRECIO_RAREZA[CartasDB.CARTAS[nuevas[i]].rareza])
+			articulo["precio"] = Juego.precio_final(CartasDB.PRECIO_RAREZA[CartasDB.CARTAS[nuevas[i]].rareza], quien)
 			i += 1
 	for hijo in _recogibles.get_children():
 		if hijo.clase == Recogible.Clase.ARTICULO:
 			hijo.queue_free()
-	_articulo_mostrado = ""
+	_articulo_mostrado = ["", ""]
 	_pintar_tienda()
 
 
-func _recoger_objeto(id: String) -> void:
+func _recoger_objeto(id: String, i := -1) -> void:
 	# Primero el cartel del objeto: si completa un conjunto, el de la transformación lo pisa.
 	mostrar_cartel(ObjetosDB.nombre(id), ObjetosDB.descripcion(id))
 	Sonido.tocar("objeto")
-	Juego.dar_objeto(id)
+	Juego.dar_objeto(id, i)
 	_ajustar_mesas()
 
 
@@ -1735,7 +1793,8 @@ func _al_transformarse(id: String) -> void:
 	var datos: Dictionary = ObjetosDB.TRANSFORMACIONES[id]
 	mostrar_cartel(Idioma.t(datos.nombre).to_upper(), Idioma.t(datos.desc))
 	Sonido.tocar("transformacion")
-	_al_tenir(id)
+	if not jugadores.is_empty():
+		_teñir_con(jugadores[mini(Juego.dueno_transformacion(id), jugadores.size() - 1)], id)
 
 
 func recogido(r: Recogible, quien: Node2D = null) -> void:
@@ -1749,8 +1808,9 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 		return  # es del otro
 	match r.clase:
 		Recogible.Clase.MONEDA:
-			Juego.ganar_oro(1 + int(Juego.stat("moneda_extra")))
-			Progreso.sumar("monedas", 1 + int(Juego.stat("moneda_extra")))
+			var valor := 1 + int(Juego.stat("moneda_extra", i))
+			Juego.ganar_oro(valor, i)
+			Progreso.sumar("monedas", valor)
 			Sonido.tocar("moneda", randf_range(0.95, 1.2), -6.0)
 			r.queue_free()
 		Recogible.Clase.CORAZON:
@@ -1764,13 +1824,13 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			r.queue_free()
 			_tomar_panel(quien)
 			Sonido.tocar("carta_coger")
-			abrir_selector(Juego.robar_cartas(2, 0.0, Juego.azar_para(int(actual.semilla), "eleccion" + _sufijo(i))), Idioma.t("ELIGE UNA CARTA"))
+			abrir_selector(Juego.robar_cartas(2, 0.0, Juego.azar_para(int(actual.semilla), "eleccion" + _sufijo(i)), i), Idioma.t("ELIGE UNA CARTA"))
 		Recogible.Clase.EVENTO:
-			if actual.get("evento_hecho", false) or _panel.visible:
+			if actual.get(Juego.clave("evento_hecho", i), false) or _panel.visible:
 				return
 			_tomar_panel(quien)
 			get_tree().paused = true
-			_panel.abrir(actual.evento, Juego.azar_para(int(actual.semilla), "evento"))
+			_panel.abrir(actual.evento, Juego.azar_para(int(actual.semilla), "evento" + _sufijo(i)))
 		Recogible.Clase.COFRE:
 			if actual.get(_clave_cofre(i), false):
 				return
@@ -1778,11 +1838,11 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			_tomar_panel(quien)
 			r.frame = 1
 			Sonido.tocar("carta_coger")
-			abrir_selector(Juego.robar_cartas(3, 1.5, Juego.azar_para(int(actual.semilla), "cofre" + _sufijo(i))), Idioma.t("¡TESORO!"))
+			abrir_selector(Juego.robar_cartas(3, 1.5, Juego.azar_para(int(actual.semilla), "cofre" + _sufijo(i)), i), Idioma.t("¡TESORO!"))
 		Recogible.Clase.OBJETO:
-			actual["premio_cogido"] = true
+			actual[Juego.clave("premio_cogido", i)] = true
 			r.queue_free()
-			_recoger_objeto(String(r.datos.id))
+			_recoger_objeto(String(r.datos.id), i)
 		Recogible.Clase.TRAMPILLA:
 			r.queue_free()
 			_bajar_piso()
@@ -1794,7 +1854,8 @@ func _bajar_piso() -> void:
 		return
 	Juego.piso += 1
 	Juego.rellenar_ordagos()
-	Juego.ganar_oro(int(Juego.oro * Juego.stat("intereses")))
+	for i in _indices_botin():
+		Juego.ganar_oro(int(Juego.oro_de(i) * Juego.stat("intereses", i)), i)
 	Sonido.tocar("bajar")
 	var aviso_deuda := Juego.cobrar_deuda()
 	_generar_piso()
@@ -1814,46 +1875,50 @@ func _al_elegir_carta(id: String) -> void:
 	Sonido.tocar("carta_coger")
 	_selector.cerrar()
 	_dar_carta(id)
-	if not _barra.modo_sustituir:
+	if not sustituyendo():
 		get_tree().paused = false
 
 
-func _dar_carta(id: String) -> void:
-	if Juego.carta_al_tope(id):  # la tercera copia no entra: te la compran
-		Juego.ganar_oro(Apuestas.CARTA_SOBRANTE)
+## La carta es de ese jugador (sin decirlo, del titular). Si no cabe, elige qué cambiar.
+func _dar_carta(id: String, i := -1) -> void:
+	if Juego.carta_al_tope(id, -1, i):  # la tercera copia no entra: te la compran
+		Juego.ganar_oro(Apuestas.CARTA_SOBRANTE, i)
 		Sonido.tocar("comprar")
 		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA: TE LA COMPRAN POR %d.") % Apuestas.CARTA_SOBRANTE
 		return
-	if Juego.anadir_carta(id):
+	if Juego.anadir_carta(id, i):
 		return
 	get_tree().paused = true
 	_carta_pendiente = id
-	_barra.modo_sustituir = true
+	_poner_sustituir(i)
 
 
 func _al_sustituir(ranura: int) -> void:
 	if Red.espejo:
 		_pareja.pedir([Pareja.I_SUSTITUIR, ranura])
 		return
-	if Juego.dejaria_sin_ataques(ranura, _carta_pendiente):
+	var i: int = _sustituyendo if _sustituyendo >= 0 else Juego.titular
+	if Juego.dejaria_sin_ataques(ranura, _carta_pendiente, i):
 		_aviso.text = Idioma.t("NECESITAS AL MENOS UNA CARTA DE ATAQUE")
 		return
-	if Juego.carta_al_tope(_carta_pendiente, ranura):
+	if Juego.carta_al_tope(_carta_pendiente, ranura, i):
 		_aviso.text = Idioma.t("YA LLEVAS DOS DE ESA CARTA")
 		return
 	_aviso.text = ""
-	Juego.sustituir_carta(ranura, _carta_pendiente)
+	Juego.sustituir_carta(ranura, _carta_pendiente, i)
 	_cerrar_selector()
 
 
 func _cerrar_selector() -> void:
 	if Red.espejo:  # saltar la carta o no cambiar ninguna: también lo decide el anfitrión
-		_pareja.pedir([Pareja.I_SUSTITUIR, -1] if _barra.modo_sustituir else [Pareja.I_ELEGIR, ""])
+		_pareja.pedir([Pareja.I_SUSTITUIR, -1] if sustituyendo() else [Pareja.I_ELEGIR, ""])
 		return
 	_selector.cerrar()
-	_barra.modo_sustituir = false
+	_quitar_sustituir()
 	_carta_pendiente = ""
 	get_tree().paused = false
+	if Juego.coop and actual.get("tipo") == TIPO.APUESTAS:
+		_entregar_carta_apuestas.call_deferred()  # la carta pendiente del otro, si la hay
 
 
 func _perder() -> void:
@@ -1868,11 +1933,9 @@ func _ganar() -> void:
 
 func _acabar(gano: bool) -> void:
 	en_combate = false
-	_barra.en_combate = false
 	_por_nacer.clear()
 	_crono.visible = false
-	_motor.parar()
-	_barra.parar_animacion()
+	_parar_filas()
 	_horda.limpiar()
 	_ataques.limpiar()
 	_jugo.limpiar()
@@ -1902,8 +1965,8 @@ func _acabar(gano: bool) -> void:
 
 # ------------------------------------------------------------ pistas de transformación
 ## La transformación que completa ese objeto si lo coges, si se puede dar la pista; o "".
-func objeto_completa(id: String) -> String:
-	var t := ObjetosDB.completa(id, Juego.objetos, Juego.transformaciones)
+func objeto_completa(id: String, i := -1) -> String:
+	var t := ObjetosDB.completa(id, Juego.objetos_de(i), Juego.transformaciones_de(i))
 	return t if t != "" and ObjetosDB.pista_permitida(t) else ""
 
 
@@ -1989,6 +2052,7 @@ func _preparar_jugadores() -> void:
 		j.reanimar = 0.0
 		j.aplicar_personaje()
 		j.queue_redraw()
+	_configurar_filas()
 
 
 ## Online, encima de cada jugador sale su nombre (si lo tiene) en vez de "J1"/"J2".
@@ -2034,8 +2098,7 @@ func _levantar(quien: Node2D, vida: int) -> void:
 	var i: int = quien.indice
 	Juego.poner_vida(i, clampi(vida, 1, Juego.vida_max_de(i)), Juego.vida_max_de(i))
 	quien.levantar()
-	if not Juego.transformaciones.is_empty():
-		_al_tenir(Juego.transformaciones[-1])
+	_tenir(quien)
 
 
 ## Quedarse al lado del caído llena su barra; un golpe la corta y alejarse la vacía poco a poco.
@@ -2057,9 +2120,126 @@ func _actualizar_reanimacion(delta: float) -> void:
 			_jugo.texto(j.position + Vector2(0, -24), Idioma.t("¡REANIMADO!"), Color8(108, 207, 148), true)
 
 
-## Adónde vuelan las monedas: al jugador en pie más cercano.
-func objetivo_moneda(pos: Vector2) -> Node2D:
+## Adónde vuelan las monedas: la de un dueño, hacia él; si no, al jugador en pie más cercano.
+func objetivo_moneda(pos: Vector2, dueno := -1) -> Node2D:
+	if dueno >= 0 and Juego.coop and dueno < jugadores.size():
+		return jugadores[dueno]
 	return _horda.objetivo_para(pos)
+
+
+## Los índices de quienes se reparten el botín: [0] en solitario, [0, 1] en pareja.
+func _indices_botin() -> Array:
+	return [0, 1] if Juego.coop and jugadores.size() > 1 else [0]
+
+
+## A quién le toca lo siguiente que se reparte por turnos (monedas, carta de élite).
+func _siguiente_dueno() -> int:
+	var d := _turno_botin
+	_turno_botin = 1 - _turno_botin
+	return d
+
+
+## Las dos filas de cartas: cada una con su motor. La del J2 solo se ve (y suena) en pareja.
+func _crear_segunda_fila() -> void:
+	_motor.indice = 0
+	_motor2 = MotorCartas.new()
+	_motor2.name = "Motor2"
+	_motor2.indice = 1
+	_motor2.ataques = _ataques
+	_motor2.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_motor2)
+	_barra.indice = 0
+	_barra2 = BarraCartas.new()
+	_barra2.name = "Barra2"
+	_barra2.indice = 1
+	_barra2.visible = false
+	_barra2.con_sonido = false
+	$UI.add_child(_barra2)
+	$UI.move_child(_barra2, _barra.get_index() + 1)
+	_barra.conectar_motor(_motor)
+	_barra2.conectar_motor(_motor2)
+	for b in [_barra, _barra2]:
+		b.es_del_dueno = _es_del_dueno
+		b.sustitucion_elegida.connect(_al_sustituir)
+		b.sustitucion_cancelada.connect(_cerrar_selector)
+	_hud.barra_de = barra_de
+
+
+## La barra que enseña la fila de ese jugador en este ordenador (null si no la enseña).
+func barra_de(i: int) -> BarraCartas:
+	if _barra.compacta:
+		return _barra2 if i == 1 else _barra
+	return _barra if i == _barra.indice else null
+
+
+## ¿Hay una carta pendiente de colocar (en cualquiera de las dos filas)?
+func sustituyendo() -> bool:
+	return _sustituyendo >= 0 or _barra.modo_sustituir or _barra2.modo_sustituir
+
+
+## A quién le toca cambiar carta: pone su fila en modo sustituir.
+func _poner_sustituir(i: int) -> void:
+	var q: int = i if i >= 0 else Juego.titular
+	_sustituyendo = q if Juego.coop else -1
+	var b := barra_de(q)
+	if b != null:
+		b.modo_sustituir = true
+
+
+func _quitar_sustituir() -> void:
+	_sustituyendo = -1
+	_barra.modo_sustituir = false
+	_barra2.modo_sustituir = false
+
+
+## Lo que señala ese jugador fuera de su fila (tienda, objetos): sale en su barra.
+func poner_info(i: int, info: Dictionary) -> void:
+	_info[i] = info
+	var b := barra_de(i)
+	if b != null:
+		b.info_externa = info
+
+
+## Cooperativo local: dos barras de media pantalla (J1 a la izquierda, J2 a la derecha). En
+## solitario y en online, una sola barra a pantalla completa con la fila de este ordenador.
+func _configurar_filas() -> void:
+	var local: bool = Juego.coop and jugadores.size() > 1 and not _red.en_pareja()
+	if local:
+		_barra.indice = 0  # el índice antes que compacta: de él depende su sitio
+		_barra.compacta = true
+		_barra2.indice = 1
+		_barra2.compacta = true
+		_barra2.visible = true
+		_barra.acepta_mando = _mando_de_fila.bind(0)
+		_barra2.acepta_mando = _mando_de_fila.bind(1)
+	else:
+		_barra.indice = mio().indice if Juego.coop else 0
+		_barra.compacta = false
+		_barra2.visible = false
+		_barra.acepta_mando = Callable()
+		_barra2.acepta_mando = func(_ev: InputEvent) -> bool: return false  # oculta: no ordena
+
+
+## ¿Es este evento de mando del jugador de esa fila?
+func _mando_de_fila(evento: InputEvent, i: int) -> bool:
+	var j := _jugador_de_evento(evento)
+	return j != null and j.indice == i
+
+
+func _arrancar_filas() -> void:
+	_barra.en_combate = true
+	_barra2.en_combate = true
+	_motor.activo = true
+	_motor2.activo = Juego.coop and jugador2 != null
+
+
+func _parar_filas() -> void:
+	_barra.en_combate = false
+	_barra2.en_combate = false
+	_motor.parar()
+	_motor2.parar()
+	_barra.parar_animacion()
+	_barra2.parar_animacion()
 
 
 ## El que abre un panel (carta, cofre, evento, apuestas, sustituir) lo maneja hasta cerrarlo:
@@ -2077,7 +2257,7 @@ func _soltar_panel() -> void:
 
 
 func _panel_abierto() -> bool:
-	return _selector.visible or _barra.modo_sustituir or _panel.visible or _panel_apuestas.visible
+	return _selector.visible or sustituyendo() or _panel.visible or _panel_apuestas.visible
 
 
 func _filtrar_panel(evento: InputEvent) -> void:
@@ -2223,7 +2403,7 @@ func _crear_online() -> void:
 	_pareja.red = _red
 	_pareja.p = self
 	add_child(_pareja)
-	_pareja.conectar_motor(_motor)
+	_pareja.conectar_motor(_motor2, 1)
 	_pareja.cerrada.connect(_al_cerrarse_la_sala)
 	_pareja.sala_cambiada.connect(_al_cambiar_sala_online)
 	_sala_online = PantallaSala.new()
@@ -2291,7 +2471,7 @@ func empezar_espejo(seguia: bool) -> void:
 	for pantalla in [_menu, _sala_online, _seleccion, _coleccion, _logros, _reto, _pantalla, _panel, _panel_apuestas]:
 		pantalla.visible = false
 	_selector.cerrar()
-	_barra.modo_sustituir = false
+	_quitar_sustituir()
 	_carta_pendiente = ""
 	_hud.jefe_espejo = []
 	_dueno_panel = null
@@ -2330,9 +2510,8 @@ func entrar_sala_espejo(nuevas: Dictionary, pos: Vector2i, p1: Vector2, p2: Vect
 ## (una vez: "contar" es false si este final ya había llegado antes de un corte).
 func acabar_espejo(gano: bool, contar := true) -> void:
 	_selector.cerrar()
-	_barra.modo_sustituir = false
-	_barra.en_combate = false
-	_barra.parar_animacion()
+	_quitar_sustituir()
+	_parar_filas()
 	_panel.visible = false
 	_panel_apuestas.visible = false
 	_crono.visible = false
@@ -2370,6 +2549,7 @@ func seguir_en_solitario() -> void:
 		_dueno_panel = jugador  # lo que hubiera abierto lo termina el que queda
 		Juego.titular = 0
 	var vida := Juego.vida
+	var sustituyendo_j2 := _sustituyendo == 1
 	Juego.quitar_coop()
 	_coop_cfg = {}
 	_preparar_jugadores()
@@ -2377,5 +2557,7 @@ func seguir_en_solitario() -> void:
 		Juego.poner_vida(0, VIDA_AL_LIMPIAR, Juego.vida_max)
 		jugador.proteger(1.2)
 	retenir()
+	if sustituyendo_j2:
+		_poner_sustituir(0)  # la carta que elegía el que se fue la termina el que queda
 	if not _pantalla.visible:
 		_aviso.text = Idioma.t("TU COMPAÑERO SE HA IDO: SIGUES EN SOLITARIO")

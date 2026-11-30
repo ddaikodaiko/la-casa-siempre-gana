@@ -10,6 +10,8 @@ signal sustitucion_cancelada
 const ALTO_CARTA := 44
 const ANCHO_RANURA := 36
 const ORIGEN := Vector2(6, 6)
+const ANCHO_RANURA_COMPACTA := 34
+const ORIGEN_COMPACTA := Vector2(4, 6)
 
 var en_combate := false
 var modo_sustituir := false
@@ -43,6 +45,26 @@ var _cursor := 0  # la ranura señalada con el mando (modo cartas y fila llena)
 var es_del_dueno: Callable
 var _disp_cartas := -1  # en cooperativo, el mando que está ordenando (-1: cualquiera)
 var _con_teclas := false  # qué carta cambiar se está eligiendo con el teclado (cooperativo)
+## De quién es esta fila: 0 (J1) o 1 (J2). Cooperativo: main crea una segunda barra con 1.
+var indice := 0
+## Cooperativo: ¿este evento de mando es de quien maneja esta fila? Sin él, de cualquiera.
+var acepta_mando: Callable
+## La segunda fila de cooperativo va callada: los sonidos los hace una sola.
+var con_sonido := true
+## Media barra (320 de ancho; a la izquierda el J1, a la derecha el J2): cooperativo.
+var compacta := false:
+	set(v):
+		compacta = v
+		_origen = ORIGEN_COMPACTA if v else ORIGEN
+		_ancho = ANCHO_RANURA_COMPACTA if v else ANCHO_RANURA
+		position = Vector2(320 * indice if v else 0, 304)
+		size = Vector2(320 if v else 640, 56)
+		queue_redraw()
+## Quién ordena ahora mismo (para que dos barras no entren a la vez en el modo cartas).
+static var _ordenando: BarraCartas = null
+
+var _origen := ORIGEN
+var _ancho := ANCHO_RANURA
 
 const COLOR_FONDO := Color8(20, 16, 30)
 const COLOR_CREMA := Color8(247, 236, 210)
@@ -86,8 +108,9 @@ func _ready() -> void:
 	for id in CartasDB.CARTAS:
 		_cartas_tex[id] = CartasDB.textura(id)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	position = Vector2(0, 304)
-	size = Vector2(640, 56)
+	if not compacta:
+		position = Vector2(0, 304)
+		size = Vector2(640, 56)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_aporte_texto.resize(Juego.RANURAS_MAX)
 	_aporte_texto.fill("")
@@ -100,6 +123,21 @@ func _ready() -> void:
 	_recalcular()
 
 
+func _fila() -> Array:
+	return Juego.cartas_de(indice)
+
+
+## El centro de una ranura, en coordenadas globales (para las pruebas).
+func centro_ranura(r: int) -> Vector2:
+	return global_position + _origen + Vector2(r * _ancho + 16.0, ALTO_CARTA * 0.5)
+
+
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_MOUSE_EXIT and compacta:
+		_sobre = -1
+		queue_redraw()
+
+
 func conectar_motor(motor: MotorCartas) -> void:
 	motor.ciclo_empezado.connect(_al_empezar_ciclo)
 	motor.paso_ejecutado.connect(_al_ejecutar_paso)
@@ -107,7 +145,7 @@ func conectar_motor(motor: MotorCartas) -> void:
 
 
 func _recalcular() -> void:
-	_rebote.resize(Juego.cartas.size())
+	_rebote.resize(_fila().size())
 	_rebote.fill(0.0)
 	_marcar_sin_efecto()
 	queue_redraw()
@@ -115,7 +153,7 @@ func _recalcular() -> void:
 
 ## Qué cartas no hacen nada ahora mismo (y el total, si no se está animando un ciclo).
 func _marcar_sin_efecto() -> void:
-	var plan := Combo.resolver(_fila_visible(), Juego.contexto_combo())
+	var plan := Combo.resolver(_fila_visible(), Juego.contexto_combo(false, indice))
 	_sin_efecto.resize(Juego.RANURAS_MAX)
 	_sin_efecto.fill(false)
 	if _mult_ahora.size() != Juego.RANURAS_MAX:
@@ -145,8 +183,8 @@ func _al_cambiar_estado() -> void:
 
 func _fila_visible() -> Array:
 	if _arrastrando != -1 and _destino != -1:
-		return Juego.fila_con_movimiento(_arrastrando, _destino)
-	return Juego.cartas
+		return Juego.fila_con_movimiento(_arrastrando, _destino, indice)
+	return _fila()
 
 
 func _al_empezar_ciclo(plan: Dictionary) -> void:
@@ -191,7 +229,7 @@ func _apuntar_aporte(paso: Dictionary) -> void:
 		_pop_t = 1.0
 		_pop_record = _record
 		if _record and _record_espera <= 0.0:
-			Sonido.tocar("remate", 1.2, -5.0)
+			_tocar("remate", 1.2, -5.0)
 			_record_espera = RECORD_SONIDO
 
 
@@ -209,9 +247,9 @@ func _al_ejecutar_paso(paso: Dictionary) -> void:
 	var tono := 1.0 + _paso_n * 0.12
 	_paso_n += 1
 	if paso.tipo == CartasDB.Tipo.MULTIPLICADOR and not paso.sin_efecto:
-		Sonido.tocar("mult", tono, -6.0)
+		_tocar("mult", tono, -6.0)
 	elif not paso.sin_efecto:
-		Sonido.tocar("tick", tono, -8.0)
+		_tocar("tick", tono, -8.0)
 	if paso.tipo == CartasDB.Tipo.MULTIPLICADOR and not paso.sin_efecto:
 		_etiqueta = paso.texto
 		_etiqueta_t = 0.45
@@ -269,37 +307,42 @@ func _input(evento: InputEvent) -> void:
 		return
 	if not Mando.es_mando(evento):
 		return
+	if acepta_mando.is_valid() and not acepta_mando.call(evento):
+		return
 	if modo_cartas:
 		if _disp_cartas < 0 or evento.device == _disp_cartas:
 			_mando_cartas(evento)
 	elif Mando.accion(evento) == "cartas" and not get_tree().paused:  # en los menús, Select es "volver"
-		if puede_ordenar():
+		if puede_ordenar() and (_ordenando == null or not is_instance_valid(_ordenando) or not _ordenando.modo_cartas or _ordenando == self):
 			entrar_modo_cartas(evento.device if Juego.coop else -1)
 		else:
-			Sonido.tocar("perder")
+			_tocar("perder")
 		get_viewport().set_input_as_handled()
 
 
 ## Ni en plena pelea ni con una carta cogida con el ratón (en cooperativo, la del otro).
 func puede_ordenar() -> bool:
-	return not en_combate and not modo_sustituir and not get_tree().paused and not Juego.cartas.is_empty() and _arrastrando == -1
+	return not en_combate and not modo_sustituir and not get_tree().paused and not _fila().is_empty() and _arrastrando == -1
 
 
 ## "disp": en cooperativo, el mando que ordena (los demás no tocan la fila ni se quedan quietos).
 func entrar_modo_cartas(disp := -1) -> void:
 	modo_cartas = true
+	_ordenando = self
 	Mando.bloqueado = true
 	_disp_cartas = disp
 	Mando.bloqueado_disp = disp
-	_cursor = clampi(_cursor, 0, Juego.cartas.size() - 1)
+	_cursor = clampi(_cursor, 0, _fila().size() - 1)
 	_sobre = _cursor
-	Sonido.tocar("clic")
+	_tocar("clic")
 	queue_redraw()
 
 
 ## Sale del modo cartas; si llevabas una carta cogida, vuelve a su sitio.
 func salir_modo_cartas() -> void:
 	modo_cartas = false
+	if _ordenando == self:
+		_ordenando = null
 	Mando.bloqueado = false
 	_disp_cartas = -1
 	Mando.bloqueado_disp = -1
@@ -326,13 +369,13 @@ func _mando_cartas(evento: InputEvent) -> void:
 				_recalcular()
 		KEY_ENTER:
 			if _arrastrando == -1:
-				if Juego.cartas[_cursor] != "":
+				if _fila()[_cursor] != "":
 					_arrastrando = _cursor
 					_destino = _cursor
-					Sonido.tocar("carta_coger")
+					_tocar("carta_coger")
 					_recalcular()
 			else:
-				Sonido.tocar("clic")
+				_tocar("clic")
 				_soltar()
 		KEY_ESCAPE:
 			# B con una carta cogida la devuelve; sin carta (o con Select), se sale.
@@ -342,7 +385,7 @@ func _mando_cartas(evento: InputEvent) -> void:
 				_recalcular()
 			else:
 				salir_modo_cartas()
-			Sonido.tocar("clic")
+			_tocar("clic")
 
 
 ## La fila está llena y llega una carta: la cruceta elige cuál se cambia, A la cambia, B cancela.
@@ -357,16 +400,16 @@ func _mando_sustituir(evento: InputEvent) -> void:
 		KEY_LEFT, KEY_RIGHT:
 			_mover_cursor(-1 if tecla == KEY_LEFT else 1)
 		KEY_ENTER:
-			if _cursor < Juego.cartas.size() and Juego.cartas[_cursor] != "":
+			if _cursor < _fila().size() and _fila()[_cursor] != "":
 				sustitucion_elegida.emit(_cursor)
 		KEY_ESCAPE:
 			sustitucion_cancelada.emit()
 
 
 func _mover_cursor(paso: int) -> void:
-	_cursor = wrapi(_cursor + paso, 0, maxi(Juego.cartas.size(), 1))
+	_cursor = wrapi(_cursor + paso, 0, maxi(_fila().size(), 1))
 	_sobre = _cursor
-	Sonido.tocar("mover")
+	_tocar("mover")
 
 
 ## Se ve el cursor del mando: en el modo cartas y cuando hay que elegir cuál cambiar.
@@ -375,10 +418,10 @@ func _cursor_visible() -> bool:
 
 
 func _ranura_en(p: Vector2) -> int:
-	if p.y < ORIGEN.y - 4 or p.y > ORIGEN.y + ALTO_CARTA + 4:
+	if p.y < _origen.y - 4 or p.y > _origen.y + ALTO_CARTA + 4:
 		return -1
-	var i := floori((p.x - ORIGEN.x + 2) / ANCHO_RANURA)
-	return i if i >= 0 and i < Juego.cartas.size() else -1
+	var i := floori((p.x - _origen.x + 2) / _ancho)
+	return i if i >= 0 and i < _fila().size() else -1
 
 
 func _gui_input(evento: InputEvent) -> void:
@@ -412,10 +455,10 @@ func _pulsar(r: int) -> void:
 	if r == -1:
 		return
 	if modo_sustituir:
-		if Juego.cartas[r] != "":
+		if _fila()[r] != "":
 			sustitucion_elegida.emit(r)
 		return
-	if en_combate or get_tree().paused or Juego.cartas[r] == "":
+	if en_combate or get_tree().paused or _fila()[r] == "":
 		return
 	_arrastrando = r
 	_destino = r
@@ -430,7 +473,7 @@ func _soltar() -> void:
 	_arrastrando = -1
 	_destino = -1
 	if destino != -1 and destino != origen:
-		Juego.mover_carta(origen, destino)
+		Juego.mover_carta(origen, destino, indice)
 	else:
 		_recalcular()
 
@@ -442,11 +485,12 @@ func _textura(id: String) -> Texture2D:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 640, 56), COLOR_FONDO)
+	draw_rect(Rect2(Vector2.ZERO, size), COLOR_FONDO)
+	var gris := Juego.coop and Juego.vida_de(indice) <= 0
 	_dibujar_borde()
 	var fila := _fila_visible()
 	for i in Juego.RANURAS_MAX:
-		var p := ORIGEN + Vector2(i * ANCHO_RANURA, 0)
+		var p := _origen + Vector2(i * _ancho, 0)
 		if i >= fila.size():
 			draw_texture(_cerrada_tex, p)
 			continue
@@ -461,7 +505,7 @@ func _draw() -> void:
 			# La carta que se dispara: un halo dorado detrás que se apaga enseguida.
 			draw_rect(carta.grow(3.0), Color(COLOR_ORO, 0.18 * rebote))
 			draw_rect(carta.grow(1.0), Color(COLOR_ORO, 0.55 * rebote))
-		var tinte := Color(0.5, 0.5, 0.55) if _sin_efecto[i] else Color.WHITE
+		var tinte := Color(0.5, 0.5, 0.55) if (_sin_efecto[i] or gris) else Color.WHITE
 		draw_texture(_textura(id), carta.position, tinte)
 		_dibujar_multiplicador(i, carta)
 		if rebote > 0.0:
@@ -471,7 +515,7 @@ func _draw() -> void:
 	if _cursor_visible():
 		_dibujar_cursor()
 	elif _arrastrando != -1:
-		draw_texture(_textura(Juego.cartas[_arrastrando]), _raton - Vector2(16, 22))
+		draw_texture(_textura(_fila()[_arrastrando]), _raton - Vector2(16, 22))
 	_dibujar_combo()
 	_dibujar_info()
 
@@ -505,7 +549,7 @@ func _dibujar_aporte(ranura: int) -> void:
 	var escala := 1.5 if pasado < 0.05 else 1.0
 	var alfa := clampf(queda / 0.15, 0.0, 1.0)
 	var ancho := roundf(Juego.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	var centro := ORIGEN + Vector2(ranura * ANCHO_RANURA + 16.0, 1.0)
+	var centro := _origen + Vector2(ranura * _ancho + 16.0, 1.0)
 	var placa := Rect2(-roundf(ancho * 0.5) - 2.0, -5.0, ancho + 4.0, 10.0)
 	draw_set_transform(centro, 0.0, Vector2(escala, escala))
 	draw_rect(placa.grow(1.0), Color(COLOR_FONDO, alfa))
@@ -526,7 +570,7 @@ func _dibujar_disparo(carta: Rect2, rebote: float) -> void:
 		var x := carta.position.x + 5.0 + k * 7.0 + (1.0 if k % 2 == 0 else 0.0)
 		var y := carta.position.y - 3.0 - sube - (2.0 if k % 2 == 0 else 0.0)
 		draw_rect(Rect2(x, y, 1, 2), Color(COLOR_ORO if k % 2 == 0 else COLOR_CREMA, rebote))
-	var c := Vector2(carta.get_center().x, ORIGEN.y + ALTO_CARTA + 3.0).round()
+	var c := Vector2(carta.get_center().x, _origen.y + ALTO_CARTA + 3.0).round()
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(3, 1), c + Vector2(-3, 1)]), Color(COLOR_ORO, rebote))
 
 
@@ -534,13 +578,13 @@ func _dibujar_disparo(carta: Rect2, rebote: float) -> void:
 ## El cursor del mando: marco dorado y una flecha encima. La carta cogida va levantada
 ## sobre la ranura donde caería, y arriba se recuerda qué hace cada botón.
 func _dibujar_cursor() -> void:
-	_cursor = clampi(_cursor, 0, maxi(Juego.cartas.size() - 1, 0))
-	var p := ORIGEN + Vector2(_cursor * ANCHO_RANURA, 0)
+	_cursor = clampi(_cursor, 0, maxi(_fila().size() - 1, 0))
+	var p := _origen + Vector2(_cursor * _ancho, 0)
 	var cogida := _arrastrando != -1 and modo_cartas
 	var subir := 5.0 if cogida else 0.0
 	var carta := Rect2(p + Vector2(0, -subir), Vector2(32, 44))
 	if cogida:
-		draw_texture(_textura(Juego.cartas[_arrastrando]), carta.position)
+		draw_texture(_textura(_fila()[_arrastrando]), carta.position)
 	var brillo := 0.75 + 0.25 * sin(_t * 8.0)
 	draw_rect(carta.grow(2.0), Color(COLOR_ORO, brillo), false, 1.0)
 	var c := Vector2(carta.get_center().x, carta.position.y - 4.0).round()
@@ -561,15 +605,16 @@ func _dibujar_borde() -> void:
 		borde = COLOR_ORO.lerp(COLOR_ROJO, 0.5 + 0.5 * sin(_t * 20.0))
 	elif fiebre > 0.0:
 		borde = COLOR_MARCO.lerp(COLOR_FIEBRE, fiebre)
-	draw_rect(Rect2(0, 0, 640, 1), borde)
+	draw_rect(Rect2(0, 0, size.x, 1), borde)
 	if desatado or fiebre >= 1.0:
-		draw_rect(Rect2(0, 1, 640, 1), Color(borde, 0.3 + 0.15 * sin(_t * 9.0)))
+		draw_rect(Rect2(0, 1, size.x, 1), Color(borde, 0.3 + 0.15 * sin(_t * 9.0)))
 
 
 func _dibujar_combo() -> void:
-	var x := 300.0
+	var x := 300.0 if not compacta else 282.0
 	var fuente := Juego.fuente
-	draw_string(fuente, Vector2(x, 15), Idioma.t("DAÑO POR CICLO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
+	if not compacta:
+		draw_string(fuente, Vector2(x, 15), Idioma.t("DAÑO POR CICLO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
 	var numero := str(roundi(_total_visible))
 	var color := COLOR_CREMA.lerp(COLOR_ORO, _total_pulso)
 	var y := roundf(42.0 - _total_pulso * 3.0)
@@ -578,13 +623,14 @@ func _dibujar_combo() -> void:
 		var escala := 1.0 + 0.5 * _pop_t * _pop_t
 		if _pop_record:
 			color = COLOR_ORO
-			draw_string(fuente, Vector2(x + 76.0, 15), Idioma.t("¡RÉCORD!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
+			if not compacta:
+				draw_string(fuente, Vector2(x + 76.0, 15), Idioma.t("¡RÉCORD!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
 		draw_set_transform(Vector2(x, 42.0), 0.0, Vector2(escala, escala))
 		draw_string(Juego.fuente_grande, Vector2(0.0, y - 42.0), numero, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_string(Juego.fuente_grande, Vector2(x, y), numero, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
-	if _etiqueta_t > 0.0:
+	if _etiqueta_t > 0.0 and not compacta:
 		var ancho := Juego.fuente_grande.get_string_size(numero, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		# El multiplicador entra de golpe al doble de tamaño (creciendo hacia la derecha,
 		# sin pisar el número) y se asienta.
@@ -599,6 +645,9 @@ func _dibujar_combo() -> void:
 
 
 func _dibujar_info() -> void:
+	if compacta:
+		_dibujar_info_compacta()
+		return
 	var fuente := Juego.fuente
 	var x := 412.0
 	var ancho := 222.0
@@ -635,3 +684,46 @@ func _dibujar_info() -> void:
 
 func _parrafo(texto: String, x: float, ancho: float, color: Color, y := 15) -> void:
 	draw_multiline_string(Juego.fuente, Vector2(x, y), texto, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, 4, color)
+
+
+func _tocar(nombre: String, tono := 1.0, ajuste_db := 0.0) -> void:
+	if con_sonido:
+		Sonido.tocar(nombre, tono, ajuste_db)
+
+
+## Media barra: no hay sitio al lado, así que lo que señalas sale en una placa encima de la
+## fila (nombre y descripción), y los avisos de "fila llena" en una línea.
+func _dibujar_info_compacta() -> void:
+	var fuente := Juego.fuente
+	var ancho := size.x - 8.0
+	var nombre := ""
+	var desc := ""
+	var color_nombre := COLOR_ORO
+	if modo_sustituir:
+		desc = Idioma.t("FILA LLENA. HAZ CLIC EN LA CARTA QUE QUIERAS CAMBIAR. CLIC DERECHO: CANCELAR.")
+		if Mando.activo:
+			desc = Idioma.t("FILA LLENA. ELIGE CON LA CRUCETA LA CARTA QUE QUIERAS CAMBIAR. %s: CAMBIAR. %s: CANCELAR.") % [
+					Mando.nombre("aceptar"), Mando.nombre("volver")]
+		elif Juego.tactil:
+			desc = Idioma.t("FILA LLENA. TOCA LA CARTA QUE QUIERAS CAMBIAR O TOCA AQUÍ PARA CANCELAR.")
+	elif not info_externa.is_empty():
+		nombre = info_externa.nombre
+		desc = info_externa.desc
+	else:
+		var fila := _fila_visible()
+		if _sobre >= 0 and _sobre < fila.size() and fila[_sobre] != "":
+			nombre = CartasDB.nombre(fila[_sobre])
+			desc = CartasDB.descripcion(fila[_sobre])
+			if _sin_efecto[_sobre]:
+				desc = Idioma.t("   SIN EFECTO AQUÍ").strip_edges() + ". " + desc
+	if desc == "":
+		return
+	var lineas := 3 if nombre == "" else 2
+	var alto := 4.0 + (11.0 if nombre != "" else 0.0) + lineas * 12.0
+	draw_rect(Rect2(0, -alto - 2.0, size.x, alto), Color(COLOR_FONDO, 0.92))
+	draw_rect(Rect2(0, -alto - 2.0, size.x, 1), COLOR_MARCO)
+	var y := -alto + 8.0
+	if nombre != "":
+		draw_string(fuente, Vector2(4, y), nombre, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, color_nombre)
+		y += 11.0
+	draw_multiline_string(fuente, Vector2(4, y), desc, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, lineas, COLOR_CREMA if nombre != "" else COLOR_ORO)

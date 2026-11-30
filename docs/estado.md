@@ -15,7 +15,9 @@
 - Arreglos de PRs #2 y #3 de Marcos (tope de 2 copias por carta, tienda sin cobrar por nada, deuda del coop a medias).
 
 ## Pruebas
-- 16 pruebas automáticas en verde (`prueba_coop, mando, menu, interfaz, tactil, progreso, modos, mecanicas, combo, apuestas, idiomas, rangos, enganche_a, enganche_b, diario, online`). La 17ª (`pareja`) es para el cooperativo online y la lanza `tests/prueba_pareja.sh`.
+- Cooperativo con inventarios separados: el J2 tiene `cartas2/objetos2/stats2/oro2/transformaciones2` en `Juego` y un motor y una barra de cartas propios; el botín (monedas, élites, tesoros, tienda, eventos) es por jugador. Prueba nueva: `prueba_inventarios`. Online: `Red.VERSION` 2.2-1.
+- Ranking mundial por mejor mano, login (correo + OAuth) y retos diarios sembrados: ver `servidor/README.md`.
+- 16 pruebas automáticas en verde (`prueba_inventarios, prueba_coop, mando, menu, interfaz, tactil, progreso, modos, mecanicas, combo, apuestas, idiomas, rangos, enganche_a, enganche_b, diario, online`). La 17ª (`pareja`) es para el cooperativo online y la lanza `tests/prueba_pareja.sh`.
 - Bot en solitario gana una partida completa en modo invencible.
 
 ## Lo que falta

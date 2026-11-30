@@ -20,7 +20,7 @@ enum Estado { APAGADO, CONECTANDO, CONECTADO, EN_SALA, VOLVIENDO }
 const RUTAS_CONFIG := ["user://online.cfg", "res://online.cfg", "res://multijugador.cfg"]
 ## La versión del juego y, detrás, la de lo que se cuentan los dos ordenadores. Solo se juntan
 ## dos iguales: súbela con cada versión del juego y con cada cambio en pareja.gd o espejo.gd.
-const VERSION := "1.9-2"
+const VERSION := "2.2-1"
 const TIEMPO_CONEXION := 10.0
 const ECO_CADA := 5.0  # mantiene viva la conexión y mide el retraso
 ## Sin nada del relé en este tiempo (ni el eco) la conexión está muerta aunque no lo diga.
@@ -48,7 +48,7 @@ static var cola: Array = []
 const FX := 0  # un efecto del jugo: [FX, método, argumentos]
 const SONIDO := 1  # [SONIDO, nombre, tono, ajuste_db]
 const MUSICA := 2  # [MUSICA, nombre]
-const MOVER_CARTA := 3  # del invitado al anfitrión: [MOVER_CARTA, origen, destino]
+const MOVER_CARTA := 3  # del invitado al anfitrión: [MOVER_CARTA, origen, destino] (siempre la fila del J2, la 1)
 
 
 ## Apunta un efecto del jugo para el invitado (si toca).

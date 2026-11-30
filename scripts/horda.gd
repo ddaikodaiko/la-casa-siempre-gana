@@ -94,12 +94,12 @@ func mas_cercanos(centro: Vector2, cuantos: int, excluir := {}) -> Array:
 	return candidatos.slice(0, cuantos)
 
 
-func danar(e: Enemigo, dano: float, retroceso: Vector2, color := Color8(247, 236, 210)) -> void:
+func danar(e: Enemigo, dano: float, retroceso: Vector2, color := Color8(247, 236, 210), dueno := -1) -> void:
 	if e.muerto:
 		return
 	# La Bala de Plata: más daño a quien de verdad aguanta.
 	if e.elite or e is Jefe:
-		dano *= 1.0 + Juego.stat("dano_gordos")
+		dano *= 1.0 + (Juego.stat_equipo("dano_gordos") if dueno < 0 else Juego.stat("dano_gordos", dueno))
 	dano = e.reducir_dano(dano, retroceso)  # blindaje y escudo de los raros y élites
 	e.aplicar_golpe(dano, retroceso)
 	Sonido.tocar("golpe", randf_range(0.85, 1.2), -5.0)
@@ -222,13 +222,15 @@ static func causa_de(e: Enemigo) -> Dictionary:
 
 
 func _humo_del_puro(delta: float) -> void:
-	if Juego.stat("puro") <= 0.0:
+	if Juego.stat_equipo("puro") <= 0.0:
 		return
 	_puro_t -= delta
 	if _puro_t > 0.0:
 		return
 	_puro_t = 0.5
 	for j in vivos():
+		if Juego.stat("puro", j.indice if Juego.coop else 0) <= 0.0:
+			continue
 		for e in en_radio(j.position, 42.0):
 			e.aplicar_quemadura(3.0)
 

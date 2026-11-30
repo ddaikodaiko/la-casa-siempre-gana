@@ -117,7 +117,7 @@ func _menu_inicial() -> void:
 			_menu_barra()
 		"mendigo":
 			_ir_a(Fase.MENU, Idioma.t("UNA AYUDITA, QUE SE LO DEVUELVO EN LA PRÓXIMA MANO."))
-			_boton(Idioma.t("DAR 10 MONEDAS"), _dar_mendigo, Juego.oro >= 10)
+			_boton(Idioma.t("DAR 10 MONEDAS"), _dar_mendigo, Juego.oro_de() >= 10)
 			_salir()
 		"caja_fuerte":
 			_ir_a(Fase.MENU, Idioma.t("TRES CAJAS Y UNA SOLA LLAVE. NO TODAS TRAEN COSAS BUENAS."))
@@ -128,7 +128,7 @@ func _menu_inicial() -> void:
 
 func _botones_apuesta(accion: Callable) -> void:
 	for cantidad in APUESTAS:
-		_boton(Idioma.t("APOSTAR %d") % cantidad, accion.bind(cantidad), Juego.oro >= cantidad)
+		_boton(Idioma.t("APOSTAR %d") % cantidad, accion.bind(cantidad), Juego.oro_de() >= cantidad)
 	_salir()
 
 
@@ -280,7 +280,7 @@ func _abrir_caja() -> void:
 			Sonido.tocar("carta_coger")
 			texto = Idioma.t("DENTRO HAY UNA CARTA: %s.") % CartasDB.nombre(_carta).to_upper()
 		_:
-			Juego.gastar_oro(Juego.oro / 2)
+			Juego.gastar_oro(Juego.oro_de() / 2)
 			Sonido.tocar("perder")
 			texto = Idioma.t("ERA UNA TRAMPA: PIERDES LA MITAD DE TUS MONEDAS.")
 	_ir_a(Fase.FIN, texto)
@@ -290,8 +290,8 @@ func _abrir_caja() -> void:
 # ---------------------------------------------------------------- barra
 func _menu_barra() -> void:
 	_ir_a(Fase.MENU, Idioma.t("¿QUÉ TE PONGO?"))
-	_boton(Idioma.t("COPA DE LA CASA (8): CURA UN CORAZÓN"), _copa, Juego.oro >= 8 and Juego.vida_titular() < Juego.vida_max_titular() and _usos < 2)
-	_boton(Idioma.t("CHUPITO MISTERIOSO (5)"), _chupito, Juego.oro >= 5 and _usos < 2)
+	_boton(Idioma.t("COPA DE LA CASA (8): CURA UN CORAZÓN"), _copa, Juego.oro_de() >= 8 and Juego.vida_titular() < Juego.vida_max_titular() and _usos < 2)
+	_boton(Idioma.t("CHUPITO MISTERIOSO (5)"), _chupito, Juego.oro_de() >= 5 and _usos < 2)
 	_salir()
 
 
@@ -463,7 +463,7 @@ func _draw() -> void:
 	draw_string(Juego.fuente_grande, Vector2(0, 42), _titulo(), HORIZONTAL_ALIGNMENT_CENTER, 640, 16, COLOR_ORO)
 	draw_multiline_string(Juego.fuente, Vector2(60, 66), _texto, HORIZONTAL_ALIGNMENT_CENTER, 520, 8, 2, COLOR_CREMA)
 	draw_texture_rect_region(_tex_moneda, Rect2(296, 80, 8, 8), Rect2(0, 0, 8, 8))
-	draw_string(Juego.fuente, Vector2(308, 88), str(Juego.oro), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
+	draw_string(Juego.fuente, Vector2(308, 88), str(Juego.oro_de()), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
 	match _tipo:
 		"trileros": _dibujar_trileros()
 		"doble_nada": _dibujar_doble()

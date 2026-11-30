@@ -58,8 +58,10 @@ func _physics_process(delta: float) -> void:
 
 func _mover_moneda(delta: float) -> void:
 	frame = int(_t * 10.0) % 4
-	var hacia: Vector2 = _principal.objetivo_moneda(position).position - position
-	var alcance := 150.0 if Juego.stat("iman") > 0.0 else 42.0
+	var d := int(datos.get("dueno", -1)) if Juego.coop else -1
+	var obj: Node2D = _principal.objetivo_moneda(position, d)
+	var hacia: Vector2 = obj.position - position
+	var alcance := 150.0 if Juego.stat("iman", obj.indice if Juego.coop else 0) > 0.0 else 42.0
 	if iman or hacia.length() < alcance:
 		position += hacia.normalized() * (260.0 if iman else 170.0) * delta
 	else:

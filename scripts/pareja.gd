@@ -39,9 +39,9 @@ const I_COLA := 30  # [_, [eventos de Red.cola]]
 # Más cosas que se apuntan en Red.cola, además de las de Red (FX, SONIDO, MUSICA).
 const CARTEL := 10  # [_, título, subtítulo]
 const VIBRAR := 11  # [_, [débil, fuerte, segundos]]
-const CICLO := 12  # [_, plan]
-const PASO := 13  # [_, paso]
-const CICLO_FIN := 14
+const CICLO := 12  # [_, plan, fila]
+const PASO := 13  # [_, paso, fila]
+const CICLO_FIN := 14  # [_, fila]
 
 ## Lo que puede llegar en cada efecto del jugo (Jugo.REENVIABLES), argumento a argumento: su
 ## tipo y, si es un número o un texto, entre qué valores. Lo de fuera de rango se acota, así
@@ -79,7 +79,8 @@ const ZONA := Rect2(-24, -24, 688, 352)  # donde puede estar un jugador (con mar
 const CAMPOS_JUEGO := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa",
 	"extremo", "diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats",
 	"transformaciones", "mejor_combo", "oro_total", "ordagos", "contrato", "coop", "personaje2", "vida2",
-	"vida_max2", "titular", "en_combate", "progreso_sala", "balas_sala", "desatado"]
+	"vida_max2", "titular", "en_combate", "progreso_sala", "balas_sala", "desatado", "cartas2", "objetos2", "stats2", "oro2",
+	"transformaciones2", "deudor"]
 
 var red: Red
 var p  # main.gd (sin tipo: no tiene class_name)
@@ -98,6 +99,7 @@ var tics_recibidos := 0
 
 var _t_tic := 0.0
 var _t_yo := 0.0
+var _sust_de := -1  # invitado: de quién es la carta pendiente que dice el anfitrión
 var _ultimo := {}  # anfitrión: el último estado mandado
 var _pausa_mia := false  # la pausa del árbol la he puesto yo por el otro
 var _arrastre := Vector2.ZERO  # invitado: lo que tira de su jugador (lo dice el anfitrión)
@@ -359,11 +361,12 @@ func _estado() -> Dictionary:
 	e["aviso"] = p._aviso.text
 	e["crono"] = p._crono.text if p._crono.visible else ""
 	e["crono_a"] = snappedf(p._crono.modulate.a, 0.05)
-	e["info"] = p._barra.info_externa
+	e["info"] = p._info[1]  # lo que señala el J2 (el invitado)
 	e["pelea"] = p._barra.en_combate
 	e["dueno"] = p._dueno_panel.indice if p._dueno_panel != null and is_instance_valid(p._dueno_panel) else -1
 	e["selector"] = [p._selector.get("_ids"), p._selector.get("_titulo")] if p._selector.visible else []
-	e["sustituir"] = p._carta_pendiente if p._barra.modo_sustituir else ""
+	e["sustituir"] = p._carta_pendiente if p.sustituyendo() else ""
+	e["sust_de"] = p._sustituyendo
 	e["jefe"] = String(p._horda.jefe.nombre) if is_instance_valid(p._horda.jefe) else ""
 	e["a_mano"] = p.algo_a_mano(p.jugador2)
 	_estado_panel(e, "pe", p._panel)
@@ -442,20 +445,21 @@ static func evento(datos: Array) -> void:
 		Red.cola.append(datos)
 
 
-func conectar_motor(motor: MotorCartas) -> void:
+## i: de qué fila es el motor. El anfitrión solo conecta la del J2 (la que ve el invitado).
+func conectar_motor(motor: MotorCartas, i := 0) -> void:
 	motor.ciclo_empezado.connect(func(plan: Dictionary) -> void:
 		if Red.reenviando:
 			var limpio := _limpiar(plan)
 			if limpio[0]:
-				Red.cola.append([CICLO, limpio[1]]))
+				Red.cola.append([CICLO, limpio[1], i]))
 	motor.paso_ejecutado.connect(func(paso: Dictionary) -> void:
 		if Red.reenviando:
 			var limpio := _limpiar(paso)
 			if limpio[0]:
-				Red.cola.append([PASO, limpio[1]]))
+				Red.cola.append([PASO, limpio[1], i]))
 	motor.ciclo_terminado.connect(func() -> void:
 		if Red.reenviando:
-			Red.cola.append([CICLO_FIN]))
+			Red.cola.append([CICLO_FIN, i]))
 
 
 # ------------------------------------------------------------ lo que llega
@@ -510,11 +514,12 @@ func _del_invitado(tipo: int, m: Array) -> void:
 			elif (p._selector.get("_ids") as Array).has(m[1]):
 				p._al_elegir_carta(m[1])
 		I_SUSTITUIR:
-			if m.size() < 2 or not (m[1] is int) or p._dueno_panel != j2 or not p._barra.modo_sustituir:
+			if m.size() < 2 or not (m[1] is int) or p._sustituyendo != 1:
 				return
+			var fila := Juego.cartas_de(1)
 			if m[1] < 0:
 				p._cerrar_selector()
-			elif m[1] < Juego.cartas.size() and Juego.cartas[m[1]] != "":
+			elif m[1] < fila.size() and fila[m[1]] != "":
 				p._al_sustituir(m[1])
 		I_TECLA:
 			if m.size() >= 2 and m[1] is int and TECLAS_PANEL.has(m[1]):
@@ -543,11 +548,13 @@ func _peticion(ev: Variant) -> void:
 	if not (ev is Array) or ev.is_empty() or not (ev[0] is int):
 		return
 	if ev[0] == Red.MOVER_CARTA and ev.size() >= 3 and ev[1] is int and ev[2] is int:
-		var n := Juego.cartas.size()
-		if ev[1] >= 0 and ev[1] < n and ev[2] >= 0 and ev[2] < n and ev[1] != ev[2] and p._barra.puede_ordenar():
-			Juego.mover_carta(ev[1], ev[2])
+		# El invitado es el J2: su fila es la 1, y es la que se mueve.
+		var n := Juego.cartas_de(1).size()
+		if ev[1] >= 0 and ev[1] < n and ev[2] >= 0 and ev[2] < n and ev[1] != ev[2] \
+				and not p.en_combate and not get_tree().paused and p._sustituyendo != 1:
+			Juego.mover_carta(ev[1], ev[2], 1)
 		else:
-			_ultimo.erase("j:cartas")  # no vale: que vuelva a ver la fila de verdad
+			_ultimo.erase("j:cartas2")  # no vale: que vuelva a ver la fila de verdad
 
 
 static func _numero(v: Variant) -> bool:
@@ -827,8 +834,8 @@ func _aplicar_estado(e: Dictionary) -> void:
 			if CAMPOS_JUEGO.has(campo) and typeof(v) == typeof(Juego.get(campo)) and _vale_para_juego(campo, v):
 				Juego.set(campo, v)
 				juego = true
-				cartas = cartas or campo == "cartas"
-				if campo == "transformaciones":
+				cartas = cartas or campo == "cartas" or campo == "cartas2"
+				if campo == "transformaciones" or campo == "transformaciones2":
 					p.retenir()
 		elif k.begins_with("pe:"):
 			_poner_en_panel(p._panel, k.substr(3), v)
@@ -855,7 +862,7 @@ func _aplicar_estado(e: Dictionary) -> void:
 	if e.has("crono_a") and e.crono_a is float:
 		p._crono.modulate.a = e.crono_a
 	if e.has("info") and e.info is Dictionary:
-		p._barra.info_externa = e.info
+		p._barra.info_externa = e.info  # la barra de aquí es la mía (indice del J2)
 	if e.has("pelea"):
 		p._barra.en_combate = bool(e.pelea)
 		if not p._barra.en_combate:
@@ -869,7 +876,15 @@ func _aplicar_estado(e: Dictionary) -> void:
 			p._selector.cerrar()
 	if e.has("sustituir") and e.sustituir is String:
 		p._carta_pendiente = e.sustituir
-		p._barra.modo_sustituir = e.sustituir != ""
+		var de: int = e.sust_de if e.get("sust_de") is int else _sust_de
+		_sust_de = de
+		p._sustituyendo = de if e.sustituir != "" else -1
+		p._barra.modo_sustituir = e.sustituir != "" and de == p._barra.indice
+	elif e.has("sust_de") and e.sust_de is int:
+		_sust_de = e.sust_de
+		if p._carta_pendiente != "":
+			p._sustituyendo = _sust_de
+			p._barra.modo_sustituir = _sust_de == p._barra.indice
 	if e.has("jefe") and e.jefe is String:
 		p._hud.jefe_espejo = [] if e.jefe == "" else [e.jefe, 1.0]
 	if e.has("a_mano"):
@@ -957,13 +972,14 @@ func _aplicar_evento(ev: Variant) -> void:
 			if ev.size() >= 2 and ev[1] is Array and ev[1].size() >= 3:
 				Mando.vibrar([clampf(float(ev[1][0]), 0.0, 1.0), clampf(float(ev[1][1]), 0.0, 1.0), clampf(float(ev[1][2]), 0.0, 1.0)])
 		CICLO:
-			if ev.size() >= 2 and ev[1] is Dictionary and ev[1].has("pasos"):
+			if ev.size() >= 3 and ev[1] is Dictionary and ev[1].has("pasos") and ev[2] == p._barra.indice:
 				p._motor.ciclo_empezado.emit(ev[1])
 		PASO:
-			if ev.size() >= 2 and ev[1] is Dictionary:
+			if ev.size() >= 3 and ev[1] is Dictionary and ev[2] == p._barra.indice:
 				p._motor.paso_ejecutado.emit(ev[1])
 		CICLO_FIN:
-			p._motor.ciclo_terminado.emit()
+			if ev.size() >= 2 and ev[1] == p._barra.indice:
+				p._motor.ciclo_terminado.emit()
 
 
 # ------------------------------------------------------------ cortes y despedidas
