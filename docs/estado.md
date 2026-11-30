@@ -1,6 +1,6 @@
 # Estado del proyecto · La Casa Siempre Gana
 
-Última versión publicada: **2.0** (commit `47b29c8`). Archivos en `builds/` del equipo de Jaime.
+Última versión publicada: **2.2** (commit `26bac7c`). Archivos en `builds/` del equipo de Jaime.
 
 ## Qué incluye la 2.0
 - **Mando** completo (juego, menús, fila de cartas, tragaperras, ruleta), con vibración.
@@ -11,11 +11,15 @@
 - **Enganche del TOP 8** del documento `docs/hoja_de_ruta.md` (todos los 8 puntos).
 - **Seis idiomas**: español, inglés, portugués de Brasil, francés, alemán, italiano (874 textos cada uno).
 - **Cooperativo local** con dos jugadores en la misma pantalla.
-- **Cooperativo online** de la PR #4 (necesita un relé propio, instrucciones en `servidor/README.md`).
+- **Cooperativo online** de la PR #4 (el relé está en Cloud Run y la dirección va en `multijugador.cfg`; para montar otro, `servidor/README.md`).
 - Arreglos de PRs #2 y #3 de Marcos (tope de 2 copias por carta, tienda sin cobrar por nada, deuda del coop a medias).
 
 ## Pruebas
-- 16 pruebas automáticas en verde (`prueba_coop, mando, menu, interfaz, tactil, progreso, modos, mecanicas, combo, apuestas, idiomas, rangos, enganche_a, enganche_b, diario, online`). La 17ª (`pareja`) es para el cooperativo online y la lanza `tests/prueba_pareja.sh`.
+- Cooperativo con inventarios separados: el J2 tiene `cartas2/objetos2/stats2/oro2/transformaciones2` en `Juego` y un motor y una barra de cartas propios; el botín (monedas, élites, tesoros, tienda, eventos) es por jugador. Prueba nueva: `prueba_inventarios`. Online: `Red.VERSION` 2.2-1.
+- Ranking mundial por mejor mano, login (correo + OAuth) y retos diarios sembrados: ver `servidor/README.md`.
+- 19 pruebas de Godot en verde (todas las `tests/prueba_*.gd` menos `prueba_pareja`), más `tests/prueba_pareja.sh` (cooperativo online, dos procesos y el relé) y `tests/prueba_sql.py` (PostgreSQL local). Con un `online.cfg` en la raíz, `prueba_online` se salta la parte "sin configurar": pásala también en una copia sin él.
+- **Hora de cerrar:** si la última oleada dura más de 45 s, cada segundo sube un 6 % el daño que recibe y los vampíricos dejan de curar. Antes, con una fila floja, un vampírico podía hacer una sala imposible de acabar.
+- El bot en cooperativo (`coop=1`) tarda unos minutos por partida y solo escribe al final; `traza=1` enseña por dónde va.
 - Bot en solitario gana una partida completa en modo invencible.
 
 ## Lo que falta
@@ -33,7 +37,7 @@ Para retomar la sesión:
 2. El repo en `~/repo` es `main` de GitHub: `jcamara1240-hub/la-casa-siempre-gana`.
 3. Para lanzar los cinco agentes Opus de los pendientes, hazlo cada uno en su worktree (rama partiendo de `main`) con el prompt de la sesión anterior. Si los diste por perdidos, están escritos en los mensajes de usuario a Claude; si no, aquí tienes el resumen de cada uno.
 4. La clave del keystore de Android está en `~/claves/`. Nunca va al repo.
-5. El servidor del cooperativo online no está desplegado. Los pasos para montarlo (Bun + Docker + Cloud Run) están en `servidor/README.md`.
+5. El relé del cooperativo online está desplegado en Cloud Run (`/salud` responde). La tabla mundial y las cuentas siguen apagadas hasta configurar Supabase. Los pasos de ambos, en `servidor/README.md`.
 
 ## Convenciones
 - Commits a nombre de **Jaime <jcamara1240-hub@users.noreply.github.com>**, sin "Co-Authored-By: Claude", sin "Generated with Claude Code", sin enlace de sesión. Sin rastro de IA en el repo ni en comentarios.

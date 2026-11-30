@@ -62,10 +62,20 @@ func limpiar() -> void:
 	_minas.clear()
 
 
-func lanzar(a: Dictionary) -> void:
+func lanzar(a: Dictionary, i := -1) -> void:
 	if jugadores.size() <= 1:
 		origen_nodo = jugador
 		_lanzar_desde(a, jugador.global_position, true)
+		return
+	if i >= 0:
+		# Solo desde la fila de ese jugador (si no está caído).
+		if i < jugadores.size() and not jugadores[i].caido:
+			var propia := a.duplicate()
+			propia["dano"] = float(a.dano) * COOP_DANO
+			propia["dueno"] = i
+			origen_nodo = jugadores[i]
+			_lanzar_desde(propia, jugadores[i].global_position, true)
+			origen_nodo = jugador
 		return
 	# Cooperativo: la carta sale de cada uno, al 60 %, apuntando desde donde está cada cual.
 	for j in jugadores:
@@ -73,6 +83,7 @@ func lanzar(a: Dictionary) -> void:
 			continue
 		var copia := a.duplicate()
 		copia["dano"] = float(a.dano) * COOP_DANO
+		copia["dueno"] = j.indice
 		origen_nodo = j
 		_lanzar_desde(copia, j.global_position, true)
 	origen_nodo = jugador
@@ -96,8 +107,10 @@ func centro_ataque() -> Node2D:
 
 
 ## Un ataque fuera del combo (lo usan los objetos, p. ej. los naipes al rodar).
-func ataque_suelto(id: String, dano: float, n: int, origen: Vector2) -> void:
-	_lanzar_desde(Combo.ataque_suelto(id, dano, n), origen, false)
+func ataque_suelto(id: String, dano: float, n: int, origen: Vector2, dueno := 0) -> void:
+	var a := Combo.ataque_suelto(id, dano, n)
+	a["dueno"] = dueno
+	_lanzar_desde(a, origen, false)
 
 
 func _lanzar_desde(a: Dictionary, origen: Vector2, del_jugador: bool) -> void:
@@ -331,7 +344,7 @@ func bala_enemiga(origen: Vector2, velocidad: Vector2, clase := "moneda") -> voi
 	var p := Proyectil.new()
 	p.texture = _tex_enemigas.get(clase, _tex_enemigas["moneda"])
 	p.position = origen
-	p.iniciar_enemigo(velocidad * (1.0 - Juego.stat("bala_lenta")), self)
+	p.iniciar_enemigo(velocidad * (1.0 - Juego.stat_equipo("bala_lenta")), self)
 	p.causa = causa_en(origen)
 	Sonido.tocar("disparo", randf_range(0.8, 1.1), -9.0)
 	_balas_enemigas.append(p)
@@ -373,8 +386,9 @@ func golpear(e: Enemigo, a: Dictionary, retroceso: Vector2) -> void:
 		dano *= float(randi_range(1, 7)) / 4.0
 	var color := COLOR_CREMA
 	var critico := false
-	if randf() < float(a.crit) + Juego.stat("crit"):
-		dano *= 2.0 + Juego.stat("crit_mult")
+	var d := int(a.get("dueno", 0))
+	if randf() < float(a.crit) + Juego.stat("crit", d):
+		dano *= 2.0 + Juego.stat("crit_mult", d)
 		color = COLOR_ORO
 		critico = true
 	if a.oro > 0:
@@ -389,9 +403,9 @@ func golpear(e: Enemigo, a: Dictionary, retroceso: Vector2) -> void:
 			retroceso = direccion * 60.0
 		retroceso *= 1.0 + 2.0 * empujon
 		e.aturdir(minf(0.5 * empujon, 1.0))
-	retroceso *= 1.0 + Juego.stat("retroceso")
-	horda.danar(e, dano, retroceso, color)
-	var quema: float = a.quema + Juego.stat("quema_global")
+	retroceso *= 1.0 + Juego.stat("retroceso", d)
+	horda.danar(e, dano, retroceso, color, d)
+	var quema: float = a.quema + Juego.stat("quema_global", d)
 	if quema > 0.0:
 		e.aplicar_quemadura(max(1.0, a.dano * 0.4) * quema)
 	if a.frio > 0:

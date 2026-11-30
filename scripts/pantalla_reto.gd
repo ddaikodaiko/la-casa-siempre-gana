@@ -3,11 +3,15 @@ extends Control
 ## El reto diario: la misma mazmorra para todos cada día (fecha UTC) y tu marca.
 ## Si hay online (ver scripts/online.gd), una segunda pestaña con la tabla MUNDIAL.
 ## Teclado: Enter juega, Esc vuelve, izquierda/derecha cambia de pestaña, arriba/abajo
-## mueve la tabla, H cambia hoy/histórico, N cambia el nombre. Táctil: todo se toca y la
-## tabla se arrastra.
+## mueve la tabla, H cambia hoy/histórico, M (o X en el mando) cambia entre ranking de puntos
+## y de mejor mano, N cambia el nombre, U (o Y en el mando, en MUNDIAL) abre la cuenta (login).
+## Táctil: todo se toca y la tabla se arrastra.
 
 signal jugar_reto
 signal atras
+
+## La pantalla de cuenta (login). Se carga con preload: no es una clase global.
+const PantallaCuenta := preload("res://scripts/pantalla_cuenta.gd")
 
 enum Pestana { HOY, MUNDIAL }
 
@@ -17,6 +21,8 @@ const CAJA_PESTANA_HOY := Rect2(226, 44, 90, 16)
 const CAJA_PESTANA_MUNDIAL := Rect2(324, 44, 90, 16)
 const CAJA_NOMBRE := Rect2(60, 66, 200, 14)
 const CAJA_MODO := Rect2(440, 66, 140, 14)
+const CAJA_VISTA := Rect2(440, 82, 140, 14)
+const CAJA_CUENTA := Rect2(60, 44, 110, 16)
 const CAJA_SUBIR := Rect2(588, 106, 20, 20)
 const CAJA_BAJAR := Rect2(588, 252, 20, 20)
 const CAJA_ACEPTAR := Rect2(226, 200, 90, 18)
@@ -40,6 +46,8 @@ var online: Online
 
 var _pestana := Pestana.HOY
 var _historico := false
+var _vista_mano := false  # ranking por mejor mano en vez de por puntos
+var _cuenta: Control
 var _filas: Array = []
 var _yo: Dictionary = {}
 var _total := 0
@@ -78,14 +86,24 @@ func _ready() -> void:
 	_campo.add_theme_color_override("font_color", COLOR_CREMA)
 	_campo.text_submitted.connect(func(_t: String) -> void: _aceptar_nombre())
 	add_child(_campo)
+	_cuenta = PantallaCuenta.new()
+	_cuenta.cerrada.connect(queue_redraw)
+	add_child(_cuenta)
 
 
 func hay_mundial() -> bool:
 	return online != null and online.activo
 
 
+## ¿Se puede entrar con una cuenta? (hay online y algún login configurado)
+func hay_cuenta() -> bool:
+	return hay_mundial() and online.login_disponible()
+
+
 func abrir() -> void:
 	visible = true
+	if _cuenta != null:
+		_cuenta.visible = false
 	_conectar()
 	_fecha = Juego.fecha_hoy()
 	_pestana = Pestana.HOY
@@ -119,15 +137,27 @@ func _pedir() -> void:
 	if not hay_mundial():
 		return
 	_estado = "cargando"
-	if _historico:
+	if _vista_mano:
+		if _historico:
+			online.pedir_manos_historico()
+		else:
+			online.pedir_manos(_fecha)
+	elif _historico:
 		online.pedir_historico()
 	else:
 		online.pedir_tabla(_fecha)
 	queue_redraw()
 
 
+## Qué tabla se está viendo: "dia", "historico", "mano_dia" o "mano_historico" (los tipos de Online).
+func _tipo_actual() -> String:
+	if _vista_mano:
+		return "mano_historico" if _historico else "mano_dia"
+	return "historico" if _historico else "dia"
+
+
 func _al_llegar_tabla(datos: Dictionary) -> void:
-	if (datos.get("tipo", "") == "historico") != _historico:
+	if datos.get("tipo", "") != _tipo_actual():
 		return
 	_filas = datos.get("top") if datos.get("top") is Array else []
 	_yo = datos.get("yo") if datos.get("yo") is Dictionary else {}
@@ -138,7 +168,7 @@ func _al_llegar_tabla(datos: Dictionary) -> void:
 
 
 func _al_fallar_tabla(tipo: String, motivo: String) -> void:
-	if (tipo == "historico") != _historico:
+	if tipo != _tipo_actual():
 		return
 	_estado = motivo
 	queue_redraw()
@@ -196,6 +226,25 @@ func _cambiar_modo() -> void:
 	_yo = {}
 	_desplazado = 0
 	_pedir()
+
+
+## Entre el ranking por puntos y el de mejor mano (el mayor daño de un ciclo de cartas).
+func _cambiar_vista() -> void:
+	Sonido.tocar("clic")
+	_vista_mano = not _vista_mano
+	_filas = []
+	_yo = {}
+	_desplazado = 0
+	_pedir()
+
+
+func _abrir_cuenta() -> void:
+	if not hay_cuenta():
+		return
+	Sonido.tocar("clic")
+	_cerrar_nombre()
+	_cuenta.abrir(online)
+	queue_redraw()
 
 
 func _mover(filas: int) -> void:
@@ -267,6 +316,8 @@ static func texto_error_nombre(error: String) -> String:
 
 # ---------------------------------------------------------------- entrada
 func _gui_input(evento: InputEvent) -> void:
+	if _cuenta.visible:
+		return
 	if evento is InputEventScreenDrag:
 		# Arrastrar la tabla con el dedo.
 		if _pestana != Pestana.MUNDIAL or _eligiendo_nombre:
@@ -286,6 +337,9 @@ func _gui_input(evento: InputEvent) -> void:
 
 ## Un toque o clic en la pantalla (también lo usan las pruebas).
 func tocar(p: Vector2) -> void:
+	if _cuenta.visible:
+		_cuenta.tocar(p)
+		return
 	if _eligiendo_nombre:
 		if CAJA_ACEPTAR.has_point(p):
 			_aceptar_nombre()
@@ -301,6 +355,8 @@ func tocar(p: Vector2) -> void:
 		copiar_resultado()
 	elif CAJA_VOLVER.has_point(p):
 		_volver()
+	elif hay_cuenta() and CAJA_CUENTA.has_point(p):
+		_abrir_cuenta()
 	elif hay_mundial() and CAJA_PESTANA_HOY.has_point(p):
 		_cambiar_pestana(Pestana.HOY)
 	elif hay_mundial() and CAJA_PESTANA_MUNDIAL.has_point(p):
@@ -310,6 +366,8 @@ func tocar(p: Vector2) -> void:
 			_abrir_nombre()
 		elif CAJA_MODO.has_point(p):
 			_cambiar_modo()
+		elif CAJA_VISTA.has_point(p):
+			_cambiar_vista()
 		elif CAJA_SUBIR.has_point(p):
 			_mover(-5)
 		elif CAJA_BAJAR.has_point(p):
@@ -318,13 +376,14 @@ func tocar(p: Vector2) -> void:
 
 func _input(evento: InputEvent) -> void:
 	# Con el campo de texto abierto, Esc cierra (antes de que se lo quede el campo).
-	if visible and _eligiendo_nombre and evento is InputEventKey and evento.pressed and evento.keycode == KEY_ESCAPE:
+	if visible and not _cuenta.visible and _eligiendo_nombre and evento is InputEventKey and evento.pressed \
+			and evento.keycode == KEY_ESCAPE:
 		_cerrar_nombre()
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if not visible or _eligiendo_nombre:
+	if not visible or _eligiendo_nombre or _cuenta.visible:
 		return
 	var codigo := Mando.tecla(evento, true)
 	if codigo == KEY_NONE:
@@ -344,6 +403,8 @@ func tecla(codigo: int, repetida := false) -> bool:
 		copiar_resultado()
 	elif codigo in [KEY_LEFT, KEY_RIGHT, KEY_TAB] and hay_mundial():
 		_cambiar_pestana(Pestana.HOY if mundial else Pestana.MUNDIAL)
+	elif codigo == KEY_U and not repetida and hay_cuenta():
+		_abrir_cuenta()
 	elif not mundial:
 		return false
 	elif codigo == KEY_UP:
@@ -356,6 +417,10 @@ func tecla(codigo: int, repetida := false) -> bool:
 		_mover(FILAS_VISIBLES)
 	elif codigo == KEY_H and not repetida:
 		_cambiar_modo()
+	elif codigo in [KEY_M, KEY_X] and not repetida:
+		_cambiar_vista()
+	elif codigo == KEY_Y and not repetida and hay_cuenta():
+		_abrir_cuenta()
 	elif codigo == KEY_N and not repetida:
 		_abrir_nombre()
 	elif codigo == KEY_R and not repetida:
@@ -425,6 +490,11 @@ func _draw() -> void:
 	if hay_mundial():
 		_boton(CAJA_PESTANA_HOY, Idioma.t("HOY"), _pestana == Pestana.HOY)
 		_boton(CAJA_PESTANA_MUNDIAL, Idioma.t("MUNDIAL"), _pestana == Pestana.MUNDIAL)
+		if hay_cuenta():
+			var etiqueta_cuenta := Idioma.t("CUENTA")
+			if Mando.activo and _pestana == Pestana.MUNDIAL:
+				etiqueta_cuenta += "  (%s)" % Mando.nombre_boton(JOY_BUTTON_Y)
+			_boton(CAJA_CUENTA, etiqueta_cuenta, online.tiene_sesion())
 	if _pestana == Pestana.MUNDIAL and hay_mundial():
 		_dibujar_mundial()
 	else:
@@ -468,9 +538,11 @@ func _dibujar_hoy() -> void:
 		if Progreso.reto_fecha == _fecha and String(d.get("fecha", "")) == _fecha:
 			_texto(162, Idioma.t("PISO %d   TIEMPO %s   BAJAS %d   MONEDAS %d   GOLPES %d") % [int(d.piso),
 					tiempo_texto(int(d.tiempo)), int(d.bajas), int(d.monedas), int(d.golpes)], COLOR_GRIS)
+		if int(d.get("mejor_mano", 0)) > 0 and Progreso.reto_fecha == _fecha and String(d.get("fecha", "")) == _fecha:
+			_texto(174, Idioma.t("MEJOR MANO: %d") % int(d.mejor_mano), COLOR_GRIS)
 		var practica := Progreso.practica_hoy(_fecha)
 		if practica > 0:
-			_texto(176, Idioma.t("MEJOR PRÁCTICA: %d (NO PUNTÚA)") % practica, COLOR_GRIS)
+			_texto(188, Idioma.t("MEJOR PRÁCTICA: %d (NO PUNTÚA)") % practica, COLOR_GRIS)
 	else:
 		_texto(144, Idioma.t("AÚN NO HAS JUGADO EL RETO DE HOY"), COLOR_CREMA, true)
 	if puede_copiar():
@@ -496,11 +568,19 @@ func _dibujar_mundial() -> void:
 	var nombre_txt := (Idioma.t("NOMBRE: %s") % online.nombre) if online.nombre != "" else Idioma.t("ELEGIR NOMBRE")
 	_boton(CAJA_NOMBRE, nombre_txt, online.nombre == "")
 	_boton(CAJA_MODO, Idioma.t("VER HOY") if _historico else Idioma.t("VER HISTÓRICO"), false)
-	_texto(92, Idioma.t("MEJORES DE SIEMPRE") if _historico else (Idioma.t("TOP 50 DEL %s") % _fecha), COLOR_ORO)
+	var etiqueta_vista := Idioma.t("VER PUNTOS") if _vista_mano else Idioma.t("VER MEJOR MANO")
+	if Mando.activo:
+		etiqueta_vista += "  (%s)" % Mando.nombre_boton(JOY_BUTTON_X)
+	_boton(CAJA_VISTA, etiqueta_vista, false)
+	var titulo := Idioma.t("MEJORES MANOS DE SIEMPRE") if _vista_mano else Idioma.t("MEJORES DE SIEMPRE")
+	if not _historico:
+		titulo = (Idioma.t("TOP 50 MEJORES MANOS DEL %s") if _vista_mano else Idioma.t("TOP 50 DEL %s")) % _fecha
+	_texto(92, titulo, COLOR_ORO)
 	var x := 60.0
 	draw_string(Juego.fuente, Vector2(x, Y_CABECERA), Idioma.t("POS"), HORIZONTAL_ALIGNMENT_RIGHT, 30, 8, COLOR_GRIS)
 	draw_string(Juego.fuente, Vector2(x + 44, Y_CABECERA), Idioma.t("NOMBRE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
-	draw_string(Juego.fuente, Vector2(x + 200, Y_CABECERA), Idioma.t("PUNTOS"), HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(x + 200, Y_CABECERA), Idioma.t("MANO") if _vista_mano else Idioma.t("PUNTOS"),
+			HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, COLOR_GRIS)
 	draw_string(Juego.fuente, Vector2(x + 330, Y_CABECERA), Idioma.t("PISO"), HORIZONTAL_ALIGNMENT_RIGHT, 40, 8, COLOR_GRIS)
 	draw_string(Juego.fuente, Vector2(x + 390, Y_CABECERA), Idioma.t("TIEMPO"), HORIZONTAL_ALIGNMENT_RIGHT, 60, 8, COLOR_GRIS)
 	if _estado != "":
@@ -522,7 +602,8 @@ func _dibujar_mundial() -> void:
 	# Tu fila, aparte, si no se ve en la tabla.
 	if not _yo.is_empty() and not fila_propia_visible():
 		_fila(Y_FILAS + FILAS_VISIBLES * ALTO_FILA + 2.0, _yo, true)
-	_texto(300, Idioma.t("FLECHAS: MOVER   H: HOY/HISTÓRICO   N: NOMBRE   R: RECARGAR"), Color(COLOR_GRIS, 0.7))
+	_texto(300, Idioma.t("FLECHAS: MOVER   H: HOY/HISTÓRICO   M: PUNTOS/MANO   N: NOMBRE   U: CUENTA   R: RECARGAR"),
+			Color(COLOR_GRIS, 0.7))
 	_texto(316, Idioma.t("SOLO SE GUARDAN TU NOMBRE Y TUS PUNTUACIONES."), COLOR_GRIS)
 
 
@@ -542,7 +623,8 @@ func _fila(y: float, f: Dictionary, sola := false) -> void:
 	var x := 60.0
 	draw_string(Juego.fuente, Vector2(x, y), str(int(f.get("pos", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 30, 8, color)
 	draw_string(Juego.fuente, Vector2(x + 44, y), String(f.get("nombre", "?")), HORIZONTAL_ALIGNMENT_LEFT, 150, 8, color)
-	draw_string(Juego.fuente, Vector2(x + 200, y), str(int(f.get("puntos", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, color)
+	draw_string(Juego.fuente, Vector2(x + 200, y), str(int(f.get("mano" if _vista_mano else "puntos", 0))),
+			HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, color)
 	draw_string(Juego.fuente, Vector2(x + 330, y), str(int(f.get("piso", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 40, 8, color)
 	draw_string(Juego.fuente, Vector2(x + 390, y), tiempo_texto(int(f.get("tiempo", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 60, 8, color)
 

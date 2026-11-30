@@ -4,7 +4,7 @@
 -- Se pega ENTERO en Supabase -> SQL Editor -> New query -> Run. Se puede volver a
 -- ejecutar sin romper nada (todo es "if not exists" / "create or replace").
 --
--- Cómo está montado:
+-- Cómo está montado (las cuentas con correo u OAuth usan Supabase Auth; ver README.md):
 --   * Las tablas tienen RLS activado y NINGUNA política: con la clave anónima nadie
 --     puede leerlas ni escribirlas directamente.
 --   * Todo pasa por funciones (RPC) "security definer" que validan lo que entra.
@@ -34,7 +34,7 @@ create table if not exists public.versiones (
 	activa boolean not null default true,
 	creada timestamptz not null default now()
 );
-insert into public.versiones (version) values ('1.7') on conflict do nothing;
+insert into public.versiones (version) values ('2.3') on conflict do nothing;
 
 -- Una cuenta anónima por dispositivo. No se guarda ni el identificador del dispositivo
 -- ni el token: solo su huella (sha256), así una filtración de la base no da acceso.
@@ -66,6 +66,16 @@ create table if not exists public.puntuaciones (
 );
 create index if not exists puntuaciones_tabla on public.puntuaciones (fecha, modo, puntos desc, tiempo_seg asc);
 create index if not exists puntuaciones_jugador on public.puntuaciones (jugador_id);
+
+-- Migraciones (idempotentes: en un proyecto que ya tenía las tablas, añaden lo nuevo).
+-- * mejor_mano: el mayor daño de un ciclo de la fila de cartas en ese intento (Juego.mejor_combo).
+--   Las filas viejas se quedan en 0 y no salen en la tabla de mejores manos.
+-- * auth_id: el usuario de Supabase Auth (correo u OAuth) al que está vinculada la cuenta.
+--   Sin clave foránea a auth.users a propósito: este esquema no depende de que exista.
+alter table public.puntuaciones add column if not exists mejor_mano integer not null default 0
+	constraint puntuaciones_mejor_mano_rango check (mejor_mano between 0 and 10000000);
+create index if not exists puntuaciones_manos on public.puntuaciones (fecha, modo, mejor_mano desc);
+alter table public.jugadores add column if not exists auth_id uuid unique;
 
 -- RLS sin políticas = cerrado a cal y canto para anon y authenticated.
 alter table public.versiones enable row level security;
@@ -173,10 +183,14 @@ $$;
 --   token válido, versión activa, fecha de hoy (UTC; la de ayer solo hasta las 03:00 UTC,
 --   para las partidas que cruzan la medianoche), números plausibles, que los puntos
 --   salen de la fórmula y, si hay secreto configurado, la firma HMAC-SHA256.
+-- p_mejor_mano (el mayor daño de un ciclo) va al final y es opcional para que los clientes
+-- que no lo mandan sigan valiendo (se guarda como 0). Si viene, entra en la firma.
 -- Una por jugador y día: si ya había una, no se toca y responde "repetido".
+drop function if exists public.enviar_puntuacion(text, date, text, int, int, int, boolean, int, int, int, int, text, text);
 create or replace function public.enviar_puntuacion(
 		p_token text, p_fecha date, p_modo text, p_puntos int, p_piso int, p_pisos int, p_gano boolean,
-		p_tiempo int, p_bajas int, p_monedas int, p_golpes int, p_version text, p_firma text default '')
+		p_tiempo int, p_bajas int, p_monedas int, p_golpes int, p_version text, p_firma text default '',
+		p_mejor_mano int default null)
 returns json
 language plpgsql security definer
 set search_path = public, pg_temp
@@ -208,7 +222,8 @@ begin
 			or p_tiempo not between 30 * p_pisos and 21600
 			or p_bajas not between 0 and 1500 * (p_pisos + 1)
 			or p_monedas not between 0 and 2000 * (p_pisos + 1)
-			or p_golpes not between 0 and 200 then
+			or p_golpes not between 0 and 200
+			or (p_mejor_mano is not null and p_mejor_mano not between 0 and 10000000) then
 		return json_build_object('ok', false, 'error', 'implausible');
 	end if;
 	if p_puntos <> privado.calcular_puntos(p_pisos, p_gano, p_tiempo, p_bajas, p_monedas, p_golpes) then
@@ -216,17 +231,18 @@ begin
 	end if;
 	select valor into v_secreto from privado.ajustes where clave = 'secreto_hmac';
 	if coalesce(v_secreto, '') <> '' then
-		-- Mismo texto que Online.texto_firma (scripts/online.gd).
+		-- Mismo texto que Online.texto_firma (scripts/online.gd). concat_ws se salta los nulos:
+		-- sin p_mejor_mano el texto es el de siempre.
 		v_texto := concat_ws('|', p_token, to_char(p_fecha, 'YYYY-MM-DD'), p_modo, p_puntos, p_piso, p_pisos,
-			case when p_gano then 1 else 0 end, p_tiempo, p_bajas, p_monedas, p_golpes, p_version);
+			case when p_gano then 1 else 0 end, p_tiempo, p_bajas, p_monedas, p_golpes, p_version, p_mejor_mano);
 		if coalesce(p_firma, '') <> encode(extensions.hmac(v_texto, v_secreto, 'sha256'), 'hex') then
 			return json_build_object('ok', false, 'error', 'firma');
 		end if;
 	end if;
 	insert into public.puntuaciones (jugador_id, fecha, modo, puntos, piso, pisos, gano, tiempo_seg, bajas,
-		monedas, golpes, version)
+		monedas, golpes, mejor_mano, version)
 	values (v_id, p_fecha, p_modo, p_puntos, p_piso, p_pisos, p_gano, p_tiempo, p_bajas, p_monedas, p_golpes,
-		p_version)
+		coalesce(p_mejor_mano, 0), p_version)
 	on conflict (jugador_id, fecha, modo) do nothing;
 	if not found then
 		return json_build_object('ok', true, 'repetido', true);
@@ -309,6 +325,173 @@ begin
 end
 $$;
 
+-- Ranking por MEJOR MANO (el mayor daño de un ciclo de la fila de cartas) de un día. Solo
+-- jugadores con nombre y con mano > 0. Empates: mismo puesto con la misma mano.
+create or replace function public.tabla_manos_diaria(p_fecha date, p_modo text default 'diario',
+		p_token text default '', p_limite int default 50) returns json
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+declare
+	v_id uuid := privado.jugador_de(p_token);
+	v_resultado json;
+begin
+	with tabla as (
+		select p.jugador_id, j.nombre, p.mejor_mano, p.puntos, p.piso, p.tiempo_seg, p.creada,
+			rank() over (order by p.mejor_mano desc) as pos
+		from public.puntuaciones p
+		join public.jugadores j on j.id = p.jugador_id
+		where p.fecha = p_fecha and p.modo = p_modo and j.nombre is not null and p.mejor_mano > 0
+	)
+	select json_build_object(
+		'ok', true,
+		'fecha', to_char(p_fecha, 'YYYY-MM-DD'),
+		'total', (select count(*) from tabla),
+		'top', coalesce((
+			select json_agg(json_build_object('pos', t.pos, 'nombre', t.nombre, 'mano', t.mejor_mano, 'puntos', t.puntos,
+				'piso', t.piso, 'tiempo', t.tiempo_seg, 'yo', coalesce(t.jugador_id = v_id, false)) order by t.pos, t.creada)
+			from (select * from tabla order by pos, creada limit least(greatest(coalesce(p_limite, 50), 1), 100)) t
+		), '[]'::json),
+		'yo', (
+			select json_build_object('pos', t.pos, 'nombre', t.nombre, 'mano', t.mejor_mano, 'puntos', t.puntos,
+				'piso', t.piso, 'tiempo', t.tiempo_seg, 'yo', true)
+			from tabla t where t.jugador_id = v_id
+		)
+	) into v_resultado;
+	return v_resultado;
+end
+$$;
+
+-- Histórico de mejores manos: la mejor mano de un solo intento de cada jugador, de siempre.
+create or replace function public.tabla_manos_historica(p_token text default '', p_limite int default 50) returns json
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+declare
+	v_id uuid := privado.jugador_de(p_token);
+	v_resultado json;
+begin
+	with mejores as (
+		select distinct on (p.jugador_id) p.jugador_id, j.nombre, p.mejor_mano, p.puntos, p.piso, p.tiempo_seg, p.fecha,
+			p.creada
+		from public.puntuaciones p
+		join public.jugadores j on j.id = p.jugador_id
+		where p.modo = 'diario' and j.nombre is not null and p.mejor_mano > 0
+		order by p.jugador_id, p.mejor_mano desc, p.puntos desc, p.creada asc
+	), tabla as (
+		select m.*, rank() over (order by m.mejor_mano desc) as pos from mejores m
+	)
+	select json_build_object(
+		'ok', true,
+		'total', (select count(*) from tabla),
+		'top', coalesce((
+			select json_agg(json_build_object('pos', t.pos, 'nombre', t.nombre, 'mano', t.mejor_mano, 'puntos', t.puntos,
+				'piso', t.piso, 'tiempo', t.tiempo_seg, 'fecha', to_char(t.fecha, 'YYYY-MM-DD'),
+				'yo', coalesce(t.jugador_id = v_id, false)) order by t.pos, t.creada)
+			from (select * from tabla order by pos, creada limit least(greatest(coalesce(p_limite, 50), 1), 100)) t
+		), '[]'::json),
+		'yo', (
+			select json_build_object('pos', t.pos, 'nombre', t.nombre, 'mano', t.mejor_mano, 'puntos', t.puntos,
+				'piso', t.piso, 'tiempo', t.tiempo_seg, 'fecha', to_char(t.fecha, 'YYYY-MM-DD'), 'yo', true)
+			from tabla t where t.jugador_id = v_id
+		)
+	) into v_resultado;
+	return v_resultado;
+end
+$$;
+
+-- Vincula la cuenta del dispositivo (anónima) con un usuario de Supabase Auth (correo u OAuth).
+-- Se llama con el JWT del usuario (Authorization: Bearer <access_token>): auth.uid() es quien es.
+--   * Usuario sin cuenta de juego y dispositivo con cuenta anónima: la anónima pasa a ser la suya
+--     (mismo token, nada se mueve y no se pierde ninguna puntuación).
+--   * Usuario que ya tenía cuenta de juego (de otro dispositivo): se juntan las puntuaciones de la
+--     anónima en la suya, quedándose la mejor de cada día (y la mejor mano), la anónima se borra
+--     y se devuelve un token NUEVO de la cuenta del usuario para este dispositivo. Si la cuenta
+--     del usuario no tenía nombre, hereda el de la anónima.
+--   * Sin cuenta anónima válida (token perdido): solo se devuelve un token nuevo (o se crea la
+--     cuenta si el usuario no tenía ninguna). Así se recupera la cuenta en un dispositivo nuevo.
+-- Un dispositivo cuya cuenta ya es de OTRO usuario no se toca: no se puede robar una cuenta ajena.
+create or replace function public.vincular_cuenta(p_token text default '') returns json
+language plpgsql security definer
+set search_path = public, pg_temp
+as $$
+declare
+	v_auth uuid := auth.uid();
+	v_anon uuid := privado.jugador_de(p_token);
+	v_anon_auth uuid;
+	v_anon_nombre text;
+	v_cuenta uuid;
+	v_nombre text;
+	v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+	if v_auth is null then
+		return json_build_object('ok', false, 'error', 'auth');
+	end if;
+	if v_anon is not null then
+		select auth_id, nombre into v_anon_auth, v_anon_nombre from public.jugadores where id = v_anon;
+		if v_anon_auth is not null and v_anon_auth <> v_auth then
+			v_anon := null;  -- la cuenta de este dispositivo es de otro usuario: ni se mira
+		end if;
+	end if;
+	select id, nombre into v_cuenta, v_nombre from public.jugadores where auth_id = v_auth;
+
+	if v_cuenta is null then
+		if v_anon is not null then
+			update public.jugadores set auth_id = v_auth where id = v_anon;
+			return json_build_object('ok', true, 'vinculada', true, 'jugador', v_anon, 'nombre', v_anon_nombre);
+		end if;
+		insert into public.jugadores (dispositivo_hash, token_hash, auth_id)
+		values (privado.huella('auth:' || v_auth::text), privado.huella(v_token), v_auth)
+		returning id into v_cuenta;
+		return json_build_object('ok', true, 'nueva', true, 'jugador', v_cuenta, 'token', v_token, 'nombre', null);
+	end if;
+
+	if v_anon is not null and v_anon = v_cuenta then
+		return json_build_object('ok', true, 'vinculada', true, 'jugador', v_cuenta, 'nombre', v_nombre);
+	end if;
+
+	if v_anon is not null then
+		-- Se queda la mejor puntuación de cada día (más puntos y, a igualdad, menos tiempo);
+		-- la mejor mano es la mayor de las dos aunque venga de la otra.
+		insert into public.puntuaciones (jugador_id, fecha, modo, puntos, piso, pisos, gano, tiempo_seg, bajas, monedas,
+			golpes, mejor_mano, version, creada)
+		select v_cuenta, fecha, modo, puntos, piso, pisos, gano, tiempo_seg, bajas, monedas, golpes, mejor_mano,
+			version, creada
+		from public.puntuaciones where jugador_id = v_anon
+		on conflict (jugador_id, fecha, modo) do update set
+			puntos = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.puntos else puntuaciones.puntos end,
+			piso = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.piso else puntuaciones.piso end,
+			pisos = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.pisos else puntuaciones.pisos end,
+			gano = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.gano else puntuaciones.gano end,
+			tiempo_seg = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.tiempo_seg else puntuaciones.tiempo_seg end,
+			bajas = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.bajas else puntuaciones.bajas end,
+			monedas = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.monedas else puntuaciones.monedas end,
+			golpes = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.golpes else puntuaciones.golpes end,
+			version = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.version else puntuaciones.version end,
+			creada = case when (excluded.puntos, -excluded.tiempo_seg) > (puntuaciones.puntos, -puntuaciones.tiempo_seg)
+				then excluded.creada else puntuaciones.creada end,
+			mejor_mano = greatest(puntuaciones.mejor_mano, excluded.mejor_mano);
+		delete from public.jugadores where id = v_anon;  -- sus puntuaciones se borran en cascada (ya copiadas)
+		if v_nombre is null and v_anon_nombre is not null then
+			update public.jugadores set nombre = v_anon_nombre where id = v_cuenta;
+			v_nombre := v_anon_nombre;
+		end if;
+	end if;
+	update public.jugadores set token_hash = privado.huella(v_token) where id = v_cuenta;
+	return json_build_object('ok', true, 'fusionada', v_anon is not null, 'jugador', v_cuenta, 'token', v_token,
+		'nombre', v_nombre);
+end
+$$;
+
 -- Borra la cuenta y todas sus puntuaciones (derecho de supresión).
 create or replace function public.borrar_cuenta(p_token text) returns json
 language plpgsql security definer
@@ -321,12 +504,17 @@ end
 $$;
 
 -- ------------------------------------------------------------------ permisos
--- Solo estas seis funciones son la API pública. Nada más se puede tocar con la clave anónima.
+-- Solo estas funciones son la API pública. Nada más se puede tocar con la clave anónima.
+-- vincular_cuenta solo la puede llamar un usuario con sesión (rol authenticated, JWT de Auth).
 revoke execute on function public.registrar(text), public.poner_nombre(text, text),
-	public.enviar_puntuacion(text, date, text, int, int, int, boolean, int, int, int, int, text, text),
+	public.enviar_puntuacion(text, date, text, int, int, int, boolean, int, int, int, int, text, text, int),
 	public.tabla_diaria(date, text, text, int), public.tabla_historica(text, int),
-	public.borrar_cuenta(text) from public;
+	public.tabla_manos_diaria(date, text, text, int), public.tabla_manos_historica(text, int),
+	public.vincular_cuenta(text), public.borrar_cuenta(text) from public;
 grant execute on function public.registrar(text), public.poner_nombre(text, text),
-	public.enviar_puntuacion(text, date, text, int, int, int, boolean, int, int, int, int, text, text),
+	public.enviar_puntuacion(text, date, text, int, int, int, boolean, int, int, int, int, text, text, int),
 	public.tabla_diaria(date, text, text, int), public.tabla_historica(text, int),
+	public.tabla_manos_diaria(date, text, text, int), public.tabla_manos_historica(text, int),
 	public.borrar_cuenta(text) to anon, authenticated;
+revoke execute on function public.vincular_cuenta(text) from anon;
+grant execute on function public.vincular_cuenta(text) to authenticated;

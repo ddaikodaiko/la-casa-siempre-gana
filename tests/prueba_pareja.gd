@@ -110,20 +110,56 @@ func _anfitrion() -> void:
 	_ok(await _hasta(func(): return j2.rodando()), "y rueda cuando él rueda")
 	# Una carta a elegir que le toca al invitado: la elige él desde su ordenador.
 	var cartas_db: GDScript = load("res://scripts/cartas_db.gd")
-	var ids: Array = cartas_db.CARTAS.keys().filter(func(id): return not J.cartas.has(id)).slice(0, 2)
+	var ids: Array = cartas_db.CARTAS.keys().filter(func(id): return not J.cartas.has(id) and not J.cartas2.has(id)).slice(0, 2)
 	m._tomar_panel(j2)
 	m.abrir_selector(ids, "ELIGE UNA CARTA")
 	_ok(m._selector.visible and paused and m._dueno_panel == j2, "el J2 coge una carta: se abre el selector a su nombre")
 	_ok(await _hasta(func(): return not m._selector.visible, 20.0), "el invitado elige desde su ordenador")
-	_ok(J.cartas.has(ids[0]) and not paused, "y la carta entra en la fila")
+	_ok(J.cartas2.has(ids[0]) and not J.cartas.has(ids[0]) and not paused, "y la carta entra en SU fila (la del J2), no en la mía")
+	# El oro del J2 es suyo; y lo que pide el invitado solo toca su fila.
+	J.oro2 = 55
+	J.estado_cambiado.emit()
+	var mia: Array = J.cartas.duplicate()
+	var suya: Array = J.cartas2.duplicate()
+	var oro1: int = J.oro
+	var n2: int = suya.size()
+	_ok(n2 >= 2 and suya[0] != suya[n2 - 1], "su fila tiene al menos dos cartas distintas en los extremos (%d)" % n2)
+	var esperada: Array = J.fila_con_movimiento(0, 1, 1)
+	pareja._peticion([Red.MOVER_CARTA, 0, 1])
+	_ok(J.cartas == mia and J.cartas2 == esperada and J.cartas2 != suya and J.oro == oro1 and J.oro2 == 55,
+			"MOVER_CARTA local solo cambia la fila del J2")
+	J.cartas2 = suya.duplicate()
+	# Peticiones que no valen: se ignoran sin tocar nada ni romper.
+	var malas: Array = [[Red.MOVER_CARTA, -1, 0], [Red.MOVER_CARTA, 0, n2], [Red.MOVER_CARTA, n2, 0], [Red.MOVER_CARTA, 1, 1],
+			[Red.MOVER_CARTA, 0], [Red.MOVER_CARTA, "0", 1], [Red.MOVER_CARTA, 0, 1.5], [Red.MOVER_CARTA, null, [1]],
+			[Red.MOVER_CARTA, 99999999, -99999999], [], "texto", null, [1.0], ["x", 0, 1], [Red.MOVER_CARTA + 1000, 0, 1]]
+	for mala in malas:
+		pareja._peticion(mala)
+	_ok(J.cartas2 == suya and J.cartas == mia, "peticiones de mover carta con índices fuera de rango o de otro tipo se ignoran")
+	m.en_combate = true
+	pareja._peticion([Red.MOVER_CARTA, 0, 1])
+	m.en_combate = false
+	_ok(J.cartas2 == suya, "y en combate no se mueve nada")
+	paused = true
+	pareja._peticion([Red.MOVER_CARTA, 0, 1])
+	paused = false
+	_ok(J.cartas2 == suya, "ni con la partida parada")
+	var sustit: int = p_sustituyendo()
+	for mala in [[pareja.I_SUSTITUIR, 0], [pareja.I_SUSTITUIR, -1], [pareja.I_SUSTITUIR, "0"], [pareja.I_SUSTITUIR], [pareja.I_SUSTITUIR, 99999]]:
+		pareja._del_invitado(pareja.I_SUSTITUIR, mala)
+	_ok(p_sustituyendo() == sustit and J.cartas2 == suya and J.cartas == mia and not m._selector.visible and not paused,
+			"sustituir sin una sustitución pendiente se ignora")
+	# El invitado mueve una carta suya: aquí se ve reordenada.
+	_ok(await _hasta(func(): return J.cartas2 != suya, 15.0), "el invitado reordena su fila y el anfitrión lo ve")
+	_ok(J.cartas2[n2 - 1] == suya[0] and J.cartas == mia,
+			"la carta va al final de la fila del J2 y la mía no se toca")
 	# Un evento que abre el J2: el panel es del anfitrión y lo maneja el invitado.
-	await _segundos(1.0)
 	m._tomar_panel(j2)
 	paused = true
 	m._panel.abrir("mendigo", RandomNumberGenerator.new())
 	_ok(m._panel.visible, "el J2 abre un evento")
 	_ok(await _hasta(func(): return not m._panel.visible, 25.0), "el invitado lo cierra con sus teclas")
-	_ok(not paused and m.actual.get("evento_hecho", false), "y la partida sigue")
+	_ok(not paused and m.actual.get("evento_hecho1", false), "y la partida sigue (el evento queda hecho para el J2)")
 	await _segundos(1.0)
 	# Un evento del J1 (mío): con la partida parada por mí, el invitado abre su menú igual.
 	m._tomar_panel(m.jugador)
@@ -284,7 +320,14 @@ func _invitado() -> void:
 	_ok(paused and m._selector._ids.size() == 2, "con la partida parada y las dos cartas del anfitrión")
 	var elegida: String = m._selector._ids[0]
 	m._selector.elegida.emit(elegida)
-	_ok(await _hasta(func(): return not m._selector.visible and J.cartas.has(elegida)), "la elijo y aparece en la fila")
+	_ok(await _hasta(func(): return not m._selector.visible and J.cartas2.has(elegida)), "la elijo y aparece en mi fila")
+	_ok(not J.cartas.has(elegida) and m._barra.indice == 1 and not m._barra.compacta, "es la fila del J2, y mi barra es la suya, a todo lo ancho")
+	_ok(await _hasta(func(): return J.oro2 == 55), "mi oro es el mío (el del J2)")
+	# Muevo una carta mía: la fila es la 1, y el anfitrión la reordena.
+	var n: int = J.cartas2.size()
+	var antes: Array = J.cartas2.duplicate()
+	J.mover_carta(0, n - 1, 1)
+	_ok(J.cartas2[n - 1] == antes[0], "mi fila se reordena al instante")
 	# El evento: lo veo y lo manejo.
 	_ok(await _hasta(func(): return m._panel.visible and m._panel._botones.size() > 0, 20.0), "veo el evento del anfitrión, con sus botones")
 	_ok(m._panel._tipo == "mendigo" and not m._panel.is_processing(), "es un dibujo: aquí no decide nada")
@@ -364,6 +407,10 @@ func _tecla(codigo: Key) -> InputEventKey:
 	ev.keycode = codigo
 	ev.physical_keycode = codigo
 	return ev
+
+
+func p_sustituyendo() -> int:
+	return m._sustituyendo
 
 
 func PersonajesDB_tiene(id: String) -> bool:

@@ -192,12 +192,12 @@ func _cruzar(d: Vector2i) -> bool:
 		if m.actual.pos == destino and not m._cambiando_sala:
 			await _esperar(3)
 			return false
-		if m._selector.visible or m._barra.modo_sustituir:
+		if m._selector.visible or m.sustituyendo():
 			# Una carta que quedó en el suelo (la de un élite) se ha recogido de camino.
 			await _atender_objetos()
 		if m.actual.pos != destino and not m._cambiando_sala:
 			m.jugador.position = Sala.HUECOS[d].get_center() + Vector2(d) * 8.0
-	push_error("no se pudo cruzar la puerta %s en %s pausa=%s selector=%s sustituir=%s combate=%s cambiando=%s jugador=%s piso=%s tipo=%s limpia=%s abiertas=%s vecinas=%s vivos=%d oleadas=%d" % [d, m.actual.pos, paused, m._selector.visible, m._barra.modo_sustituir, m.en_combate, m._cambiando_sala, m.jugador.position, J.piso,
+	push_error("no se pudo cruzar la puerta %s en %s pausa=%s selector=%s sustituir=%s combate=%s cambiando=%s jugador=%s piso=%s tipo=%s limpia=%s abiertas=%s vecinas=%s vivos=%d oleadas=%d" % [d, m.actual.pos, paused, m._selector.visible, m.sustituyendo(), m.en_combate, m._cambiando_sala, m.jugador.position, J.piso,
 		m.actual.tipo, m.actual.get("limpia"), m._sala.get("_puertas_abiertas"), m._sala.get("_vecinas").keys() if m._sala.get("_vecinas") is Dictionary else [], m._horda.enemigos.size(), m._oleadas.size()])
 	quit(2)
 	return true
@@ -218,7 +218,7 @@ func _resolver_sala() -> bool:
 		t += 1
 		if _acabada():
 			return true
-		if m._selector.visible or m._barra.modo_sustituir:
+		if m._selector.visible or m.sustituyendo():
 			# La carta que suelta un élite se puede recoger en plena pelea.
 			await _atender_objetos()
 		_esquivar(t > 60 * 45)
@@ -229,7 +229,7 @@ func _resolver_sala() -> bool:
 		if not m.en_combate and m.actual.tipo == GeneradorMazmorra.Tipo.NORMAL and m.get("_sala_t") != null:
 			_salas_t.append(m._sala_t)
 		if t > 60 * 300:
-			push_error("sala interminable en %s: %s, jugador %s, columnas %s, cartas %s, enemigos %s" % [m.actual.pos, m.actual.tipo, m.jugador.position, m._sala.solidos.size(), J.cartas, m._horda.enemigos.map(func(e): return [e.tipo, e.position, e.activo(), e.rango, e.mods, e.vida, e.vida_max])])
+			push_error("sala interminable en %s (piso %d, cierre %.1f): %s, jugador %s, columnas %s, cartas %s, cartas2 %s, enemigos %s" % [m.actual.pos, J.piso, J.cierre, m.actual.tipo, m.jugador.position, m._sala.solidos.size(), J.cartas, J.cartas2, m._horda.enemigos.map(func(e): return [e.tipo, e.position, e.activo(), e.rango, e.mods, e.vida, e.vida_max])])
 			quit(3)
 			return true
 	_soltar_teclas()
@@ -297,13 +297,18 @@ func _atender_objetos() -> void:
 		await _captura("selector")
 		m._selector.elegida.emit(_mejor(m._selector._ids))
 		await _esperar(2)
-	if m._barra.modo_sustituir:
+	if m.sustituyendo():
 		await _captura("sustituir")
-		var peor := _peor_ranura()
-		if peor >= 0 and _valor(m._carta_pendiente) > _valor(J.cartas[peor]):
-			m._barra.sustitucion_elegida.emit(peor)
-		if m._barra.modo_sustituir:
-			m._barra.sustitucion_cancelada.emit()
+		# La fila que toca cambiar es la del titular (quien abrió el panel).
+		var q: int = J.titular if _coop else 0
+		var barra = m.barra_de(q)
+		if barra == null:
+			barra = m._barra
+		var peor := _peor_ranura(q)
+		if peor >= 0 and _valor(m._carta_pendiente) > _valor(J.cartas_de(q)[peor]):
+			barra.sustitucion_elegida.emit(peor)
+		if m.sustituyendo():
+			barra.sustitucion_cancelada.emit()
 		await _esperar(2)
 
 
@@ -327,23 +332,34 @@ func _mejor(ids: Array) -> String:
 	return mejor
 
 
-func _peor_ranura() -> int:
+func _peor_ranura(q := 0) -> int:
+	var fila: Array = J.cartas_de(q)
 	var peor := -1
-	for i in J.cartas.size():
-		if peor == -1 or _valor(J.cartas[i]) < _valor(J.cartas[peor]):
+	for i in fila.size():
+		if peor == -1 or _valor(fila[i]) < _valor(fila[peor]):
 			peor = i
 	return peor
 
 
 ## Modificadores delante de cada ataque y multiplicadores al final.
 func _ordenar_cartas() -> void:
+	for q in (2 if _coop and J.coop else 1):
+		_ordenar_fila(q)
+	J.cartas_cambiadas.emit()
+
+
+func _ordenar_fila(q: int) -> void:
 	var mods: Array = []
 	var ataques: Array = []
 	var mults: Array = []
 	var huecos := 0
-	for id in J.cartas:
+	var finales := 0
+	for id in J.cartas_de(q):
 		if id == "":
 			huecos += 1
+			continue
+		if id == "all_in":  # solo cuenta en la última ranura, con la fila llena
+			finales += 1
 			continue
 		match CartasDB.CARTAS[id].tipo:
 			CartasDB.Tipo.MODIFICADOR: mods.append(id)
@@ -355,17 +371,19 @@ func _ordenar_cartas() -> void:
 			fila.append(mods.pop_front())
 		fila.append(a)
 	fila = mods + fila + mults
+	for _i in finales:
+		fila.append("all_in")
 	for _i in huecos:
 		fila.append("")
-	J.cartas = fila
-	J.cartas_cambiadas.emit()
+	J.cartas_de(q).assign(fila)
 
 
 func _comprar() -> void:
 	for r in m._recogibles.get_children():
 		if not is_instance_valid(r) or r.clase != ARTICULO or r.is_queued_for_deletion() or r.datos.id == "_rebarajar":
 			continue
-		if J.oro >= int(r.datos.precio):
+		var dueno := int(r.datos.get("dueno", 0)) if _coop else 0
+		if J.oro_de(dueno) >= int(r.datos.precio):
 			var quien := _dueno_de(r)
 			quien.position = r.position
 			m.comprar(r, quien)

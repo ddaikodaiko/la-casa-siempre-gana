@@ -81,7 +81,7 @@ func _preparar_datos() -> void:
 		{"texto": "ENEMIGOS", "valor": Juego.enemigos_eliminados},
 		{"texto": "MEJOR COMBO", "valor": roundi(Juego.mejor_combo)},
 		{"texto": "MONEDAS GANADAS", "valor": Juego.oro_total},
-		{"texto": "PUNTOS", "valor": Juego.puntos_reto(_gano)} if Juego.diario else {"texto": "OBJETOS", "valor": Juego.objetos.size()},
+		{"texto": "PUNTOS", "valor": Juego.puntos_reto(_gano)} if Juego.diario else {"texto": "OBJETOS", "valor": Juego.objetos_equipo().size()},
 		{"texto": "TIEMPO", "fijo": "%d:%02d" % [minutos, segundos]},
 		{"texto": "PERSONAJE", "fijo": PersonajesDB.nombre(Juego.personaje).to_upper()},
 		{"texto": "MESA", "fijo": _nombre_mesa()},

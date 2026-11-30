@@ -340,7 +340,7 @@ func frente() -> Vector2:
 
 ## Lo de los modificadores que va con el tiempo. Solo lo pagan los que tienen alguno.
 func _tick_mods(delta: float, horda: Horda, dist: float) -> void:
-	if mods.has("vampirico"):
+	if mods.has("vampirico") and Juego.cierre <= 0.0:
 		_vampiro_t -= delta
 		if _vampiro_t <= 0.0:
 			_vampiro_t = VAMPIRO_SEG
@@ -445,7 +445,7 @@ func _decidir(direccion: Vector2, dist: float, delta: float, horda: Horda) -> Ve
 			_camara(direccion, delta, horda)
 			return Vector2.ZERO
 		"ratero":
-			return _ratero(direccion, dist)
+			return _ratero(direccion, dist, horda)
 		"dado_bomba":
 			if dist < 24.0:
 				_explotar(horda)
@@ -660,10 +660,12 @@ func _camara(direccion: Vector2, delta: float, horda: Horda) -> void:
 
 
 ## Roba unas monedas y huye: si lo eliminas, las recuperas.
-func _ratero(direccion: Vector2, dist: float) -> Vector2:
+func _ratero(direccion: Vector2, dist: float, horda: Horda) -> Vector2:
 	if _modo == 0 and dist < 15.0:
-		var botin := mini(5, Juego.oro)
-		Juego.gastar_oro(botin)
+		var b := _blanco(horda)
+		var quien: int = b.indice if Juego.coop and "indice" in b else 0
+		var botin := mini(5, Juego.oro_de(quien))
+		Juego.gastar_oro(botin, quien)
 		monedas_al_morir += botin
 		_modo = 1
 	return (-direccion if _modo == 1 else direccion) * vel

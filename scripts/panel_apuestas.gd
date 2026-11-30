@@ -133,7 +133,7 @@ func _menu() -> void:
 		return
 	if _maquina == "tragaperras":
 		var precio := Apuestas.precio_tragaperras(_sala, Juego.piso)
-		_boton(Idioma.t("TIRAR DE LA PALANCA (%d)") % precio, _tirar, Juego.oro >= precio, Rect2(220, 222, 200, 18))
+		_boton(Idioma.t("TIRAR DE LA PALANCA (%d)") % precio, _tirar, Juego.oro_de() >= precio, Rect2(220, 222, 200, 18))
 		_boton(Idioma.t("MARCHARSE"), _cerrar, true, Rect2(240, 246, 160, 18))
 		_sobre = _primer_activo()
 	else:
@@ -145,32 +145,32 @@ func _menu() -> void:
 func _menu_ruleta() -> void:
 	var abierta := Apuestas.mesa_abierta(_sala)
 	var corazon := Apuestas.puede_apostar_corazon()
-	if _ficha > 0 and Juego.oro < _ficha:
+	if _ficha > 0 and Juego.oro_de() < _ficha:
 		_ficha = Apuestas.FICHAS[0]
 		for f in Apuestas.FICHAS:
-			if Juego.oro >= f:
+			if Juego.oro_de() >= f:
 				_ficha = f
 	for i in Apuestas.FICHAS.size():
 		var f: int = Apuestas.FICHAS[i]
-		var se_puede := abierta and Juego.oro >= f
+		var se_puede := abierta and Juego.oro_de() >= f
 		_boton(Idioma.t("FICHA %d") % f, _elegir_ficha.bind(f), se_puede, Rect2(150 + i * 86, 212, 80, 18), se_puede and _ficha == f)
-	var todo := abierta and Juego.oro >= Apuestas.FICHAS[0]
-	_boton(Idioma.t("TODO (%d)") % Juego.oro, _elegir_ficha.bind(0), todo, Rect2(150 + 3 * 86, 212, 80, 18), todo and _ficha == 0)
+	var todo := abierta and Juego.oro_de() >= Apuestas.FICHAS[0]
+	_boton(Idioma.t("TODO (%d)") % Juego.oro_de(), _elegir_ficha.bind(0), todo, Rect2(150 + 3 * 86, 212, 80, 18), todo and _ficha == 0)
 	var cantidad := _cantidad()
 	if corazon:
 		_boton(Idioma.t("UN CORAZÓN AL ROJO"), _apostar.bind("rojo", true), abierta, Rect2(132, 236, 120, 18))
 		_boton(Idioma.t("UN CORAZÓN AL NEGRO"), _apostar.bind("negro", true), abierta, Rect2(260, 236, 120, 18))
 	else:
-		var puede := abierta and cantidad > 0 and Juego.oro >= cantidad
+		var puede := abierta and cantidad > 0 and Juego.oro_de() >= cantidad
 		_boton(Idioma.t("ROJO (x2)"), _apostar.bind("rojo", false), puede, Rect2(132, 236, 120, 18))
 		_boton(Idioma.t("NEGRO (x2)"), _apostar.bind("negro", false), puede, Rect2(260, 236, 120, 18))
 	_boton(Idioma.t("CERO: %d PAGA x%d") % [Apuestas.APUESTA_CERO, Apuestas.PAGO_CERO], _apostar.bind("cero", false),
-			abierta and Juego.oro >= Apuestas.APUESTA_CERO, Rect2(388, 236, 120, 18))
+			abierta and Juego.oro_de() >= Apuestas.APUESTA_CERO, Rect2(388, 236, 120, 18))
 	_boton(Idioma.t("MARCHARSE"), _cerrar, true, Rect2(240, 260, 160, 18))
 
 
 func _cantidad() -> int:
-	return Juego.oro if _ficha == 0 else _ficha
+	return Juego.oro_de() if _ficha == 0 else _ficha
 
 
 func _primer_activo() -> int:
@@ -188,12 +188,12 @@ func _congelar(oro_antes: int, vida_antes: int, vida_max_antes: int, pagado: int
 
 
 func _oro() -> int:
-	return Juego.oro if _oro_visto < 0 else _oro_visto
+	return Juego.oro_de() if _oro_visto < 0 else _oro_visto
 
 
 # ---------------------------------------------------------------- tragaperras
 func _tirar() -> void:
-	var oro_antes: int = Juego.oro
+	var oro_antes: int = Juego.oro_de()
 	var vida_antes: int = Juego.vida_titular()
 	var vida_max_antes: int = Juego.vida_max_titular()
 	var r := Apuestas.tirar_tragaperras(_sala)
@@ -256,7 +256,7 @@ func _elegir_ficha(f: int) -> void:
 
 
 func _apostar(apuesta: String, con_corazon: bool) -> void:
-	var oro_antes: int = Juego.oro
+	var oro_antes: int = Juego.oro_de()
 	var vida_antes: int = Juego.vida_titular()
 	var vida_max_antes: int = Juego.vida_max_titular()
 	var r := Apuestas.jugar_ruleta(_sala, apuesta, _cantidad(), con_corazon)

@@ -59,16 +59,16 @@ const MINIMO_RUINA := 20  # para el logro de perderlo todo hay que jugarse algo 
 # ---------------------------------------------------------------- comunes
 static func azar_de(sala: Dictionary, maquina: String) -> RandomNumberGenerator:
 	var azar := RandomNumberGenerator.new()
-	azar.seed = hash("%d-%s-%d" % [int(sala.get("semilla", 0)), maquina, tiradas(sala, maquina)])
+	azar.seed = hash("%d-%s-%d" % [int(sala.get("semilla", 0)), maquina + Juego.sufijo(), tiradas(sala, maquina)])
 	return azar
 
 
 static func tiradas(sala: Dictionary, maquina: String) -> int:
-	return int(sala.get("tiradas_" + maquina, 0))
+	return int(sala.get(Juego.clave("tiradas_" + maquina), 0))
 
 
 static func _contar_tirada(sala: Dictionary, maquina: String) -> void:
-	sala["tiradas_" + maquina] = tiradas(sala, maquina) + 1
+	sala[Juego.clave("tiradas_" + maquina)] = tiradas(sala, maquina) + 1
 
 
 ## Quita vida sin matar nunca: como mucho te deja en medio corazón. Devuelve lo quitado.
@@ -108,7 +108,7 @@ static func prob_salvar(suerte: float) -> float:
 ## ({"ok", "id", "rodillos", "texto", "bueno", ...}). "ok" es false si no te llega.
 static func tirar_tragaperras(sala: Dictionary) -> Dictionary:
 	var precio := precio_tragaperras(sala, Juego.piso)
-	if Juego.oro < precio or sala.get("emboscada", false):
+	if Juego.oro_de() < precio or sala.get("emboscada", false):
 		return {"ok": false}
 	Juego.gastar_oro(precio)
 	var azar := azar_de(sala, "tragaperras")
@@ -191,8 +191,8 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 			r["carta"] = carta
 			if Juego.anadir_carta(carta):
 				r["texto"] = Idioma.t("UNA CARTA PARA TU FILA: %s.") % CartasDB.nombre(carta).to_upper()
-			elif String(sala.get("carta_pendiente", "")) == "":
-				sala["carta_pendiente"] = carta
+			elif String(sala.get(Juego.clave("carta_pendiente"), "")) == "":
+				sala[Juego.clave("carta_pendiente")] = carta
 				r["texto"] = Idioma.t("UNA CARTA: %s. AL SALIR ELIGES DÓNDE PONERLA.") % CartasDB.nombre(carta).to_upper()
 			else:
 				Juego.ganar_oro(CARTA_SOBRANTE)
@@ -224,7 +224,7 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 			sala["limpia"] = false
 			r["texto"] = Idioma.t("TRES PISTOLAS: LOS MATONES DE LA CASA VIENEN A COBRAR.")
 		"ladron":
-			var quita := mini(precio * -int(fila("ladron").monedas), Juego.oro)
+			var quita := mini(precio * -int(fila("ladron").monedas), Juego.oro_de())
 			Juego.gastar_oro(quita)
 			r["monedas_perdidas"] = quita
 			r["texto"] = Idioma.t("UN CARTERISTA TE ROBA %d MONEDAS.") % quita if quita > 0 else Idioma.t("UN CARTERISTA... PERO YA NO LLEVAS NADA.")
@@ -237,13 +237,13 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 ## Así nunca te quedas sin ataques, pero puedes perder esa legendaria que tanto te costó.
 static func _maldecir(azar: RandomNumberGenerator, r: Dictionary) -> String:
 	var ranuras: Array = []
-	for i in Juego.cartas.size():
-		if Juego.cartas[i] != "":
+	for i in Juego.cartas_de().size():
+		if Juego.cartas_de()[i] != "":
 			ranuras.append(i)
 	if ranuras.is_empty():
 		return Idioma.t("UN GATO NEGRO... PERO NO TIENES CARTAS QUE MALDECIR.")
 	var ranura: int = ranuras[azar.randi() % ranuras.size()]
-	var vieja: String = Juego.cartas[ranura]
+	var vieja: String = Juego.cartas_de()[ranura]
 	var tipo: int = CartasDB.CARTAS[vieja].tipo
 	var comunes: Array = CartasDB.CARTAS.keys().filter(func(id): return id != vieja and CartasDB.CARTAS[id].tipo == tipo and CartasDB.CARTAS[id].rareza == 0 and not Juego.carta_al_tope(id, ranura))
 	if comunes.is_empty():
@@ -292,7 +292,7 @@ static func mesa_abierta(sala: Dictionary) -> bool:
 
 ## Sin monedas para la ficha más pequeña puedes jugarte un corazón (si te queda más de uno).
 static func puede_apostar_corazon() -> bool:
-	return Juego.oro < FICHAS[0] and Juego.vida_titular() > 2
+	return Juego.oro_de() < FICHAS[0] and Juego.vida_titular() > 2
 
 
 ## apuesta: "rojo", "negro" o "cero". cantidad: monedas; con_corazon: te juegas un corazón.
@@ -309,7 +309,7 @@ static func jugar_ruleta(sala: Dictionary, apuesta: String, cantidad: int, con_c
 		cantidad = 0
 	elif cantidad <= 0 or not Juego.gastar_oro(cantidad):
 		return {"ok": false}
-	var todo := not con_corazon and Juego.oro == 0
+	var todo := not con_corazon and Juego.oro_de() == 0
 	var azar := azar_de(sala, "ruleta")
 	_contar_tirada(sala, "ruleta")
 	var numero := azar.randi_range(0, 36)

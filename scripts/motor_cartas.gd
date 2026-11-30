@@ -14,6 +14,8 @@ const ESPERA_MIN := 0.1
 
 var ataques: Ataques
 var activo := false
+## Qué fila lleva: -1 = la del J1 y disparan los dos (como antes); 0 y 1 = la de cada jugador.
+var indice := -1
 
 var _espera := 0.2
 var _cola: Array = []
@@ -30,7 +32,7 @@ func parar() -> void:
 
 ## La Fiebre acelera el ciclo un 15 % por nivel (y el desatado, x1,5), encima de los objetos.
 func _duracion_ciclo() -> float:
-	return DURACION_CICLO / (1.0 + Juego.stat("ciclo")) / Juego.factor_fiebre()
+	return DURACION_CICLO / (1.0 + Juego.stat("ciclo", maxi(indice, 0))) / Juego.factor_fiebre()
 
 
 func _physics_process(delta: float) -> void:
@@ -45,7 +47,7 @@ func _physics_process(delta: float) -> void:
 			return
 	var paso: Dictionary = _cola.pop_front()
 	if not paso.ataque.is_empty():
-		ataques.lanzar(paso.ataque)
+		ataques.lanzar(paso.ataque, indice)
 	paso_ejecutado.emit(paso)
 	_espera = _hueco
 	if _cola.is_empty():
@@ -53,16 +55,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _nuevo_ciclo() -> void:
-	var plan := Combo.resolver(Juego.cartas, Juego.contexto_combo(true))
+	var f := maxi(indice, 0)
+	if Juego.coop and f < ataques.jugadores.size() and ataques.jugadores[f].caido:
+		_espera = _duracion_ciclo()  # el dueño caído no cicla
+		return
+	var plan := Combo.resolver(Juego.cartas_de(f), Juego.contexto_combo(true, f))
 	# Récord: supera (en número entero) el mejor combo que ya llevabas en la partida.
 	plan["record"] = Juego.mejor_combo > 0.0 and roundi(plan.total) > roundi(Juego.mejor_combo)
 	plan["duracion"] = _duracion_ciclo()
 	Juego.mejor_combo = maxf(Juego.mejor_combo, plan.total)
 	if plan.coste > 0:
-		Juego.gastar_oro(mini(plan.coste, Juego.oro))
+		Juego.gastar_oro(mini(plan.coste, Juego.oro_de(f)), f)
 	ciclo_empezado.emit(plan)
 	_cola = plan.pasos.duplicate()
-	if Juego.azar_combate.randf() < Juego.stat("doble_ciclo"):
+	if Juego.azar_combate.randf() < Juego.stat("doble_ciclo", f):
 		_cola += plan.pasos
 	_pasos_ciclo = _cola.size()
 	_hueco = minf(HUECO_MAX, REPARTO / maxf(1.0, float(_pasos_ciclo))) / Juego.factor_fiebre()

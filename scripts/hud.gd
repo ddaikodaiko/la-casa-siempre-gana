@@ -6,6 +6,8 @@ var salas: Dictionary = {}
 var posicion_actual := Vector2i.ZERO
 var horda: Horda
 var barra: BarraCartas
+## Cooperativo: la barra de cada jugador (j -> BarraCartas). Sin ella, todo sale en `barra`.
+var barra_de: Callable
 
 var _texturas_objetos := {}
 var _cola_logros: Array = []
@@ -110,12 +112,21 @@ func _dibujar_logro() -> void:
 	draw_string(Juego.fuente, caja.position + Vector2(22, 18), LogrosDB.nombre(_cola_logros[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 198, 74))
 
 
-func _caja_transformacion(i: int) -> Rect2:
-	return Rect2(566.0 - i * 13.0, 4.0, 11.0, 11.0)
+func _caja_transformacion(i: int, j := 0) -> Rect2:
+	return Rect2(566.0 - i * 13.0, 4.0 + j * 13.0, 11.0, 11.0)
 
 
-func _caja_objeto(i: int) -> Rect2:
-	return Rect2(98 + (i % 10) * 13, 3 + (i / 10) * 13, 12, 12)
+## Los objetos del J2 empiezan debajo de las dos filas posibles del J1.
+func _caja_objeto(i: int, j := 0) -> Rect2:
+	return Rect2(98 + (i % 10) * 13, 3 + (i / 10) * 13 + j * 28, 12, 12)
+
+
+func _barra_de(j: int) -> BarraCartas:
+	if barra_de.is_valid():
+		var b: BarraCartas = barra_de.call(j)
+		if b != null:
+			return b
+	return barra
 
 
 ## El ratón sobre un objeto de arriba: su descripción sale en la barra de cartas.
@@ -123,18 +134,26 @@ func _mirar_raton() -> void:
 	if barra == null or barra.info_externa.get("origen") == "tienda":
 		return
 	var raton := get_local_mouse_position()
-	for i in Juego.transformaciones.size():
-		if _caja_transformacion(i).has_point(raton):
-			var t: String = Juego.transformaciones[i]
-			barra.info_externa = {"nombre": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].nombre), "desc": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].desc), "origen": "hud"}
-			return
-	for i in Juego.objetos.size():
-		if _caja_objeto(i).has_point(raton):
-			var id: String = Juego.objetos[i]
-			barra.info_externa = {"nombre": ObjetosDB.nombre(id), "desc": ObjetosDB.descripcion(id), "origen": "hud"}
-			return
-	if barra.info_externa.get("origen") == "hud":
-		barra.info_externa = {}
+	for j in Juego.jugadores_n():
+		var destino := _barra_de(j)
+		if destino == null:
+			continue
+		var trans := Juego.transformaciones_de(j)
+		for i in trans.size():
+			if _caja_transformacion(i, j).has_point(raton):
+				var t: String = trans[i]
+				destino.info_externa = {"nombre": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].nombre), "desc": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].desc), "origen": "hud"}
+				return
+		var objs := Juego.objetos_de(j)
+		for i in objs.size():
+			if _caja_objeto(i, j).has_point(raton):
+				var id: String = objs[i]
+				destino.info_externa = {"nombre": ObjetosDB.nombre(id), "desc": ObjetosDB.descripcion(id), "origen": "hud"}
+				return
+	for j in Juego.jugadores_n():
+		var b := _barra_de(j)
+		if b != null and b.info_externa.get("origen") == "hud":
+			b.info_externa = {}
 
 
 func _draw() -> void:
@@ -144,10 +163,10 @@ func _draw() -> void:
 	_dibujar_corazones()
 	var y_extra := 0.0  # en cooperativo, los corazones del J2 van debajo y lo demás baja
 	if Juego.coop:
-		y_extra = 13.0
+		y_extra = 26.0
 		_dibujar_corazones_j2()
 	draw_texture_rect_region(_moneda, Rect2(6, 15, 8, 8), Rect2(0, 0, 8, 8))
-	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
+	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro_de(0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
 	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
 	_dibujar_objetos()
 	_dibujar_logro()
@@ -409,19 +428,23 @@ func _llamas(x0: float, ancho: float, arriba: float, alto: float, semilla: int) 
 
 
 func _dibujar_objetos() -> void:
-	for i in Juego.objetos.size():
-		var id: String = Juego.objetos[i]
-		if not _texturas_objetos.has(id):
-			_texturas_objetos[id] = ObjetosDB.textura(id)
-		draw_texture(_texturas_objetos[id], _caja_objeto(i).position)
+	for j in Juego.jugadores_n():
+		var objs := Juego.objetos_de(j)
+		for i in objs.size():
+			var id: String = objs[i]
+			if not _texturas_objetos.has(id):
+				_texturas_objetos[id] = ObjetosDB.textura(id)
+			draw_texture(_texturas_objetos[id], _caja_objeto(i, j).position)
 
 
 func _dibujar_transformaciones() -> void:
-	for i in Juego.transformaciones.size():
-		var datos: Dictionary = ObjetosDB.TRANSFORMACIONES[Juego.transformaciones[i]]
-		var caja := _caja_transformacion(i)
-		draw_rect(caja, Color8(20, 16, 30))
-		draw_rect(caja.grow(-1.0), Color.html(datos.color))
+	for j in Juego.jugadores_n():
+		var trans := Juego.transformaciones_de(j)
+		for i in trans.size():
+			var datos: Dictionary = ObjetosDB.TRANSFORMACIONES[trans[i]]
+			var caja := _caja_transformacion(i, j)
+			draw_rect(caja, Color8(20, 16, 30))
+			draw_rect(caja.grow(-1.0), Color.html(datos.color))
 
 
 func _dibujar_mapa() -> void:
@@ -489,9 +512,12 @@ const COLORES_JUGADOR := [Color8(247, 198, 74), Color8(111, 195, 232)]  # como l
 ## Los corazones del J2, en una placa debajo de la del J1 (no tapa ni el mapa ni los rótulos).
 ## A la izquierda de cada placa, una franja del color de su jugador.
 func _dibujar_corazones_j2() -> void:
-	draw_rect(Rect2(2, 28, 92, 12), Color(0.08, 0.06, 0.12, 0.8))
+	draw_rect(Rect2(2, 28, 92, 25), Color(0.08, 0.06, 0.12, 0.8))
 	draw_rect(Rect2(2, 2, 2, 25), COLORES_JUGADOR[0])
-	draw_rect(Rect2(2, 28, 2, 12), COLORES_JUGADOR[1])
+	draw_rect(Rect2(2, 28, 2, 25), COLORES_JUGADOR[1])
+	# Su oro, como el del J1 en su placa.
+	draw_texture_rect_region(_moneda, Rect2(6, 41, 8, 8), Rect2(0, 0, 8, 8))
+	draw_string(Juego.fuente, Vector2(17, 49), str(Juego.oro_de(1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_CREMA)
 	var caido := Juego.vida2 <= 0
 	if caido:
 		draw_string(Juego.fuente, Vector2(7, 37), Idioma.t("J2 FUERA DE JUEGO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ROJO)

@@ -96,6 +96,7 @@ func _correr() -> void:
 	await _ordagos()
 	await _equilibrio()
 	await _botin_por_jugador()
+	await _inventarios_en_sala()
 	await _guardado()
 	await _desconexion_y_paneles()
 	await _fin_de_partida()
@@ -315,6 +316,13 @@ func _cartas() -> void:
 	_ok(is_equal_approx(float(a.dano), 10.0), "la carta original no se toca")
 	m._ataques.limpiar()
 	await process_frame
+	# Con índice, solo sale de la fila de ese jugador (la del J2).
+	m._ataques.lanzar(a, 1)
+	balas = _balas_propias()
+	_ok(balas.size() == 1 and balas[0].position.distance_to(j2.position) < 2.0 and int(balas[0]._ataque.get("dueno", -1)) == 1, "lanzar(a, 1) sale solo del J2, con su dueño")
+	_ok(is_equal_approx(float(balas[0]._ataque.dano), 6.0), "y también al 60 % del daño")
+	m._ataques.limpiar()
+	await process_frame
 	m._caer(j2)
 	m._ataques.lanzar(a)
 	balas = _balas_propias()
@@ -407,14 +415,13 @@ func _equilibrio() -> void:
 	m._empezar_jefe()
 	var vida_solo: float = m._horda.jefe.vida_max
 	m._horda.limpiar()
-	m._motor.parar()
+	m._parar_filas()
 	J.coop = true
 	m._empezar_jefe()
 	var vida_coop: float = m._horda.jefe.vida_max
 	m._horda.limpiar()
-	m._motor.parar()
+	m._parar_filas()
 	m.en_combate = false
-	m._barra.en_combate = false
 	m._jugo.limpiar()
 	_ok(absf(vida_coop / vida_solo - m.COOP_VIDA_JEFE) < 0.01, "y los jefes x%s de vida" % str(m.COOP_VIDA_JEFE))
 	await _esperar(2)
@@ -443,7 +450,7 @@ func _botin_por_jugador() -> void:
 	j1.position = Vector2(300, 250)
 	j2.position = carta2.position
 	await _esperar(4)
-	var esperadas2: Array = J.robar_cartas(2, 0.0, J.azar_para(sem, "eleccion#1"))
+	var esperadas2: Array = J.robar_cartas(2, 0.0, J.azar_para(sem, "eleccion#1"), 1)
 	_ok(m._selector.visible and m._selector._ids == esperadas2, "la oferta del J2 sale de la etiqueta eleccion#1")
 	m._selector.elegida.emit(String(m._selector._ids[0]))
 	await _esperar(3)
@@ -461,9 +468,9 @@ func _botin_por_jugador() -> void:
 	var t: Array = m.actual.tienda
 	var del1: Array = t.filter(func(a): return int(a.get("dueno", -1)) == 0)
 	var del2: Array = t.filter(func(a): return int(a.get("dueno", -1)) == 1)
-	var obj1: String = String(del1.back().id) if not del1.is_empty() else ""
-	var obj2: String = String(del2.back().id) if not del2.is_empty() else ""
-	_ok(del1.size() > 0 and del1.size() == del2.size() and obj1 != obj2, "la tienda tiene la oferta de cada uno, con objeto distinto")
+	var obj1: String = _objeto_de(del1)
+	var obj2: String = _objeto_de(del2)
+	_ok(del1.size() > 0 and del1.size() == del2.size() and obj1 != "" and obj2 != "" and obj1 != obj2, "la tienda tiene la oferta de cada uno, con objeto distinto")
 	J.coop = false
 	m.actual.tienda = []
 	m._llenar_tienda()
@@ -602,8 +609,9 @@ func _paneles_con_teclado() -> void:
 	# La caja fuerte, abierta por el J2.
 	var panel = m._panel
 	m.actual["evento"] = "caja_fuerte"
-	m.actual["evento_hecho"] = false
+	m.actual["evento_hecho1"] = false
 	J.oro = 40
+	J.oro2 = 40
 	var npc = m._crear_recogible(EVENTO, "res://assets/personajes/npc.png", j2.position)
 	npc.hframes = 6
 	await _esperar(3)
@@ -618,18 +626,19 @@ func _paneles_con_teclado() -> void:
 	_ok(panel._fase == panel.Fase.FIN, "e Intro la abre")
 	await _tecla(KEY_DOWN)
 	await _tecla(KEY_ENTER)
-	_ok(not panel.visible and m.actual.get("evento_hecho", false) and not paused, "y con Intro en Marcharse se va")
+	_ok(not panel.visible and m.actual.get("evento_hecho1", false) and not paused, "y con Intro en Marcharse se va")
 	if panel.visible:
 		panel._cerrar()
-	if m._barra.modo_sustituir:
+	if m.sustituyendo():
 		m._cerrar_selector()
 	await _limpiar_suelo()
 
 	# El prestamista va igual (todos los eventos usan el mismo panel).
 	m.actual["evento"] = "prestamista"
-	m.actual["evento_hecho"] = false
+	m.actual["evento_hecho1"] = false
 	J.deuda = 0
 	J.oro = 0
+	J.oro2 = 0
 	npc = m._crear_recogible(EVENTO, "res://assets/personajes/npc.png", j2.position)
 	npc.hframes = 6
 	await _esperar(3)
@@ -637,7 +646,7 @@ func _paneles_con_teclado() -> void:
 	await _tecla(KEY_DOWN)
 	await _tecla(KEY_DOWN)
 	await _tecla(KEY_END)
-	_ok(J.deuda == 60 and J.oro == 40, "el J2 pide el préstamo con sus teclas (Fin también acepta)")
+	_ok(J.deuda == 60 and J.oro2 == 40 and J.oro == 0 and J.deudor == 1, "el J2 pide el préstamo con sus teclas (Fin también acepta)")
 	if panel.visible:
 		panel._cerrar()
 	await _limpiar_suelo()
@@ -663,6 +672,7 @@ func _paneles_con_teclado() -> void:
 
 	# La carta del suelo: el selector del J2 va con sus flechas e Intro.
 	J.cartas = ["bala", "dados", "bala", "dados", "bala"]
+	J.cartas2 = ["bala", "dados", "bala", "dados", "bala"]
 	J.cartas_cambiadas.emit()
 	m._crear_recogible(CARTA, Progreso.ruta_dorso(), j2.position)
 	await _esperar(3)
@@ -677,19 +687,20 @@ func _paneles_con_teclado() -> void:
 	var elegida: String = selector._ids[1] if selector._ids.size() > 1 else ""
 	_ok(selector._sobre == 1, "las flechas del J2 cambian de carta")
 	await _tecla(KEY_ENTER)
-	var barra = m._barra
+	var barra = m.barra_de(1)
 	_ok(not selector.visible and barra.modo_sustituir and paused, "Intro la elige y, con la fila llena, toca decir cuál cambiar")
 	# Qué carta cambiar: también con sus teclas.
-	var antes: Array = J.cartas.duplicate()
+	var antes: Array = J.cartas2.duplicate()
+	var antes1: Array = J.cartas.duplicate()
 	await _tecla(KEY_D)
 	await _tecla(KEY_E)
-	_ok(barra.modo_sustituir and J.cartas == antes, "las del J1 no cambian ninguna")
+	_ok(barra.modo_sustituir and J.cartas2 == antes and J.cartas == antes1, "las del J1 no cambian ninguna")
 	await _tecla(KEY_RIGHT)
 	var hueco: int = barra._cursor
 	_ok(barra._cursor_visible(), "se ve el cursor en la fila")
 	await _tecla(KEY_ENTER)
-	_ok(not barra.modo_sustituir and not paused and J.cartas[hueco] == elegida, "Intro cambia la señalada")
-	if selector.visible or barra.modo_sustituir:
+	_ok(not barra.modo_sustituir and not paused and J.cartas2[hueco] == elegida and J.cartas == antes1, "Intro cambia la señalada")
+	if selector.visible or m.sustituyendo():
 		m._cerrar_selector()
 	await _limpiar_suelo()
 	m._ir_al_menu()
@@ -752,24 +763,25 @@ func _fila_con_dos_mandos() -> void:
 	barra._gui_input(_raton_en_ranura(barra, 0, false))
 
 	# El J2 coge una carta con la fila llena: qué carta cambiar lo decide él.
-	J.cartas = ["bala", "dados", "bala", "dados", "bala"]
+	J.cartas2 = ["bala", "dados", "bala", "dados", "bala"]
 	J.cartas_cambiadas.emit()
 	m._crear_recogible(CARTA, Progreso.ruta_dorso(), j2.position)
 	await _esperar(3)
 	await _esperar(30)
 	await _pulsar(1, JOY_BUTTON_DPAD_RIGHT)
 	await _pulsar(1, JOY_BUTTON_A)
-	_ok(not m._selector.visible and barra.modo_sustituir and m._dueno_panel == j2, "el J2 elige una carta del suelo con la fila llena")
-	var antes: Array = J.cartas.duplicate()
+	var barra2 = m.barra_de(1)
+	_ok(not m._selector.visible and barra2.modo_sustituir and m._dueno_panel == j2, "el J2 elige una carta del suelo con la fila llena")
+	var antes: Array = J.cartas2.duplicate()
 	await _pulsar(0, JOY_BUTTON_A)
 	await _pulsar(0, JOY_BUTTON_B)
-	_ok(barra.modo_sustituir and J.cartas == antes, "el mando del J1 ni cambia ni cancela la carta del J2")
+	_ok(barra2.modo_sustituir and J.cartas2 == antes, "el mando del J1 ni cambia ni cancela la carta del J2")
 	await _pulsar(1, JOY_BUTTON_DPAD_RIGHT)
-	var hueco: int = barra._cursor
+	var hueco: int = barra2._cursor
 	var nueva: String = m._carta_pendiente
 	await _pulsar(1, JOY_BUTTON_A)
-	_ok(not barra.modo_sustituir and nueva != "" and J.cartas[hueco] == nueva, "el del J2 sí")
-	if m._selector.visible or barra.modo_sustituir:
+	_ok(not barra2.modo_sustituir and nueva != "" and J.cartas2[hueco] == nueva, "el del J2 sí")
+	if m._selector.visible or m.sustituyendo():
 		m._cerrar_selector()
 	await _limpiar_suelo()
 	m._ir_al_menu()
@@ -783,6 +795,11 @@ func _solitario() -> void:
 	await _esperar(3)
 	var j1 = m.jugador
 	_ok(not J.coop and m.jugadores.size() == 1 and m.jugador2 == null, "sin J2, la partida es de uno")
+	m._configurar_filas()
+	_ok(not m._barra.compacta and not m._barra2.visible and m._barra.indice == 0 and m.barra_de(0) == m._barra and m.barra_de(1) == null, "y su barra es una sola, a pantalla completa")
+	m._arrancar_filas()
+	_ok(m._motor.activo and not m._motor2.activo, "y solo arranca el motor del J1")
+	m._parar_filas()
 	_ok(j1.entrada == Mando.TODO and j1.collision_layer == 1 and not j1.en_coop, "el jugador lo maneja todo, como siempre")
 	_ok(m._horda.objetivo_para(Vector2(9, 9)) == j1 and m._horda.vivos() == [j1], "todo va a por él")
 	var e = m._horda.crear("dado", Vector2(320, 90))
@@ -812,3 +829,133 @@ func _solitario() -> void:
 	_ok(j1.position.x < p.x - 10.0, "y las flechas también")
 	_ok(J.vida_de(1) == J.vida and J.al_limite() == (J.vida > 0 and J.vida <= 2), "las vidas son las de siempre")
 	m._ir_al_menu()
+
+
+# ------------------------------------------------ cada uno su inventario, en la sala
+func _inventarios_en_sala() -> void:
+	var j1 = m.jugador
+	var j2 = m.jugador2
+	J.coop = true
+	J.titular = 0
+	await _limpiar_suelo()
+	j1.position = Vector2(300, 250)
+	j2.position = Vector2(320, 60)
+	# Las dos filas, cada una con su motor y su barra.
+	m._arrancar_filas()
+	_ok(m._motor.indice == 0 and m._motor2.indice == 1, "cada fila tiene su motor (índices 0 y 1)")
+	_ok(m._motor.activo and m._motor2.activo, "los dos motores arrancan en combate")
+	m._parar_filas()
+	_ok(not m._motor2.activo and not m._barra2.en_combate, "y al parar se paran las dos filas")
+	m._configurar_filas()
+	_ok(m._barra.compacta and m._barra2.compacta and m._barra2.visible and m._barra2.indice == 1, "en pareja local, dos barras compactas (la del J2 visible, índice 1)")
+	_ok(m.barra_de(0) == m._barra and m.barra_de(1) == m._barra2, "barra_de(i) da la de cada uno")
+	# El crítico es de quien lo da.
+	var e = m._horda.crear("dado", Vector2(320, 150))
+	e.nacer_ya()
+	e.vida = 99999.0
+	e.vida_max = 99999.0
+	await _esperar(5)
+	J.stats["crit"] = 0.0
+	J.stats2["crit"] = 1.0
+	var crit: Array = []
+	var grabar := func(_p, _d, c: bool): crit.append(c)
+	m._ataques.impacto.connect(grabar)
+	var a: Dictionary = Combo.ataque_suelto("bala", 10.0, 1)
+	a["azar"] = false
+	a["crit"] = 0.0
+	a["dueno"] = 1
+	m._ataques.golpear(e, a, Vector2.ZERO)
+	var b: Dictionary = a.duplicate()
+	b["dueno"] = 0
+	m._ataques.golpear(e, b, Vector2.ZERO)
+	m._ataques.impacto.disconnect(grabar)
+	J.stats2["crit"] = 0.0
+	_ok(crit == [true, false], "el crítico del J2 solo vale para sus golpes")
+	m._horda.limpiar()
+	m._ataques.limpiar()
+	# Monedas alternas: cada una la coge su dueño.
+	await _limpiar_suelo()
+	var oro1: int = J.oro
+	var oro2: int = J.oro2
+	m._soltar_moneda(Vector2(320, 150), 1)
+	await _esperar(2)
+	var moneda = m._recogibles.get_children().filter(func(r): return r.clase == 0)[0]
+	j1.position = moneda.position
+	await _esperar(4)
+	_ok(not moneda.is_queued_for_deletion() and J.oro == oro1 and J.oro2 == oro2, "el J1 no coge la moneda del J2")
+	j1.position = Vector2(300, 250)
+	j2.position = moneda.position
+	await _esperar(4)
+	_ok(J.oro2 > oro2 and J.oro == oro1, "la del J2 suma a su oro")
+	j2.position = Vector2(320, 60)
+	await _limpiar_suelo()
+	# Aunque el titular sea el J2, la moneda del J1 va al oro del J1.
+	J.titular = 1
+	oro1 = J.oro
+	oro2 = J.oro2
+	m._soltar_moneda(Vector2(320, 150), 0)
+	await _esperar(2)
+	moneda = m._recogibles.get_children().filter(func(r): return r.clase == 0)[0]
+	j1.position = moneda.position
+	await _esperar(4)
+	_ok(J.oro > oro1 and J.oro2 == oro2, "con el titular en el J2, la moneda cogida por el J1 va a su oro")
+	J.titular = 0
+	j1.position = Vector2(300, 250)
+	await _limpiar_suelo()
+	# La tienda: el J2 paga con su oro y recibe en su fila.
+	J.cartas2 = ["bala", "dados", "", ""]
+	J.cartas_cambiadas.emit()
+	m.actual.tienda = []
+	m._llenar_tienda()
+	m._pintar_tienda()
+	await _esperar(2)
+	var ranura = m._recogibles.get_children().filter(func(r): return r.clase == 5 and r.datos.id == m.ARTICULO_RANURA and int(r.datos.get("dueno", -1)) == 1)[0]
+	var precio := int(ranura.datos.precio)
+	J.oro = 500
+	J.oro2 = precio + 3
+	var n1: int = J.cartas.size()
+	var n2: int = J.cartas2.size()
+	m.comprar(ranura, j1)
+	_ok(J.cartas2.size() == n2 and J.oro2 == precio + 3, "el J1 no compra en el pedestal del J2")
+	m.comprar(ranura, j2)
+	m._soltar_panel()
+	_ok(J.cartas2.size() == n2 + 1 and J.cartas.size() == n1 and J.oro2 == 3 and J.oro == 500, "el J2 compra con su oro y la ranura es de su fila")
+	m.actual.tienda = []
+	await _limpiar_suelo()
+	# El premio del tesoro: uno para cada uno, y cada uno lo suyo.
+	m.actual["premio"] = ""
+	m.actual["premio1"] = ""
+	m.actual["premio_cogido"] = false
+	m.actual["premio_cogido1"] = false
+	var ob1: int = J.objetos.size()
+	var ob2: int = J.objetos2.size()
+	m._crear_premio_tesoro()
+	await _esperar(2)
+	var premios: Array = m._recogibles.get_children().filter(func(r): return r.clase == 6)
+	var d0: Array = premios.filter(func(r): return int(r.datos.get("dueno", -1)) == 0)
+	var d1: Array = premios.filter(func(r): return int(r.datos.get("dueno", -1)) == 1)
+	_ok(d0.size() == 1 and d1.size() == 1 and d0[0].datos.id != d1[0].datos.id, "el tesoro da un premio a cada uno, distintos")
+	if d1.size() == 1:
+		var id_premio := String(d1[0].datos.id)
+		j2.position = d1[0].position
+		await _esperar(4)
+		_ok(m.actual.get("premio_cogido1", false) and not m.actual.get("premio_cogido", false) and J.objetos.size() == ob1, "el J2 coge el suyo y el del J1 sigue ahí")
+		_ok(J.objetos2.has(id_premio) or J.objetos2.size() > ob2 or J.oro2 > 3, "y le llega a su inventario")
+	j2.position = Vector2(320, 60)
+	await _limpiar_suelo()
+	# El tinte de una transformación es del dueño.
+	var t1: Color = j1._sprite.modulate
+	J.transformaciones2 = ["mafioso"]
+	var t2antes: Color = j2._sprite.modulate
+	m._al_transformarse("mafioso")
+	_ok(j2._sprite.modulate != t2antes and j1._sprite.modulate == t1, "el tinte de la transformación es solo del J2 (su dueño)")
+	J.transformaciones2 = []
+	j2.teñir(Color.WHITE)
+	await _esperar(2)
+
+
+func _objeto_de(oferta: Array) -> String:
+	for a in oferta:
+		if String(a.id).begins_with("obj:"):
+			return String(a.id)
+	return ""

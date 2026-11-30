@@ -96,6 +96,8 @@ var presion := Director.PRESION_INICIAL
 ## y lo que acelera las balas la regla de la sala.
 var progreso_sala := -1.0
 var balas_sala := 1.0
+## "Hora de cerrar": si la última oleada se eterniza, lo que aumenta el daño que reciben (0: nada).
+var cierre := 0.0
 var fiebre := 0.0  # de 0 a 3: el nivel es la parte entera
 var ultima_voltereta := -100.0  # tiempo_partida de la última voltereta
 var desatado := false  # lo lee todo el mundo; solo lo cambia este archivo
@@ -236,15 +238,10 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	progreso_sala = -1.0
 	balas_sala = 1.0
 	_reiniciar_ritmo()
-	cartas = datos.cartas.duplicate()
-	var ranuras_iniciales := RANURAS_IMPOSIBLE if imposible else int(datos.get("ranuras", RANURAS_INICIALES))
-	if clausula("ranura"):
-		ranuras_iniciales = maxi(ranuras_iniciales - 1, cartas.size())
-	while cartas.size() < ranuras_iniciales:
-		cartas.append("")
+	cartas = _fila_inicial(datos)
 	objetos = []
 	stats = STATS_BASE.duplicate()
-	_sumar_efecto(datos.efecto)
+	_sumar_efecto(datos.efecto, stats)
 	# El primer jefe es siempre el pez; los demás cambian de orden en cada partida.
 	var resto: Array = JEFES_CASINO.duplicate()
 	for i in range(resto.size() - 1, 0, -1):
@@ -256,6 +253,17 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	orden_jefes = ["pez"] + resto.slice(0, PISOS_TOTALES - 2) + ["dueno"]
 	cartas_cambiadas.emit()
 	estado_cambiado.emit()
+
+
+## La fila con la que empieza un personaje: sus cartas y las ranuras que le tocan.
+func _fila_inicial(datos: Dictionary) -> Array:
+	var fila: Array = datos.cartas.duplicate()
+	var ranuras_iniciales := RANURAS_IMPOSIBLE if imposible else int(datos.get("ranuras", RANURAS_INICIALES))
+	if clausula("ranura"):
+		ranuras_iniciales = maxi(ranuras_iniciales - 1, fila.size())
+	while fila.size() < ranuras_iniciales:
+		fila.append("")
+	return fila
 
 
 ## La fecha del reto es la de UTC: así cambia a la vez en todo el mundo.
@@ -340,6 +348,8 @@ func resumen_reto(gano: bool) -> Dictionary:
 		"fecha": fecha_reto, "modo": "diario", "puntos": puntos_reto(gano), "piso": piso,
 		"pisos": pisos_superados(gano), "gano": gano, "tiempo": int(tiempo_partida),
 		"bajas": enemigos_eliminados, "monedas": oro_total, "golpes": golpes,
+		# El mayor daño de un ciclo de la fila de cartas (mejor_combo = Combo.resolver().total).
+		"mejor_mano": clampi(roundi(mejor_combo), 0, 10000000),
 	}
 
 
@@ -347,7 +357,8 @@ func resumen_reto(gano: bool) -> Dictionary:
 const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa", "extremo",
 	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
 	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
-	"coop", "personaje2", "vida2", "vida_max2"]
+	"coop", "personaje2", "vida2", "vida_max2",
+	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor"]
 
 
 func volcar() -> Dictionary:
@@ -368,6 +379,9 @@ func restaurar(datos: Dictionary) -> void:
 			set(campo, datos[campo])
 	azar.seed = datos.azar_seed
 	azar.state = datos.azar_state
+	# Una partida cooperativa de antes de los inventarios propios: el J2 empieza con su kit.
+	if coop and not datos.has("cartas2"):
+		_iniciar_perfil2(personaje2)
 	cartas_cambiadas.emit()
 	estado_cambiado.emit()
 
@@ -392,10 +406,10 @@ func revisar_logros(gano := false) -> void:
 		"tres_jefes": Progreso.jefes_vencidos.size() >= 3,
 		"todos_jefes": Progreso.jefes_vencidos.size() >= PersonajesDB.JEFES.size(),
 		"combo_100": combo >= 100, "combo_1000": combo >= 1000, "combo_5000": combo >= 5000,
-		"rico": oro_total >= 500, "objetos": objetos.size() >= 10,
+		"rico": oro_total >= 500, "objetos": maxi(objetos.size(), objetos2.size()) >= 10,
 		"transformacion": not Progreso.transformaciones.is_empty(),
 		"todas_transf": Progreso.transformaciones.size() >= ObjetosDB.TRANSFORMACIONES.size(),
-		"fila_llena": cartas.size() == RANURAS_MAX and not cartas.has(""),
+		"fila_llena": _fila_llena(cartas) or _fila_llena(cartas2),
 		"ganar": Progreso.victorias >= 1, "tres_victorias": Progreso.victorias >= 3,
 		"todos_ganan": Progreso.personajes_ganadores.size() >= 4,
 		"afeitado": int(c.get("por_los_pelos", 0)) >= 50,
@@ -413,6 +427,10 @@ func revisar_logros(gano := false) -> void:
 			marcar_logro(id)
 
 
+func _fila_llena(fila: Array) -> bool:
+	return fila.size() == RANURAS_MAX and not fila.has("")
+
+
 func jefe_del_piso() -> String:
 	# En el modo infinito la lista crece: cada cinco pisos vuelve el Dueño.
 	while infinito and orden_jefes.size() < piso:
@@ -420,11 +438,12 @@ func jefe_del_piso() -> String:
 	return orden_jefes[clampi(piso - 1, 0, orden_jefes.size() - 1)]
 
 
-func contexto_combo(con_azar := false) -> Dictionary:
-	# En cooperativo, la vida que cuenta es la del que va peor de los que siguen en pie.
-	var v := vida if not coop else (vida2 if vida <= 0 else (vida if vida2 <= 0 else mini(vida, vida2)))
-	var ctx := {"monedas": oro, "racha": racha, "vida": v, "dano_global": stat("dano_global"),
-		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(), "ordagos": ordagos}
+## "i": la fila de qué jugador (sin decirlo, el titular). Monedas, vida, daño global y voltereta
+## son del dueño de la fila; racha, fiebre y órdagos, del equipo.
+func contexto_combo(con_azar := false, i := -1) -> Dictionary:
+	var q := _quien(i)
+	var ctx := {"monedas": oro_de(q), "racha": racha, "vida": vida_de(q), "dano_global": stat("dano_global", q),
+		"fiebre": nivel_fiebre(), "voltereta": rodo_hace_poco(q), "ordagos": ordagos}
 	if con_azar:
 		ctx["azar"] = azar_combate
 	return ctx
@@ -435,9 +454,11 @@ func _reiniciar_ritmo() -> void:
 	fiebre = 0.0
 	_fiebre_espera = 0.0
 	ultima_voltereta = -100.0
+	_ultima_voltereta2 = -100.0
 	_al_maximo_t = 0.0
 	_poner_desatado(false)
 	en_combate = false
+	cierre = 0.0
 
 
 func nivel_fiebre() -> int:
@@ -487,7 +508,7 @@ func subir_fiebre(cantidad: float) -> void:
 	if al_limite():
 		cantidad *= FIEBRE_AL_LIMITE
 	fiebre = minf(fiebre + cantidad, FIEBRE_MAX)
-	_fiebre_espera = FIEBRE_ESPERA * (1.0 + stat("fiebre_dura"))
+	_fiebre_espera = FIEBRE_ESPERA * (1.0 + stat_equipo("fiebre_dura"))
 	_avisar_fiebre(antes)
 
 
@@ -506,7 +527,7 @@ func enfriar_fiebre(delta: float) -> void:
 	if _fiebre_espera > 0.0:
 		return
 	var antes := nivel_fiebre()
-	fiebre = maxf(fiebre - FIEBRE_CAIDA / (1.0 + stat("fiebre_dura")) * delta, 0.0)
+	fiebre = maxf(fiebre - FIEBRE_CAIDA / (1.0 + stat_equipo("fiebre_dura")) * delta, 0.0)
 	_avisar_fiebre(antes)
 
 
@@ -559,8 +580,17 @@ func _avisar_fiebre(antes: int) -> void:
 	estado_cambiado.emit()  # la barra recalcula la previsión del combo
 
 
-func rodo_hace_poco() -> bool:
-	return tiempo_partida - ultima_voltereta <= VOLTERETA_RECIENTE
+func rodo_hace_poco(i := -1) -> bool:
+	var t := _ultima_voltereta2 if _quien(i) == 1 else ultima_voltereta
+	return tiempo_partida - t <= VOLTERETA_RECIENTE
+
+
+## Anota la voltereta de ese jugador (sin decirlo, el J1).
+func marcar_voltereta(i := 0) -> void:
+	if _quien(i) == 1:
+		_ultima_voltereta2 = tiempo_partida
+	else:
+		ultima_voltereta = tiempo_partida
 
 
 func gastar_ordago() -> bool:
@@ -578,7 +608,7 @@ func ganar_ordagos(cuantos: int) -> void:
 
 ## Al bajar de piso: vuelves a tener al menos los de base (más los de tus objetos).
 func rellenar_ordagos() -> void:
-	ordagos = maxi(ordagos, ORDAGOS_BASE + int(stat("ordago_extra")))
+	ordagos = maxi(ordagos, ORDAGOS_BASE + int(stat_equipo("ordago_extra")))
 	estado_cambiado.emit()
 
 
@@ -592,60 +622,67 @@ func calor() -> int:
 	return PersonajesDB.calor_de(contrato)
 
 
-func stat(nombre: String) -> float:
-	return float(stats.get(nombre, 0.0))
+## "i": de qué jugador (0 J1, 1 J2); sin decirlo, el titular (en solitario, siempre J1).
+func stat(nombre: String, i := -1) -> float:
+	return float(stats_de(i).get(nombre, 0.0))
 
 
-func tiene_objeto(id: String) -> bool:
-	return objetos.has(id)
+## Lo que suman los dos (en solitario, solo el J1): para lo que es del equipo.
+func stat_equipo(nombre: String) -> float:
+	return stat(nombre, 0) + (stat(nombre, 1) if coop else 0.0)
 
 
-func dar_objeto(id: String) -> void:
-	var cerca_antes := ObjetosDB.a_un_paso(objetos, transformaciones)
-	objetos.append(id)
+func tiene_objeto(id: String, i := -1) -> bool:
+	return objetos_de(i).has(id)
+
+
+func dar_objeto(id: String, i := -1) -> void:
+	var q := _quien(i)
+	var mios := objetos_de(q)
+	var cerca_antes := ObjetosDB.a_un_paso(mios, transformaciones_de(q))
+	mios.append(id)
 	if Progreso.ver("objetos", id):
 		Progreso.guardar()
 	var efecto: Dictionary = ObjetosDB.OBJETOS[id].efecto
 	for clave in efecto:
 		match String(clave):
 			"vida_max":
-				vida_max += int(efecto[clave])
-				if not coop or vida > 0:  # al caído no lo levanta un objeto
-					vida = vida_max
-				if coop:  # los corazones de un objeto son para los dos
-					vida_max2 += int(efecto[clave])
-					if vida2 > 0:
-						vida2 = vida_max2
+				var vm := vida_max_de(q) + int(efecto[clave])
+				# Al caído no lo levanta un objeto.
+				poner_vida(q, vm if (not coop or vida_de(q) > 0) else vida_de(q), vm)
 			"ranura":
-				anadir_ranura()
+				anadir_ranura(q)
 			"monedas":
-				oro += int(efecto[clave])
+				_poner_oro(q, oro_de(q) + int(efecto[clave]))
 			"ordagos":
 				ordagos += int(efecto[clave])
 			_:
-				stats[clave] = float(stats.get(clave, 0.0)) + float(efecto[clave])
-	_comprobar_transformaciones()
-	for t in ObjetosDB.a_un_paso(objetos, transformaciones):
+				var st := stats_de(q)
+				st[clave] = float(st.get(clave, 0.0)) + float(efecto[clave])
+	_comprobar_transformaciones(q)
+	for t in ObjetosDB.a_un_paso(mios, transformaciones_de(q)):
 		if not cerca_antes.has(t) and ObjetosDB.pista_permitida(t):
 			a_un_paso.emit(t)
 	estado_cambiado.emit()
 
 
 ## Con get: una partida guardada antes de añadir una estadística no la trae.
-func _sumar_efecto(efecto: Dictionary) -> void:
+func _sumar_efecto(efecto: Dictionary, st: Dictionary) -> void:
 	for clave in efecto:
-		stats[clave] = float(stats.get(clave, 0.0)) + float(efecto[clave])
+		st[clave] = float(st.get(clave, 0.0)) + float(efecto[clave])
 
 
-func _comprobar_transformaciones() -> void:
+func _comprobar_transformaciones(q := 0) -> void:
+	var objs := objetos_de(q)
+	var trans := transformaciones_de(q)
 	for id in ObjetosDB.TRANSFORMACIONES:
-		if transformaciones.has(id):
+		if trans.has(id):
 			continue
 		var datos: Dictionary = ObjetosDB.TRANSFORMACIONES[id]
-		var tengo: int = datos.piezas.filter(func(p): return objetos.has(p)).size()
+		var tengo: int = datos.piezas.filter(func(p): return objs.has(p)).size()
 		if tengo >= int(datos.necesarias):
-			transformaciones.append(id)
-			_sumar_efecto(datos.efecto)
+			trans.append(id)
+			_sumar_efecto(datos.efecto, stats_de(q))
 			novedades += Progreso.anotar_transformacion(id)
 			transformacion_obtenida.emit(id)
 
@@ -657,6 +694,7 @@ func vender_corazon() -> void:
 
 func pedir_prestamo() -> void:
 	deuda = 60
+	deudor = _quien(-1)
 	ganar_oro(40)
 
 
@@ -690,8 +728,9 @@ func cobrar_deuda() -> String:
 		return ""
 	var a_pagar := deuda
 	deuda = 0
-	if oro >= a_pagar:
-		oro -= a_pagar
+	var q := _quien(deudor)
+	if oro_de(q) >= a_pagar:
+		_poner_oro(q, oro_de(q) - a_pagar)
 		estado_cambiado.emit()
 		return Idioma.t("PAGAS TU DEUDA")
 	marcar_logro("deudor")
@@ -712,6 +751,7 @@ func cobrar_deuda() -> String:
 ## Baraja la bolsa entera y da el primero que no tengas: con el mismo azar sale lo mismo
 ## a todo el mundo, salvo que ya lo lleves (y el azar gastado no depende de lo que lleves).
 func robar_objeto(excluir := [], rng: RandomNumberGenerator = null) -> String:
+	var tengo := objetos_equipo()
 	if rng == null:
 		rng = azar
 	var bolsa: Array = []
@@ -728,71 +768,79 @@ func robar_objeto(excluir := [], rng: RandomNumberGenerator = null) -> String:
 		bolsa[i] = bolsa[j]
 		bolsa[j] = t
 	for id in bolsa:
-		if not objetos.has(id) and not excluir.has(id):
+		if not tengo.has(id) and not excluir.has(id):
 			return id
 	return ""
 
 
-func precio_final(base: int) -> int:
+func precio_final(base: int, i := -1) -> int:
 	var recargo := 1.3 if mesa >= 3 else 1.0
 	if clausula("recargo"):
 		recargo *= 1.3
-	return maxi(1, roundi(base * recargo * (1.0 - minf(stat("descuento"), 0.8))))
+	return maxi(1, roundi(base * recargo * (1.0 - minf(stat("descuento", i), 0.8))))
 
 
-func hay_hueco() -> bool:
-	return cartas.has("")
+func hay_hueco(i := -1) -> bool:
+	return cartas_de(i).has("")
 
 
 ## Cuántas copias de esa carta hay en la fila. "sin": una ranura que no cuenta
 ## (la que vas a cambiar: cambiar una copia por otra igual no suma).
-func copias(id: String, sin := -1) -> int:
+func copias(id: String, sin := -1, i := -1) -> int:
+	var fila := cartas_de(i)
 	var n := 0
-	for i in cartas.size():
-		if i != sin and cartas[i] == id:
+	for r in fila.size():
+		if r != sin and fila[r] == id:
 			n += 1
 	return n
 
 
 ## Ya llevas todas las copias que caben de esa carta: ni sale ni se puede poner otra.
-func carta_al_tope(id: String, sin := -1) -> bool:
-	return copias(id, sin) >= COPIAS_MAX
+func carta_al_tope(id: String, sin := -1, i := -1) -> bool:
+	return copias(id, sin, i) >= COPIAS_MAX
 
 
-func anadir_carta(id: String) -> bool:
-	var i := cartas.find("")
-	if i == -1:
+func anadir_carta(id: String, i := -1) -> bool:
+	var fila := cartas_de(i)
+	var r := fila.find("")
+	if r == -1:
 		return false
-	cartas[i] = id
+	fila[r] = id
 	cartas_cambiadas.emit()
 	return true
 
 
-func sustituir_carta(ranura: int, id: String) -> void:
-	cartas[ranura] = id
+func sustituir_carta(ranura: int, id: String, i := -1) -> void:
+	cartas_de(i)[ranura] = id
 	cartas_cambiadas.emit()
 
 
 ## Sin ningún ataque en la fila una sala cerrada no se podría terminar nunca.
-func dejaria_sin_ataques(ranura: int, id_nueva: String) -> bool:
+func dejaria_sin_ataques(ranura: int, id_nueva: String, i := -1) -> bool:
 	if CartasDB.CARTAS[id_nueva].tipo == CartasDB.Tipo.ATAQUE:
 		return false
-	for i in cartas.size():
-		if i != ranura and cartas[i] != "" and CartasDB.CARTAS[cartas[i]].tipo == CartasDB.Tipo.ATAQUE:
+	var fila := cartas_de(i)
+	for r in fila.size():
+		if r != ranura and fila[r] != "" and CartasDB.CARTAS[fila[r]].tipo == CartasDB.Tipo.ATAQUE:
 			return false
 	return true
 
 
-func mover_carta(origen: int, destino: int) -> void:
+func mover_carta(origen: int, destino: int, i := -1) -> void:
+	var q := _quien(i)
 	if Red.espejo:  # cooperativo online: la fila es del anfitrión; aquí se ve ya y él la confirma
 		Red.cola.append([Red.MOVER_CARTA, origen, destino])
-	cartas = fila_con_movimiento(origen, destino)
+	var nueva := fila_con_movimiento(origen, destino, q)
+	if q == 1:
+		cartas2 = nueva
+	else:
+		cartas = nueva
 	cartas_cambiadas.emit()
 
 
 ## La fila tal como quedaría, sin tocarla: sirve para enseñar el combo mientras arrastras.
-func fila_con_movimiento(origen: int, destino: int) -> Array:
-	var copia := cartas.duplicate()
+func fila_con_movimiento(origen: int, destino: int, i := -1) -> Array:
+	var copia := cartas_de(i).duplicate()
 	var id: String = copia[origen]
 	copia.remove_at(origen)
 	copia.insert(destino, id)
@@ -804,22 +852,24 @@ func ranuras_tope() -> int:
 	return RANURAS_IMPOSIBLE if imposible else RANURAS_MAX
 
 
-func anadir_ranura() -> void:
-	if cartas.size() < ranuras_tope():
-		cartas.append("")
+func anadir_ranura(i := -1) -> void:
+	var fila := cartas_de(i)
+	if fila.size() < ranuras_tope():
+		fila.append("")
 		cartas_cambiadas.emit()
 
 
-func ganar_oro(cantidad: int) -> void:
-	oro += cantidad
+## El oro es de cada uno; oro_total cuenta lo que gana el equipo.
+func ganar_oro(cantidad: int, i := -1) -> void:
+	_poner_oro(_quien(i), oro_de(i) + cantidad)
 	oro_total += cantidad
 	estado_cambiado.emit()
 
 
-func gastar_oro(cantidad: int) -> bool:
-	if oro < cantidad:
+func gastar_oro(cantidad: int, i := -1) -> bool:
+	if oro_de(i) < cantidad:
 		return false
-	oro -= cantidad
+	_poner_oro(_quien(i), oro_de(i) - cantidad)
 	estado_cambiado.emit()
 	return true
 
@@ -842,12 +892,12 @@ func herir(cantidad: int, i := -1) -> void:
 ## Saca cartas distintas entre sí. Con suerte > 0 salen más raras (tesoros).
 ## Las que ya llevas repetidas hasta el tope no salen: se tiran y se vuelve a sacar,
 ## así quien no lleva ninguna al tope ve lo mismo que antes con el mismo azar.
-func robar_cartas(cuantas: int, suerte := 0.0, rng: RandomNumberGenerator = null) -> Array:
+func robar_cartas(cuantas: int, suerte := 0.0, rng: RandomNumberGenerator = null, i := -1) -> Array:
 	if rng == null:
 		rng = azar
 	var bolsa: Array = CartasDB.CARTAS.keys().filter(func(id): return carta_en_bolsa(id))
 	var elegidas: Array = []
-	var suerte_total := suerte + stat("suerte")
+	var suerte_total := suerte + stat("suerte", i)
 	while elegidas.size() < cuantas and not bolsa.is_empty():
 		var pesos: Array = []
 		var suma := 0.0
@@ -861,7 +911,7 @@ func robar_cartas(cuantas: int, suerte := 0.0, rng: RandomNumberGenerator = null
 		for j in bolsa.size():
 			tirada -= pesos[j]
 			if tirada <= 0.0 or j == bolsa.size() - 1:
-				if not carta_al_tope(bolsa[j]):
+				if not carta_al_tope(bolsa[j], -1, i):
 					elegidas.append(bolsa[j])
 				bolsa.remove_at(j)
 				break
@@ -869,15 +919,81 @@ func robar_cartas(cuantas: int, suerte := 0.0, rng: RandomNumberGenerator = null
 
 
 # ---------------------------------------------------------------- cooperativo
-## Dos jugadores en la misma sala. Lo de la partida (cartas, oro, objetos, Fiebre, órdagos)
-## es de los dos; cada uno tiene sus corazones: los del J1 son vida y vida_max (como siempre)
-## y los del J2, vida2 y vida_max2. El J2 elige su personaje solo por su aspecto y su vida.
+## Dos jugadores en la misma sala. Cada uno tiene lo suyo: corazones (vida y vida_max el J1,
+## vida2 y vida_max2 el J2), fila de cartas, objetos, estadísticas, oro y transformaciones (el J1
+## en cartas, objetos, stats, oro y transformaciones de siempre; el J2 en los campos con "2").
+## Es común la Fiebre, los órdagos, la racha, el piso, la presión y los totales de la partida.
+## La deuda es de uno solo (el deudor). En solitario, todo lo del J2 está vacío y cualquier
+## "i" cae en el J1.
 var coop := false
 var personaje2 := ""
 var vida2 := 0
 var vida_max2 := 0
+var cartas2: Array = []
+var objetos2: Array = []
+var stats2: Dictionary = STATS_BASE.duplicate()
+var oro2 := 0
+var transformaciones2: Array = []
+## Quién pidió el préstamo (0 el J1, 1 el J2).
+var deudor := 0
+var _ultima_voltereta2 := -100.0  # no se guarda
 ## Quién maneja lo que se abra (tienda, evento, apuestas): 0 el J1, 1 el J2. Lo pone main.
 var titular := 0
+
+
+## 0 o 1: el jugador de ese índice (sin decirlo, el titular). En solitario, siempre 0.
+func _quien(i: int) -> int:
+	return 0 if not coop else (1 if (titular if i < 0 else i) == 1 else 0)
+
+
+func jugadores_n() -> int:
+	return 2 if coop else 1
+
+
+func cartas_de(i := -1) -> Array:
+	return cartas2 if _quien(i) == 1 else cartas
+
+
+func objetos_de(i := -1) -> Array:
+	return objetos2 if _quien(i) == 1 else objetos
+
+
+func transformaciones_de(i := -1) -> Array:
+	return transformaciones2 if _quien(i) == 1 else transformaciones
+
+
+func stats_de(i := -1) -> Dictionary:
+	return stats2 if _quien(i) == 1 else stats
+
+
+func oro_de(i := -1) -> int:
+	return oro2 if _quien(i) == 1 else oro
+
+
+func _poner_oro(i: int, v: int) -> void:
+	if _quien(i) == 1:
+		oro2 = v
+	else:
+		oro = v
+
+
+## Los objetos de los dos jugadores (un objeto no puede estar en los dos inventarios).
+func objetos_equipo() -> Array:
+	return objetos + objetos2 if coop else objetos
+
+
+## De quién es esa transformación (en solitario, siempre 0).
+func dueno_transformacion(id: String) -> int:
+	return 1 if coop and transformaciones2.has(id) else 0
+
+
+## Para las claves de azar y de estado por jugador: "" para el J1, "#1" para el J2.
+func sufijo(i := -1) -> String:
+	return "#1" if _quien(i) == 1 else ""
+
+
+func clave(base: String, i := -1) -> String:
+	return base + ("1" if _quien(i) == 1 else "")
 
 
 func _sin_coop() -> void:
@@ -885,7 +1001,25 @@ func _sin_coop() -> void:
 	personaje2 = ""
 	vida2 = 0
 	vida_max2 = 0
+	cartas2 = []
+	objetos2 = []
+	stats2 = STATS_BASE.duplicate()
+	oro2 = 0
+	transformaciones2 = []
+	deudor = 0
+	_ultima_voltereta2 = -100.0
 	titular = 0
+
+
+## El kit del J2: su fila, su oro y el efecto de su personaje (mismas reglas que el J1).
+func _iniciar_perfil2(id2: String) -> void:
+	var datos: Dictionary = PersonajesDB.PERSONAJES[id2]
+	cartas2 = _fila_inicial(datos)
+	oro2 = int(datos.oro)
+	stats2 = STATS_BASE.duplicate()
+	_sumar_efecto(datos.efecto, stats2)
+	objetos2 = []
+	transformaciones2 = []
 
 
 ## Tras nueva_partida: entra el J2 con su personaje (mismas reglas de vida que el J1).
@@ -898,6 +1032,8 @@ func activar_coop(id2: String) -> void:
 		vida_max2 = maxi(vida_max2 - 2, 2)
 	vida2 = vida_max2
 	titular = 0
+	_iniciar_perfil2(personaje2)
+	cartas_cambiadas.emit()
 	estado_cambiado.emit()
 
 

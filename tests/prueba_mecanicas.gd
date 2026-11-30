@@ -69,6 +69,40 @@ func _correr() -> void:
 	_ok(m._jugo._parada > 0.0, "recibir un golpe para el tiempo un instante")
 	m._jugo.limpiar()  # que la parada no alargue lo que viene
 
+	# ---- hora de cerrar: una sala no puede eternizarse
+	m._horda.limpiar()
+	m._por_nacer.clear()
+	m._oleadas = []
+	var gordo = m._horda.crear("portero", Vector2(200, 120), 50.0)
+	gordo.nacer_ya()
+	var vampiro = m._horda.crear("portero", Vector2(230, 120), 50.0)
+	vampiro.hacer_rango(2, ["vampirico"])
+	vampiro.nacer_ya()
+	await _esperar(20)
+	m._cierre_t = 0.0
+	m._contar_cierre(m.CIERRE_ESPERA - 1.0)
+	_ok(J.cierre == 0.0, "antes de la hora no pasa nada")
+	var v0: float = gordo.vida
+	m._horda.danar(gordo, 10.0, Vector2.ZERO)
+	var normal: float = v0 - gordo.vida
+	m._contar_cierre(2.0)
+	m._contar_cierre(20.0)
+	_ok(J.cierre > 1.0, "pasada la hora, el daño que reciben sube (+%d %%)" % roundi(J.cierre * 100.0))
+	v0 = gordo.vida
+	m._horda.danar(gordo, 10.0, Vector2.ZERO)
+	_ok(v0 - gordo.vida > normal * 1.9, "el mismo golpe quita más del doble")
+	gordo.vida = gordo.vida_max * 0.5
+	m._horda._rehacer_rejilla()
+	vampiro._vampiro_t = 0.0
+	vampiro._tick_mods(0.1, m._horda, 100.0)
+	_ok(is_equal_approx(gordo.vida, gordo.vida_max * 0.5), "y el vampírico deja de curar")
+	J.cierre = 0.0
+	vampiro._vampiro_t = 0.0
+	vampiro._tick_mods(0.1, m._horda, 100.0)
+	_ok(gordo.vida > gordo.vida_max * 0.5, "fuera de hora, el vampírico cura como siempre")
+	m._cierre_t = 0.0
+	m._horda.limpiar()
+
 	# ---- voltereta
 	m.jugador._invulnerable_t = 0.0
 	m.jugador.pedir_voltereta()

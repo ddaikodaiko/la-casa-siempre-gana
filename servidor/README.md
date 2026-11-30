@@ -26,7 +26,7 @@ las puntuaciones en cola (las del día se pierden si no se reactiva a tiempo).
      (o `sb_publishable_...` en los proyectos nuevos).
 
    La clave anónima es **pública** por diseño: va dentro del juego y cualquiera puede
-   verla. No da acceso a las tablas (están cerradas); solo permite llamar a las seis
+   verla. No da acceso a las tablas (están cerradas); solo permite llamar a las
    funciones del esquema. **Nunca** pongas en el juego la clave `service_role` ni la
    contraseña de la base de datos.
 
@@ -58,15 +58,16 @@ las puntuaciones en cola (las del día se pierden si no se reactiva a tiempo).
 
 Cada versión puede cambiar la mazmorra del reto, así que el servidor solo acepta
 envíos de las versiones activas (tabla `versiones`; el juego manda `Online.VERSION`,
-en `scripts/online.gd`, ahora `1.7`). Al publicar una versión nueva:
+en `scripts/online.gd`, ahora `2.3`; la 2.2 publicada manda `1.7`). Antes de publicar la 2.3:
 
 ```sql
-insert into public.versiones (version) values ('1.8');
+insert into public.versiones (version) values ('2.3') on conflict do nothing;  -- también lo hace esquema.sql
 update public.versiones set activa = false where version = '1.7';  -- cuando ya no quieras la vieja
 ```
 
-Y sube `VERSION` en `scripts/online.gd`. Si te olvidas, los envíos se rechazan con
-el error `version` (el juego no se rompe; esa puntuación simplemente no sube).
+Las tablas no separan por versión: mientras haya dos activas, sus puntuaciones salen juntas.
+Con otra versión es igual, subiendo `VERSION` en `scripts/online.gd`. Si te olvidas, los envíos se
+rechazan con el error `version`: el juego no se rompe, pero esa puntuación se descarta y no se reintenta.
 
 ## Qué hace cada pieza
 
@@ -74,7 +75,8 @@ el error `version` (el juego no se rompe; esa puntuación simplemente no sube).
   Todas con RLS activado y **sin políticas**: con la clave anónima no se pueden leer ni
   escribir directamente.
 - Funciones (la única API): `registrar`, `poner_nombre`, `enviar_puntuacion`,
-  `tabla_diaria`, `tabla_historica`, `borrar_cuenta`. El juego las llama con
+  `tabla_diaria`, `tabla_historica`, `tabla_manos_diaria`, `tabla_manos_historica`,
+  `vincular_cuenta` (solo con sesión de Auth), `borrar_cuenta`. El juego las llama con
   `POST <url>/rest/v1/rpc/<función>` con la cabecera `apikey` (y `Authorization: Bearer` si la
   clave es de las antiguas, `eyJ...`).
 - Cuenta anónima: el juego genera un identificador al azar (guardado en
@@ -84,8 +86,9 @@ el error `version` (el juego no se rompe; esa puntuación simplemente no sube).
 - `enviar_puntuacion` comprueba: token válido; versión activa; fecha de hoy en UTC (la
   de ayer se acepta hasta las 03:00 UTC, para partidas que cruzan la medianoche); una
   por jugador y día; números plausibles (piso 1-5, coherencia piso/victoria, al menos
-  30 s por piso, topes de bajas/monedas/golpes); que los puntos salen exactamente de la
-  fórmula; y la firma HMAC-SHA256 si hay secreto.
+  30 s por piso, topes de bajas/monedas/golpes, mejor mano entre 0 y 10.000.000); que los
+  puntos salen exactamente de la fórmula; y la firma HMAC-SHA256 si hay secreto (la firma
+  incluye la mejor mano).
 - Nombres: 3-16 caracteres `A-Z 0-9 Ñ -`, únicos, con un filtro básico de insultos
   ES/EN (la misma lista en `scripts/online.gd`). Un jugador sin nombre puede enviar,
   pero no aparece en la tabla hasta que lo elige.
@@ -121,32 +124,128 @@ dejarán de poder enviar).
 - A mano: *Table Editor* → `jugadores` → borrar la fila (sus puntuaciones se borran
   solas), o cambiarle el nombre.
 
-## Diseño (no implementado): enlazar con Apple, Google o Steam
+## Ranking por mejor mano
 
-La cuenta anónima por dispositivo se pierde si se borra el juego. Para conservarla:
+Además del ranking por puntos hay otro por **mejor mano**: el mayor daño de un ciclo de la
+fila de cartas en ese intento (`Juego.mejor_combo`, que es `Combo.resolver().total`; el juego
+envía su valor redondeado, `mejor_mano`). Se pide con `tabla_manos_diaria(p_fecha, ...)` (top 50
+del día) y `tabla_manos_historica(...)` (la mejor mano de cada jugador de siempre), con el
+mismo formato que las otras tablas más el campo `mano`. En la pantalla del reto, pestaña
+MUNDIAL, el botón VER MEJOR MANO (tecla M, X en el mando) alterna entre las dos vistas; H sigue
+alternando hoy/histórico en ambas.
 
-1. Tabla nueva `public.enlaces (jugador_id uuid references jugadores on delete cascade,
-   proveedor text check (proveedor in ('apple','google','steam')), externo text,
-   primary key (proveedor, externo))`.
-2. **Apple / Google:** usar Supabase Auth con esos proveedores (Sign in with Apple,
-   Google). El juego obtiene el token del sistema (plugin nativo en iOS/Android),
-   lo canjea en Supabase Auth y recibe un JWT de usuario (`auth.uid()`).
-3. **Steam:** una Edge Function que reciba el *session ticket* de Steamworks y lo valide
-   con `ISteamUserAuth/AuthenticateUserTicket` (con la clave de editor, guardada como
-   secreto de la función), devolviendo el SteamID.
-4. RPC `enlazar(p_token, ...)` (llamada ya autenticada): si ese proveedor/ID no está
-   enlazado, se enlaza a la cuenta del token. Si ya lo estaba a otra cuenta (otro
-   dispositivo), se devuelve el token de esa cuenta y el juego lo adopta; las
-   puntuaciones de la cuenta anónima se fusionan quedándose la mejor de cada día y la
-   anónima se borra. El nombre que se queda es el de la cuenta enlazada.
-5. Así se recupera la cuenta en un dispositivo nuevo: "Iniciar sesión" → enlazar → token.
+**Migración.** Al volver a pegar `esquema.sql` en un proyecto que ya tenía datos se añade la
+columna `puntuaciones.mejor_mano` (entero, `default 0`, con `check` entre 0 y 10.000.000), se
+reemplaza `enviar_puntuacion` (ahora con el parámetro opcional `p_mejor_mano` al final) y se
+crean las dos funciones nuevas. Las filas viejas se quedan con mano 0 y no salen en el ranking
+de manos. Los clientes que no mandan `p_mejor_mano` siguen valiendo (firma sin ese campo), así
+que **no hace falta subir `Online.VERSION`** por esto.
+
+## Cuentas con login (correo, Google, Discord, GitHub...)
+
+Encima de la cuenta anónima por dispositivo, el jugador puede entrar con **Supabase Auth**
+(pantalla del reto → CUENTA, o tecla U). Así sus puntuaciones sobreviven a reinstalar o
+cambiar de ordenador y se recuperan entrando con la misma cuenta.
+
+- **Vinculación sin perder nada.** Tras entrar, el juego llama a `vincular_cuenta(p_token)` con
+  el JWT del usuario (`Authorization: Bearer <access_token>`); el servidor lee `auth.uid()` y lo
+  guarda en `jugadores.auth_id`. Si la cuenta de ese usuario no existía, la cuenta anónima del
+  dispositivo pasa a ser suya tal cual. Si el usuario ya tenía cuenta (de otro dispositivo),
+  se **juntan**: de cada día se queda la mejor puntuación, la mejor mano es la mayor de las
+  dos, la cuenta anónima se borra y el dispositivo recibe un token nuevo de la cuenta del
+  usuario (su nombre se conserva; si no tenía, hereda el de la anónima). Una cuenta de
+  dispositivo ya vinculada a OTRO usuario no se toca (no se puede robar una cuenta ajena).
+  Si un dispositivo pierde su token (otro dispositivo lo cambió), el juego lo recupera solo con
+  la sesión, sin crear otra cuenta. Cerrar sesión hace que ese dispositivo olvide la cuenta
+  y empiece una anónima nueva; la cuenta sigue en el servidor.
+- **Qué se guarda en el dispositivo.** Solo el *refresh token* de Supabase y el correo/proveedor
+  (en `user://cuenta.cfg`). **La contraseña no se guarda nunca**: viaja una vez a Supabase
+  (`/auth/v1/signup` o `/auth/v1/token?grant_type=password`) y se descarta. El access token
+  vive en memoria.
+- **Qué guarda el servidor.** Lo de Supabase Auth (correo o identidad OAuth) y, en `jugadores`,
+  solo el `auth_id`. El nombre público sigue siendo el de siempre.
+
+### Qué configurar en Supabase (una vez)
+
+1. Vuelve a pegar `esquema.sql` en el SQL Editor (crea `jugadores.auth_id` y `vincular_cuenta`).
+2. **Authentication → Sign In / Providers → Email**: actívalo (viene activado). Decide si exige
+   confirmar el correo: con confirmación, al crear cuenta el juego avisa "CONFIRMA TU CORREO" y
+   el jugador entra después de pulsar el enlace del correo. La contraseña mínima del juego es 8
+   caracteres (sube *Minimum password length* a 8 en *Authentication → Sign In / Providers → Email*
+   si quieres que coincidan).
+3. **Authentication → URL Configuration → Redirect URLs**: añade las URL a las que puede volver
+   el navegador después del proveedor. Sin esto Supabase rechaza el regreso:
+   - Escritorio (Windows, Linux, macOS) y Android: el juego abre un servidor local de un solo uso
+     en `127.0.0.1`; añade `http://127.0.0.1:53682/**`, `http://127.0.0.1:53683/**` y
+     `http://127.0.0.1:53684/**` (usa el primer puerto libre de los tres).
+   - Web (HTML5): la URL de la página del juego, por ejemplo `https://tu-sitio.com/juego/**`.
+     Para probar en local, `http://localhost:8060/**` (o el puerto que uses).
+   La *Site URL* puede ser cualquiera de ellas; no la uses para otra cosa distinta.
+4. **Authentication → Sign In / Providers**: activa cada proveedor que quieras y pega su
+   *Client ID* y *Client Secret* (estos secretos se quedan en el panel de Supabase; **no van en el
+   juego ni en el repositorio**). En cada proveedor, su consola te pide una *callback URL*: es siempre
+   `https://<tu-proyecto>.supabase.co/auth/v1/callback` (aparece en el propio panel).
+   - **Google**: <https://console.cloud.google.com> → APIs y servicios → Credenciales → Crear
+     ID de cliente de OAuth → tipo *Aplicación web*; en *URI de redireccionamiento autorizados*
+     pon la callback de Supabase. Pantalla de consentimiento: configúrala (externo, con los
+     ámbitos `email` y `profile`).
+   - **Discord**: <https://discord.com/developers/applications> → New Application → OAuth2 → en
+     *Redirects* pon la callback de Supabase; copia *Client ID* y *Client Secret*.
+   - **GitHub**: <https://github.com/settings/developers> → New OAuth App → *Authorization
+     callback URL* = la callback de Supabase; genera un *Client secret*.
+   - Cualquier otro proveedor que soporte Supabase (Apple, Twitch, GitLab...) funciona igual: actívalo
+     allí y añade su nombre a la lista del paso siguiente.
+5. **Qué proveedores enseña el juego.** Por defecto Google, Discord y GitHub, más correo y
+   contraseña. En `online.cfg` (sección `[online]`):
+
+   ```ini
+   proveedores="google,discord,github"   ; nombres de Supabase separados por comas; "" = ninguno
+   login_correo=true                     ; false = sin correo y contraseña
+   ```
+
+   Si no hay ninguno (ni correo ni proveedores) no sale el botón CUENTA. Un proveedor que pongas
+   aquí pero no actives en Supabase sale como botón y falla al pulsarlo.
+
+### Cómo vuelve el navegador (y por qué así)
+
+- **Escritorio / Android: PKCE con servidor local.** El juego abre su navegador (`OS.shell_open`)
+  en `/auth/v1/authorize?provider=...&code_challenge=...&redirect_to=http://127.0.0.1:<puerto>/auth`
+  y, hasta 3 minutos, escucha en ese puerto **solo en `127.0.0.1`**. Al volver, el navegador
+  llama a `/auth?code=...`; el juego lee el código, responde una página de "ya puedes volver" y
+  lo canjea en `/auth/v1/token?grant_type=pkce` con su verificador secreto. Elegido sobre el
+  "copiar y pegar un código" porque no hace falta teclear nada (también en mando) y sobre un
+  esquema de URL propio porque no depende de registrar nada en el sistema; el código no sirve
+  sin el verificador, que no sale del juego. Si el puerto no se puede abrir, la pantalla lo
+  dice (un cortafuegos o los tres puertos ocupados) y queda el correo; el botón COPIAR ENLACE
+  deja el enlace en el portapapeles por si el navegador no se abre.
+- **Web: redirección y fragmento.** El juego redirige la página entera a `/auth/v1/authorize?
+  provider=...&redirect_to=<URL de la página>`; Supabase vuelve a la página con
+  `#access_token=...&refresh_token=...` (flujo implícito). Al arrancar, el juego lee
+  `window.location.hash` con `JavaScriptBridge`, guarda la sesión y borra el fragmento de la
+  barra de direcciones. Un error del proveedor se enseña al abrir CUENTA. Ojo con itch.io: el
+  juego va en un iframe de otro dominio y la URL de vuelta sería la del iframe; ahí es más
+  fiable el correo y contraseña (o publicar el juego en una página propia).
+
+### Límites conocidos
+
+- Con dos dispositivos usados a la vez con la misma cuenta, cada uno invalida el token del otro
+  al recuperarlo; se recuperan solos al siguiente envío (una petición de más), no se pierde nada.
+- Cambiar el correo o la contraseña, o borrar la cuenta de Auth, se hace en el panel de Supabase
+  (no hay pantalla en el juego). Si se borra el usuario de Auth, su `jugadores.auth_id` queda
+  huérfano: bórralo a mano en *Table Editor* si quieres retirar sus puntuaciones.
+- Nada de esto se ha probado contra Supabase Auth real, ni los proveedores reales, ni la versión
+  web en un navegador (ver "Pruebas sin Supabase": solo hay simulación local).
 
 ## Pruebas sin Supabase
 
 - `python3 tests/prueba_sql.py`: carga `esquema.sql` en un PostgreSQL local temporal
   (con los roles `anon`/`authenticated` de imitación) y prueba permisos, nombres,
   envíos, firma y tablas.
-- `tests/servidor_falso.py` imita las rutas en memoria; lo usa `tests/prueba_online.gd`.
+- `tests/servidor_falso.py` imita las rutas en memoria, incluida una versión mínima de Supabase
+  Auth (`/auth/v1/signup`, `/token`, `/user`, `/authorize` con un proveedor falso) y
+  `vincular_cuenta`; lo usa `tests/prueba_online.gd` (login, PKCE por el servidor local, pantalla
+  de cuenta y ranking por mejor mano). `prueba_sql.py` imita `auth.uid()` para probar
+  `vincular_cuenta` (primer login, fusión de dos dispositivos, recuperación, no robar cuentas).
 
 Nada de esto se ha probado contra un proyecto de Supabase real (PostgREST, su
 configuración de CORS y sus claves nuevas). Haz el paso 7 antes de anunciarlo.
