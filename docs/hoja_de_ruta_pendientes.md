@@ -33,7 +33,9 @@ Ampliar `scripts/frases_db.gd`:
 
 Historia en 400-600 palabras, cínica, humor seco, estilo noir años 20, sin palabrotas ni marcas. Progreso: `Progreso.frases_vistas`. UI: rótulo bajo con retrato del Dueño, saltable con tecla/botón.
 
-## 4. Boss Rush
+## 4. Boss Rush (HECHO: "desfile de jefes")
+Decisiones: en el suelo salen a la vez la carta (de tres) y los dos objetos, y coger una cosa retira las demás. En pareja, un respiro para cada uno. La puntuación es 1000 por jefe, -100 por golpe y, al ganar, 5000 más 5 por cada segundo por debajo de media hora. El récord lo guarda quien lleva la partida: el invitado online no sabe los golpes ni el tiempo exactos y ve el marcador sin puntos.
+
 13 jefes seguidos, con "respiro" entre jefes (una de 3 cartas o uno de 2 objetos). Cura de 2 corazones entre jefes. Vida de jefes ×1.4. Dueño siempre al final. Orden aleatorio.
 
 Desbloqueo: al vencer al Dueño por primera vez. Antes NO aparece (no solo bloqueado).

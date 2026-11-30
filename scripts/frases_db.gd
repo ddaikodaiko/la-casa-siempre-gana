@@ -71,6 +71,8 @@ static func contexto_actual(gano: bool) -> Dictionary:
 	var modo := "normal"
 	if Juego.diario:
 		modo = "diario"
+	elif Juego.desfile:
+		modo = "desfile"
 	elif Juego.infinito:
 		modo = "infinito"
 	elif Juego.extremo:

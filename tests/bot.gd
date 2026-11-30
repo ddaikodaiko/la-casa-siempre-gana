@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20
 ##   modo=extremo o modo=imposible: un golpe y fuera. mesa=N para la dificultad de mesa.
 ##   coop=1: cooperativo, con un J2 en el "mando 1" (eventos de stick inventados) que también
-##   esquiva, rueda y lanza órdagos. pisos=N para en cuanto llega al piso N+1.
+##   esquiva, rueda y lanza órdagos. desfile=1: el desfile de jefes. pisos=N para en cuanto llega al piso N+1.
 ## Con capturas=DIRECTORIO guarda imágenes (necesita pantalla).
 
 # Mismos valores que Recogible.Clase: nombrar esa clase aquí la compilaría antes que los autoloads.
@@ -60,9 +60,9 @@ func _correr() -> void:
 		pisos[res.salas] = int(pisos.get(res.salas, 0)) + 1
 		bajas += res.muertos
 		tiempo += res.t
-		print("partida %d: %s vida=%d oro=%d cartas=%s total=%d muertos=%d piso=%d en=%s objetos=%d ordagos=%d t=%d bps=%.2f roces=%d desatados=%d propinas=%d/%d" % [
+		print("partida %d: %s vida=%d oro=%d cartas=%s total=%d muertos=%d piso=%d en=%s objetos=%d ordagos=%d t=%d ronda=%d bps=%.2f roces=%d desatados=%d propinas=%d/%d" % [
 			n, "GANA" if res.gana else ("para (pisos=%s)" % _args.pisos if _parar_por_pisos() else "pierde"), res.vida, res.oro, res.cartas, res.total, res.muertos, res.salas, res.donde, res.objetos, res.ordagos,
-			res.t, res.muertos / maxf(res.t, 1.0), res.roces, res.desatados, res.propinas, _salas_t.size()])
+			res.t, res.ronda, res.muertos / maxf(res.t, 1.0), res.roces, res.desatados, res.propinas, _salas_t.size()])
 		_todas_t += _salas_t
 	var claves: Array = pisos.keys()
 	claves.sort()
@@ -90,7 +90,7 @@ func _jugar(invencible: bool) -> Dictionary:
 	if _coop:
 		# El J1 con el teclado (WASD) y el J2 con el mando 1: así se prueba que cada uno mueve al suyo.
 		m._coop_cfg = {"personaje2": ids[(_partida + 1) % ids.size()], "entrada1": -1, "entrada2": MANDO_J2}
-	m.empezar_partida(ids[_partida % ids.size()], int(_args.get("mesa", "0")), modo == "extremo", modo == "imposible")
+	m.empezar_partida(ids[_partida % ids.size()], int(_args.get("mesa", "0")), modo == "extremo", modo == "imposible", _args.get("desfile", "0") == "1")
 	_salas_t = []
 	var P = load("res://scripts/progreso.gd")
 	var antes := {}
@@ -113,7 +113,7 @@ func _jugar(invencible: bool) -> Dictionary:
 	if _coop:
 		print("COOP: J2 %s vida=%d/%d piso=%d caidas_j2_vistas=%d" % [J.personaje2, J.vida2, J.vida_max2, J.piso, _caidas_j2])
 	return {"gana": J.vida > 0 and not _parar_por_pisos(), "vida": J.vida, "oro": J.oro, "donde": "-" if J.vida > 0 else donde,
-		"cartas": ",".join(J.cartas), "total": plan.total, "muertos": J.enemigos_eliminados, "salas": J.piso, "objetos": J.objetos.size(),
+		"cartas": ",".join(J.cartas), "total": plan.total, "ronda": J.ronda, "muertos": J.enemigos_eliminados, "salas": J.piso, "objetos": J.objetos.size(),
 		"ordagos": J.ordagos, "t": J.tiempo_partida,
 		"roces": int(P.contadores.get("roces", 0)) - antes.roces,
 		"desatados": int(P.contadores.get("desatados", 0)) - antes.desatados,

@@ -76,6 +76,10 @@ var extremo := false
 var diario := false
 var imposible := false
 var infinito := false
+## El desfile de jefes: los trece seguidos, en su propio modo. "ronda" es el jefe por el que vas (1-13);
+## el piso va detrás (1-5), y con él todo lo que crece con el piso, como en una partida normal.
+var desfile := false
+var ronda := 1
 var transformaciones: Array = []
 ## Las cláusulas del Contrato de la Casa de esta partida (ver PersonajesDB.CLAUSULAS).
 var contrato: Array = []
@@ -210,16 +214,20 @@ func _aplicar_pantalla() -> void:
 			DisplayServer.WINDOW_MODE_FULLSCREEN if pantalla_completa else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false, modo_imposible := false) -> void:
+func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false, modo_imposible := false, modo_desfile := false) -> void:
 	# El imposible es un extremo con aún menos sitio para las cartas.
 	extremo = modo_extremo or modo_imposible
 	imposible = modo_imposible
 	infinito = false
+	desfile = modo_desfile
+	ronda = 1
 	diario = reto_diario
 	if id_personaje != "":
 		personaje = id_personaje
 	if id_mesa >= 0:
 		mesa = id_mesa
+	if desfile:
+		mesa = 0  # siempre la misma: así los récords se pueden comparar
 	if semilla == 0:
 		azar.randomize()
 	else:
@@ -233,7 +241,7 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	_sin_coop()
 	var datos: Dictionary = PersonajesDB.PERSONAJES[personaje]
 	# El contrato firmado en la selección; ni el reto, ni el extremo, ni el imposible lo llevan.
-	contrato = [] if reto_diario or extremo or not Progreso.contrato_disponible(personaje) else Progreso.contrato(personaje)
+	contrato = [] if reto_diario or extremo or desfile or not Progreso.contrato_disponible(personaje) else Progreso.contrato(personaje)
 	# En modo extremo hay un solo corazón, y un golpe se lo lleva entero.
 	vida_max = 2 if extremo else int(datos.vida) - (2 if mesa >= 4 else 0)
 	if clausula("corazon"):
@@ -271,7 +279,11 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 		resto[i] = resto[j]
 		resto[j] = t
 	# El pez abre y el Dueño cierra, siempre; en medio, tres al azar.
-	orden_jefes = ["pez"] + resto.slice(0, PISOS_TOTALES - 2) + ["dueno"]
+	if desfile:
+		resto.insert(azar.randi_range(0, resto.size()), "pez")
+		orden_jefes = resto + ["dueno"]
+	else:
+		orden_jefes = ["pez"] + resto.slice(0, PISOS_TOTALES - 2) + ["dueno"]
 	cartas_cambiadas.emit()
 	estado_cambiado.emit()
 
@@ -376,13 +388,43 @@ func resumen_reto(gano: bool) -> Dictionary:
 	}
 
 
+# ---------------------------------------------------------------- desfile de jefes
+const PUNTOS_JEFE := 1000
+const SEGUNDOS_DESFILE := 1800
+
+
+## Pasar al jefe siguiente. El piso va de 1 a 5 mientras la ronda va de 1 a 13.
+func poner_ronda(n: int) -> void:
+	ronda = clampi(n, 1, orden_jefes.size())
+	piso = 1 + (ronda - 1) * PISOS_TOTALES / orden_jefes.size()
+	estado_cambiado.emit()
+
+
+func jefes_caidos(gano: bool) -> int:
+	return ronda if gano else ronda - 1
+
+
+## 1000 por jefe, menos 100 por golpe recibido, y al ganar 5000 más 5 por cada segundo por debajo
+## de media hora. Nunca baja de 0.
+func puntos_desfile(gano: bool) -> int:
+	var total := jefes_caidos(gano) * PUNTOS_JEFE - golpes * PUNTOS_GOLPE
+	if gano:
+		total += PUNTOS_VICTORIA + maxi(SEGUNDOS_DESFILE - int(tiempo_partida), 0) * 5
+	return maxi(total, 0)
+
+
+func resumen_desfile(gano: bool) -> Dictionary:
+	return {"puntos": puntos_desfile(gano), "jefes": jefes_caidos(gano), "gano": gano,
+		"tiempo": int(tiempo_partida), "golpes": golpes}
+
+
 # ---------------------------------------------------------------- guardado
 const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa", "extremo",
 	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
 	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
 	"coop", "personaje2", "vida2", "vida_max2",
 	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote",
-	"pagado", "mesas_volcadas", "golpes_piso"]
+	"pagado", "mesas_volcadas", "golpes_piso", "desfile", "ronda"]
 
 
 func volcar() -> Dictionary:
@@ -399,6 +441,8 @@ func restaurar(datos: Dictionary) -> void:
 	mesas_volcadas = 1  # de una guardada antes no se sabe: no cuenta como limpia
 	golpes_piso = -1
 	bote = 0  # las de antes del Bote empiezan sin él
+	desfile = false
+	ronda = 1
 	bajas_limpias = [0, 0]
 	contrato = []  # las guardadas antes del Contrato de la Casa no traen ninguno
 	_sin_coop()  # ni las de antes del cooperativo traen segundo jugador
@@ -466,6 +510,8 @@ func _fila_llena(fila: Array) -> bool:
 
 
 func jefe_del_piso() -> String:
+	if desfile:
+		return orden_jefes[clampi(ronda - 1, 0, orden_jefes.size() - 1)]
 	# En el modo infinito la lista crece: cada cinco pisos vuelve el Dueño.
 	while infinito and orden_jefes.size() < piso:
 		orden_jefes.append("dueno" if orden_jefes.size() % PISOS_TOTALES == PISOS_TOTALES - 1 else _jefe_infinito())

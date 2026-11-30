@@ -89,6 +89,13 @@ func _preparar_datos() -> void:
 	# En el reto la mesa es siempre la misma: en su sitio, los golpes, que restan puntos.
 	if Juego.diario:
 		_datos[-1] = {"texto": "GOLPES RECIBIDOS", "valor": Juego.golpes}
+	if Juego.desfile:
+		# El invitado no sabe ni los golpes ni el tiempo exactos del equipo: ve el marcador, sin puntos.
+		_datos[-1] = {"texto": "JEFES VENCIDOS", "valor": Juego.jefes_caidos(_gano)}
+		if not Red.espejo:
+			_datos[3] = {"texto": "PUNTOS", "valor": Juego.puntos_desfile(_gano)}
+			_datos[2] = {"texto": "GOLPES RECIBIDOS", "valor": Juego.golpes}
+			_datos.append({"texto": "RÉCORD DEL DESFILE", "valor": Progreso.desfile_record(Juego.personaje)})
 	if Juego.infinito:
 		_datos.append({"texto": "RÉCORD INFINITO", "valor": Progreso.mejor_infinito})
 
@@ -121,7 +128,7 @@ func frase() -> String:
 func opciones() -> Array:
 	if Juego.diario:
 		return []
-	return ["infinito", "otra", "menu"] if _gano else ["otra", "menu"]
+	return ["infinito", "otra", "menu"] if _gano and not Juego.desfile else ["otra", "menu"]
 
 
 func _hay_oferta() -> bool:
@@ -390,7 +397,7 @@ func _dibujar_titulo() -> void:
 			draw_string(Juego.fuente, Vector2(0, 100), Idioma.t("POR ESTA VEZ, LA CASA HA PERDIDO."), HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
 	else:
 		_dibujar_frase(78.0, 2.0)
-		frase = (Idioma.t("HAS LLEGADO AL PISO %d EN EL MODO INFINITO.") % Juego.piso) if Juego.infinito else (Idioma.t("HAS CAÍDO EN EL PISO %d DE %d.") % [Juego.piso, Juego.PISOS_TOTALES])
+		frase = (Idioma.t("HAS CAÍDO CONTRA EL JEFE %d DE %d.") % [Juego.ronda, Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("HAS LLEGADO AL PISO %d EN EL MODO INFINITO.") % Juego.piso) if Juego.infinito else (Idioma.t("HAS CAÍDO EN EL PISO %d DE %d.") % [Juego.piso, Juego.PISOS_TOTALES])
 		draw_string(Juego.fuente, Vector2(0, 100), frase, HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
 	if Juego.diario:
 		var nota := Idioma.t("RETO DEL %s") % Juego.fecha_reto

@@ -81,6 +81,7 @@ La última ronda va de que ganar cueste de verdad, sin daño que no se pueda esq
 - **Sala de apuestas**: en algunos pisos hay una sala con una tragaperras y una ruleta. Se juega con monedas del juego (o con un corazón, si vas sin blanca) y lo mismo te sale un 777 que una emboscada.
 - **Raros y élites**: algunos enemigos salen con un modificador (Veloz, Blindado, Explosivo, Divisor...) y los élites con dos, nombre propio y mejor botín.
 - **Contrato de la Casa**: cuando ganas con un personaje puedes firmar cláusulas que lo ponen más difícil (un corazón menos, tienda más cara, jefes con más vida...). Cada una suma calor, y el récord de calor se guarda por personaje. Los premios son solo de aspecto: dorsos de carta y un traje de gala.
+- **Desfile de jefes**: al vencer al Dueño por primera vez aparece un modo nuevo, los trece jefes seguidos en orden aleatorio y el Dueño al final. Entre uno y otro, dos corazones y una carta o un objeto a elegir. Puntúa por jefes, golpes y tiempo, con récord por personaje. También en cooperativo.
 - **Mesas por personaje**: cada personaje sube de mesa por su cuenta y lleva una ficha con la más alta que ha ganado.
 - **La cuenta de las cartas**: en cada ciclo se ve lo que suma o multiplica cada carta y el total.
 - **Otra mano**: al morir puedes repetir sin pasar por el menú, y el Dueño del Casino te suelta un comentario según qué te haya matado.

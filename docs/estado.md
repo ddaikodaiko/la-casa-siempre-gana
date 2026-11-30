@@ -17,9 +17,10 @@
 ## Pruebas
 - Cooperativo con inventarios separados: el J2 tiene `cartas2/objetos2/stats2/oro2/transformaciones2` en `Juego` y un motor y una barra de cartas propios; el botín (monedas, élites, tesoros, tienda, eventos) es por jugador. Prueba nueva: `prueba_inventarios`. Online: `Red.VERSION` 2.2-1 (subió a 2.2-2 con el Bote).
 - Ranking mundial por mejor mano, login (correo + OAuth) y retos diarios sembrados: ver `servidor/README.md`.
-- 22 pruebas de Godot en verde (todas las `tests/prueba_*.gd` menos `prueba_pareja`), más `tests/prueba_pareja.sh` (cooperativo online, dos procesos y el relé) y `tests/prueba_sql.py` (PostgreSQL local). Con un `online.cfg` en la raíz, `prueba_online` se salta la parte "sin configurar": pásala también en una copia sin él.
+- 23 pruebas de Godot en verde (todas las `tests/prueba_*.gd` menos `prueba_pareja`), más `tests/prueba_pareja.sh` (cooperativo online, dos procesos y el relé) y `tests/prueba_sql.py` (PostgreSQL local). Con un `online.cfg` en la raíz, `prueba_online` se salta la parte "sin configurar": pásala también en una copia sin él.
 - **El Bote** (`scripts/bote.gd`, nivel en `Juego.bote`): peldaños de 0 a 6; +1 por sala normal o jefe, -1 por golpe. Se cobra quedándose encima 0,6 s. Los premios salen de la semilla de la sala (etiqueta `bote`). Los golpes que se pagan con monedas (Heredera) o con el seguro no lo bajan. `Red.VERSION` 2.2-2. Prueba: `prueba_bote`.
 - **Reglas de personaje:** van como estadísticas en `efecto` (`personajes_db.gd`), así que se guardan, viajan al invitado y en pareja cada uno lleva la suya. Las 13 cartas de jefe de la Crupier (`"jefe"` en `cartas_db.gd`) quedan fuera de `CartasDB.baraja()`. El Tahúr es el personaje del reto diario: su regla también cambia el reto. `Red.VERSION` 2.2-3. Prueba: `prueba_personajes`.
+- **Desfile de jefes** (Boss Rush): `Juego.desfile` y `Juego.ronda` (1-13). El piso va de 1 a 5 con la ronda, así que todo lo que crece con el piso sigue como en una partida normal, y encima los jefes llevan x1,4. Cada ronda es una sola sala (`GeneradorMazmorra.solo_jefe`). Siempre en la Mesa Blanca, sin Contrato, sin Bote; no abre colección, no cuenta como partida ni como victoria y no da los logros de ganar. `Red.VERSION` 2.2-4. Prueba: `prueba_desfile`; el bot lo juega con `desfile=1`.
 - **Hora de cerrar:** si la última oleada dura más de 45 s, cada segundo sube un 6 % el daño que recibe y los vampíricos dejan de curar. Antes, con una fila floja, un vampírico podía hacer una sala imposible de acabar.
 - El bot en cooperativo (`coop=1`) tarda unos minutos por partida y solo escribe al final; `traza=1` enseña por dónde va.
 - Bot en solitario gana una partida completa en modo invencible.
@@ -30,7 +31,7 @@ Mejoras pedidas pero sin empezar (se lanzaron agentes y el límite de uso los co
 1. ~~**Personajes con mecánica propia.**~~ Hechos (decisiones en `docs/hoja_de_ruta_pendientes.md`; prueba `prueba_personajes`).
 2. **Ediciones de carta estilo Balatro.** Normal, Foil (+6 fijo), Holo (+4 mult), Policromo (×1.4), Negativo (+1 ranura efectiva). Migrar `Juego.cartas` a `Array[Dictionary]`.
 3. **Narrativa del Dueño.** Frase al empezar la partida, al vencer cada jefe, hilo narrativo que avanza con `Progreso.partidas`, final alternativo al desbloquear. 40+ frases nuevas con sus traducciones.
-4. **Boss Rush.** 13 jefes seguidos, con cura y una carta u objeto entre jefes. Desbloqueado al vencer al Dueño. Modo propio sin mezclas con extremo/imposible/infinito.
+4. ~~**Boss Rush.**~~ Hecho: el desfile de jefes (prueba `prueba_desfile`).
 5. ~~**12 logros secretos.**~~ Hechos (`LogrosDB` con `"secreto"` y `"pista"`; prueba `prueba_secretos`).
 
 ## Después de /clear

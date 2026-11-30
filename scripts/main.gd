@@ -86,6 +86,8 @@ const MAX_ENEMIGOS := 105  # antes 90; los que esperan a nacer también cuentan
 # Cooperativo local: dos jugadores en la misma sala.
 const COOP_PRESUPUESTO := 1.7  # enemigos por sala
 const COOP_VIDA_JEFE := 1.8
+const VIDA_JEFE_DESFILE := 1.4
+const CURA_DESFILE := 4  # dos corazones entre jefe y jefe
 const COOP_VIDA_ENEMIGOS := 1.15
 const COOP_ELITES := 1.6  # más élites en pareja
 const COOP_ULTIMOS := 6  # se desesperan antes: hay más gente a la que perseguir
@@ -355,11 +357,12 @@ func _otra_mano() -> void:
 	var mesa: int = Juego.mesa
 	var extremo: bool = Juego.extremo and not Juego.imposible
 	var imposible: bool = Juego.imposible
+	var desfile: bool = Juego.desfile
 	if not Juego.coop:
 		_coop_cfg = {}  # se acabó en solitario: la otra mano también
 	_ir_al_menu()
 	_menu.cerrar()
-	empezar_partida(personaje, mesa, extremo, imposible)
+	empezar_partida(personaje, mesa, extremo, imposible, desfile)
 
 
 ## Tras ganar se sigue bajando con todo lo que llevabas.
@@ -418,17 +421,17 @@ func empezar_reto() -> void:
 		_aviso.text = Idioma.t("PRÁCTICA: ESTE INTENTO NO PUNTÚA")
 
 
-func empezar_partida(personaje := "", mesa := -1, extremo := false, imposible := false) -> void:
-	Juego.nueva_partida(0, personaje, mesa, extremo, false, imposible)
+func empezar_partida(personaje := "", mesa := -1, extremo := false, imposible := false, desfile := false) -> void:
+	Juego.nueva_partida(0, personaje, mesa, extremo, false, imposible, desfile)
 	if not _coop_cfg.is_empty():
 		Juego.activar_coop(String(_coop_cfg.personaje2))
 	_arrancar()
 
 
 ## Desde la selección de personaje: con el J2 unido, la partida es cooperativa.
-func _al_elegir_personaje(personaje: String, mesa: int, extremo: bool, imposible: bool) -> void:
+func _al_elegir_personaje(personaje: String, mesa: int, extremo: bool, imposible: bool, desfile := false) -> void:
 	_coop_cfg = _pareja.config_coop() if _pareja.anfitrion() else _seleccion.config_coop()
-	empezar_partida(personaje, mesa, extremo, imposible)
+	empezar_partida(personaje, mesa, extremo, imposible, desfile)
 
 
 func continuar_partida() -> void:
@@ -500,6 +503,12 @@ func _generar_piso() -> void:
 	if Juego.diario:
 		# La fecha del reto, no la de ahora: si pasas la medianoche jugando, sigue siendo tu reto.
 		Juego.azar.seed = Juego.semilla_de("reto:%s:%d" % [Juego.fecha_reto, Juego.piso])
+	if Juego.desfile:
+		salas = GeneradorMazmorra.solo_jefe(Juego.azar)
+		_hud.salas = salas
+		_pintar_piso()
+		entrar_sala(GeneradorMazmorra.INICIO, Vector2i.ZERO)
+		return
 	salas = GeneradorMazmorra.generar(Juego.azar, mini(12 + Juego.piso, 15))
 	_quitar_tienda_si_extremo()
 	_quitar_apuestas_si_extremo()
@@ -624,7 +633,7 @@ func _colocar_jugador(venimos: Vector2i) -> void:
 		Vector2i.DOWN: jugador.position = Vector2(320, 50)
 		Vector2i.LEFT: jugador.position = Vector2(606, 160)
 		Vector2i.RIGHT: jugador.position = Vector2(34, 160)
-		_: jugador.position = Sala.CENTRO
+		_: jugador.position = Vector2(320, 250) if Juego.desfile else Sala.CENTRO  # el jefe, arriba
 	if jugador2 != null:
 		# El J2 entra al lado del J1, hacia dentro de la sala.
 		jugador2.velocity = Vector2.ZERO
@@ -877,6 +886,8 @@ func _subir_bote() -> void:
 		return
 	if tipo == TIPO.JEFE and Juego.piso >= Juego.PISOS_TOTALES and not Juego.infinito:
 		return
+	if Juego.desfile:
+		return  # el desfile tiene sus propios premios
 	var lleno := Juego.bote >= Bote.MAX
 	Juego.poner_bote(Juego.bote + 1)
 	_crear_bote()
@@ -970,19 +981,21 @@ func _empezar_jefe() -> void:
 	_sala.poner_puertas(false)
 	_oleadas = []
 	_sala_t = 0.0
-	if Juego.jefe_del_piso() == "dueno" and not Juego.imposible and _cartas_puestas(0) <= MANO_VACIA and (not Juego.coop or _cartas_puestas(1) <= MANO_VACIA):
+	if Juego.jefe_del_piso() == "dueno" and not Juego.imposible and not Juego.desfile and _cartas_puestas(0) <= MANO_VACIA and (not Juego.coop or _cartas_puestas(1) <= MANO_VACIA):
 		Juego.marcar_logro("mano_vacia")  # en el imposible solo hay dos ranuras: no tendría mérito
 	var jefe := Jefe.crear(Juego.jefe_del_piso())
 	jefe.position = Vector2(320, 110)
 	var vida_jefe := (1.0 + (Juego.piso - 1) * 0.9) * (1.4 if Juego.mesa >= 4 else 1.0)
 	if Juego.clausula("jefes"):
 		vida_jefe *= 1.4
+	if Juego.desfile:
+		vida_jefe *= VIDA_JEFE_DESFILE
 	vida_jefe *= VIDA_JEFE_EXTREMO if Juego.extremo else VIDA_JEFE_NORMAL
 	vida_jefe *= Juego.refuerzo_jefe()
 	if Juego.coop:
 		vida_jefe *= COOP_VIDA_JEFE
 	jefe.preparar(vida_jefe)
-	mostrar_cartel(Idioma.t(jefe.nombre), "")
+	mostrar_cartel(Idioma.t(jefe.nombre), Idioma.t("JEFE %d/%d") % [Juego.ronda, Juego.orden_jefes.size()] if Juego.desfile else "")
 	# La entrada del jefe, de cine: franjas, la cámara se le acerca y el tiempo se frena.
 	_jugo.cine(1.7, jefe.position, 0.09)
 	_jugo.camara_lenta(0.7, 0.4)
@@ -1026,7 +1039,10 @@ func _terminar_combate() -> void:
 		if Juego.stat("monedas_sala", i) > 0.0:
 			Juego.ganar_oro(int(Juego.stat("monedas_sala", i)), i)
 	if actual.tipo == TIPO.JEFE:
-		_crear_salida_jefe(true)
+		if Juego.desfile:
+			_crear_respiro()
+		else:
+			_crear_salida_jefe(true)
 		_robar_al_jefe(true)
 		Sonido.musica("piso")
 		return
@@ -1061,9 +1077,11 @@ func _al_morir_enemigo(posicion: Vector2, oro_prob: float, tipo: String, monedas
 		_soltar_moneda(posicion)
 	if tipo == "jefe":
 		sacudir(8.0)
-		Juego.curar_equipo(1)  # hardcore: un jefe ya solo devuelve medio corazón
+		if not Juego.desfile:  # ahí cura el respiro
+			Juego.curar_equipo(1)  # hardcore: un jefe ya solo devuelve medio corazón
 		Sonido.tocar("jefe_muere")
-		Juego.novedades += Progreso.al_vencer_jefe(Juego.jefe_del_piso(), Juego.azar_combate)
+		if not Juego.desfile:  # trece jefes por partida abrirían la colección entera de una vez
+			Juego.novedades += Progreso.al_vencer_jefe(Juego.jefe_del_piso(), Juego.azar_combate)
 		# Los jefes relámpago: _sala_t cuenta desde que entra el jefe.
 		if Juego.jefe_del_piso() == "pez" and _sala_t < PEZ_VOLADOR:
 			Juego.marcar_logro("pez_volador")
@@ -1437,6 +1455,37 @@ func _crear_recogible(clase: int, ruta: String, posicion: Vector2) -> Recogible:
 	return r
 
 
+## Entre jefe y jefe del desfile: dos corazones y, en el suelo, una carta (de tres) o uno de dos
+## objetos. Coger una cosa retira las demás. En pareja, un lado para cada uno. Tras el último, solo
+## la salida.
+func _crear_respiro() -> void:
+	_crear_recogible(Recogible.Clase.TRAMPILLA, "res://assets/objetos/trampilla.png", Sala.CENTRO)
+	if Juego.ronda >= Juego.orden_jefes.size():
+		return
+	Juego.curar_equipo(CURA_DESFILE)
+	var vistos: Array = []
+	for i in _indices_botin():
+		var x := -80.0 if i == 0 else 80.0
+		var carta := _crear_recogible(Recogible.Clase.CARTA, Progreso.ruta_dorso(), Sala.CENTRO + Vector2(x, -22))
+		carta.datos = {"cuantas": 3, "suerte": 0.8, "etiqueta": "respiro", "respiro": true}
+		if Juego.coop:
+			_dar_dueno(carta, i)
+		for k in 2:
+			var id := Juego.robar_objeto(vistos, Juego.azar_para(int(actual.semilla), "respiro%d%s" % [k, Juego.sufijo(i)]))
+			if id != "":
+				vistos.append(id)
+				var o := _crear_objeto_suelo(id, Sala.CENTRO + Vector2(x, 34 + 56 * k), i if Juego.coop else -1)
+				o.datos["respiro"] = true
+	mostrar_cartel(Idioma.t("RESPIRO"), Idioma.t("COGE UNA COSA: LA CARTA O UNO DE LOS OBJETOS."))
+
+
+## Has cogido algo del respiro: lo demás que era para ti, fuera.
+func _cerrar_respiro(cogido: Recogible) -> void:
+	for r in _recogibles.get_children():
+		if r != cogido and r.datos.get("respiro", false) and int(r.datos.get("dueno", -1)) == int(cogido.datos.get("dueno", -1)):
+			r.queue_free()
+
+
 func _crear_salida_jefe(recien_ganado := false) -> void:
 	_crear_recogible(Recogible.Clase.TRAMPILLA, "res://assets/objetos/trampilla.png", Sala.CENTRO)
 	# Un premio para cada uno (en pareja, a un lado y al otro de la trampilla).
@@ -1624,7 +1673,7 @@ func _crear_premio_tesoro() -> void:
 			_crear_objeto_suelo(id, Sala.CENTRO + Vector2(46 + 32 * i, 0), i if Juego.coop else -1)
 
 
-func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1, del_bote := false) -> void:
+func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1, del_bote := false) -> Recogible:
 	var r := _crear_recogible(Recogible.Clase.OBJETO, "res://assets/objetos/pedestal.png", posicion)
 	r.datos = {"id": id, "bote": del_bote}
 	if dueno >= 0 and Juego.coop:
@@ -1638,6 +1687,7 @@ func _crear_objeto_suelo(id: String, posicion: Vector2, dueno := -1, del_bote :=
 	icono.scale = Vector2(2, 2)
 	icono.position = Vector2(0, -12)
 	r.add_child(icono)
+	return r
 
 
 func _crear_tienda() -> void:
@@ -2015,6 +2065,8 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 	var i: int = quien.indice if Juego.coop else 0
 	if Juego.coop and r.datos.has("dueno") and int(r.datos.dueno) != i:
 		return  # es del otro
+	if r.datos.get("respiro", false):
+		_cerrar_respiro(r)
 	match r.clase:
 		Recogible.Clase.MONEDA:
 			var valor := 1 + int(Juego.stat("moneda_extra", i))
@@ -2066,7 +2118,23 @@ func recogido(r: Recogible, quien: Node2D = null) -> void:
 			_bajar_piso()
 
 
+## El desfile no baja pisos: pasa al jefe siguiente, o gana si ya no quedan.
+func _siguiente_jefe() -> void:
+	if Juego.ronda >= Juego.orden_jefes.size():
+		_ganar()
+		return
+	Juego.poner_ronda(Juego.ronda + 1)
+	Juego.rellenar_ordagos()
+	for i in _indices_botin():
+		Juego.ganar_oro(int(Juego.oro_de(i) * Juego.stat("intereses", i)), i)
+	Sonido.tocar("bajar")
+	_generar_piso()
+
+
 func _bajar_piso() -> void:
+	if Juego.desfile:
+		_siguiente_jefe()
+		return
 	if Juego.golpes == Juego.golpes_piso:
 		Juego.marcar_logro("golpe_perfecto")
 	Juego.golpes_piso = Juego.golpes
@@ -2149,7 +2217,8 @@ func _perder() -> void:
 
 
 func _ganar() -> void:
-	Juego.novedades += Progreso.al_ganar(Juego.mesa, Juego.extremo, Juego.personaje, Juego.calor())
+	if not Juego.desfile:  # el desfile lleva su propia cuenta
+		Juego.novedades += Progreso.al_ganar(Juego.mesa, Juego.extremo, Juego.personaje, Juego.calor())
 	_acabar(true)
 
 
@@ -2165,15 +2234,19 @@ func _acabar(gano: bool) -> void:
 	Sonido.musica("")
 	Guardado.borrar()
 	# Las derrotas seguidas (para el Dueño): ganar las borra; morir en el infinito no cuenta.
-	if gano:
+	if Juego.desfile:
+		pass
+	elif gano:
 		Progreso.contadores["derrotas_seguidas"] = 0
 	elif not Juego.infinito:
 		Progreso.sumar("derrotas_seguidas", 1)
-	if Juego.infinito:
+	if Juego.desfile:
+		Progreso.registrar_desfile(Juego.personaje, Juego.resumen_desfile(gano))
+	elif Juego.infinito:
 		Progreso.registrar_infinito(Juego.piso)
 	else:
 		Juego.novedades += Progreso.al_terminar_partida()
-	Juego.revisar_logros(gano)
+	Juego.revisar_logros(gano and not Juego.desfile)  # los de ganar piden una partida de verdad
 	if Juego.diario:
 		var resumen := Juego.resumen_reto(gano)
 		if Juego.reto_puntuable:
@@ -2746,6 +2819,8 @@ func acabar_espejo(gano: bool, contar := true) -> void:
 	_hud.jefe_espejo = []
 	Sonido.musica("")
 	Juego.novedades = []
+	if Juego.desfile:
+		contar = false  # ni suma partidas ni victorias
 	if gano and contar and not Juego.infinito:
 		Juego.novedades += Progreso.al_ganar(Juego.mesa, Juego.extremo, Juego.personaje2, 0)
 	if contar and not Juego.infinito:
