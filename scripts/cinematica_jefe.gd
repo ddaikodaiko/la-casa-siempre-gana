@@ -42,6 +42,7 @@ const COLOR_FONDO := Color(0.0, 0.0, 0.0, 0.72)
 const COLOR_FRANJA := Color8(220, 40, 55)  # rojo cómic de las franjas
 
 var _activa := false
+var _lanzamiento := 0  # para que un timer de seguridad caduco no cierre una cinemática nueva
 var _t := 0.0
 var _dur := DURACION
 var _id := ""
@@ -112,8 +113,22 @@ func lanzar(id: String, textura: Texture2D, hframes: int, duracion := -1.0) -> v
 	_t = 0.0
 	visible = true
 	_activa = true
+	_lanzamiento += 1
 	_lienzo.queue_redraw()
 	Sonido.tocar("rajo")
+	# Red de seguridad: si por lo que sea _process no corre, un timer cierra la cinemática
+	# y emite "terminada" para que el juego nunca se quede parado esperándola.
+	_programar_cierre_seguro(_dur + 0.5, _lanzamiento)
+
+
+## Garantiza que, aunque algo deje a _process sin correr, "terminada" se emite y el juego
+## sigue. Si alguien lanza otra cinemática antes de que el timer salte, "marca" ya no coincide
+## con _lanzamiento y el timer caduco se ignora para no cerrar la nueva.
+func _programar_cierre_seguro(segundos: float, marca: int) -> void:
+	var t := get_tree().create_timer(segundos, true, true, false)
+	t.timeout.connect(func():
+		if _activa and marca == _lanzamiento:
+			_cerrar())
 
 
 func _lado_a_pos(lado: String) -> Vector2:

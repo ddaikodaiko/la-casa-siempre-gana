@@ -72,7 +72,7 @@ func _ir_a(vista: Vista) -> void:
 		Vista.PAUSA:
 			_items = ["continuar", "opciones", "portada"]
 		Vista.OPCIONES:
-			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "cinematica", "vibracion", "volver"]
+			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "vibracion", "volver"]
 			if not web:
 				_items.insert(3, "pantalla")
 	queue_redraw()
@@ -225,8 +225,6 @@ func _activar(id: String, sentido: int) -> void:
 		"desglose":
 			Juego.desglose_ciclo = not Juego.desglose_ciclo
 			Juego.guardar_ajustes()
-		"cinematica":
-			Juego.cinematica_jefe = not Juego.cinematica_jefe
 			Juego.guardar_ajustes()
 		"vibracion":
 			Mando.vibracion = not Mando.vibracion
@@ -265,7 +263,6 @@ func _texto(id: String) -> String:
 		"numeros": return Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
 		"vibracion": return Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
 		"desglose": return Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)
-		"cinematica": return Idioma.t("CINEMÁTICA DE JEFE: %s") % _si_no(Juego.cinematica_jefe)
 	return id
 
 

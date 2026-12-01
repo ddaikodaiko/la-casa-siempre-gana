@@ -762,5 +762,4 @@ const TEXTOS := {
 	"MEJOR MANO: %d": "MEILLEURE MAIN: %d",
 	"FLECHAS: MOVER   H: HOY/HISTÓRICO   M: PUNTOS/MANO   N: NOMBRE   U: CUENTA   R: RECARGAR": "FLÈCHES: DÉFILER   H: JOUR/TOUT   M: POINTS/MAIN   N: NOM   U: COMPTE   R: RECHARGER",
 	# Opción de la presentación del jefe
-	"CINEMÁTICA DE JEFE: %s": "INTRO DU BOSS: %s",
 }
