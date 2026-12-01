@@ -186,6 +186,7 @@ var _hint_maquina := ""
 @onready var _menu: Menu = $UI/Menu
 @onready var _cartel: Label = $UI/Cartel
 @onready var _cartel_sub: Label = $UI/CartelSub
+var _cinematica: CinematicaJefe
 
 
 func _ready() -> void:
@@ -224,6 +225,8 @@ func _ready() -> void:
 	_menu.continuar.connect(_reanudar)
 	_menu.ir_a_portada.connect(_ir_al_menu)
 	_crear_pantallas_extra()
+	_cinematica = CinematicaJefe.new()
+	add_child(_cinematica)
 	Input.joy_connection_changed.connect(_al_cambiar_mando)
 	get_tree().paused = true
 	_menu.abrir_principal()
@@ -1037,7 +1040,8 @@ func _empezar_jefe() -> void:
 	_sala_t = 0.0
 	if Juego.jefe_del_piso() == "dueno" and not Juego.imposible and not Juego.desfile and _cartas_puestas(0) <= MANO_VACIA and (not Juego.coop or _cartas_puestas(1) <= MANO_VACIA):
 		Juego.marcar_logro("mano_vacia")  # en el imposible solo hay dos ranuras: no tendría mérito
-	var jefe := Jefe.crear(Juego.jefe_del_piso())
+	var id_jefe: String = Juego.jefe_del_piso()
+	var jefe := Jefe.crear(id_jefe)
 	jefe.position = Vector2(320, 110)
 	var vida_jefe := (1.0 + (Juego.piso - 1) * 0.9) * (1.4 if Juego.mesa >= 4 else 1.0)
 	if Juego.clausula("jefes"):
@@ -1049,15 +1053,31 @@ func _empezar_jefe() -> void:
 	if Juego.coop:
 		vida_jefe *= COOP_VIDA_JEFE
 	jefe.preparar(vida_jefe)
-	mostrar_cartel(Idioma.t(jefe.nombre), Idioma.t("JEFE %d/%d") % [Juego.ronda, Juego.orden_jefes.size()] if Juego.desfile else "")
+	# El jefe entra en la horda ya, para que todo lo demás pueda contar con él (incluidas
+	# las pruebas); la pelea no empieza hasta que terminen la cinemática y el flujo de cine.
+	_horda.anadir_jefe(jefe)
+	# Datos que se usan después del await: si el jefe muere mientras tanto, se habrá liberado.
+	var nombre_jefe: String = jefe.nombre
+	var pos_jefe: Vector2 = jefe.position
+	var tex_jefe: Texture2D = jefe.texture
+	var hf_jefe: int = jefe.hframes
+	# Presentación del jefe estilo cómic, sin texto (sirve en todos los idiomas).
+	# El cartel con el nombre, el cine y la música se ponen cuando acaba (o cuando se salta).
+	if Juego.cinematica_jefe and _cinematica != null and tex_jefe != null:
+		var dur: float = CinematicaJefe.DURACION_DESFILE if Juego.desfile else CinematicaJefe.DURACION
+		_cinematica.lanzar(id_jefe, tex_jefe, hf_jefe, dur)
+		await _cinematica.terminada
+		if not en_combate:
+			# Mientras tanto se salió de la sala (por ejemplo, el final del juego).
+			return
+	mostrar_cartel(Idioma.t(nombre_jefe), Idioma.t("JEFE %d/%d") % [Juego.ronda, Juego.orden_jefes.size()] if Juego.desfile else "")
 	# La entrada del jefe, de cine: franjas, la cámara se le acerca y el tiempo se frena.
-	_jugo.cine(1.7, jefe.position, 0.09)
+	_jugo.cine(1.7, pos_jefe, 0.09)
 	_jugo.camara_lenta(0.7, 0.4)
 	_jugo.destello(Color(1, 0.9, 0.8, 0.25), 0.35)
 	sacudir(5.0)
 	Sonido.tocar("jefe_aparece")
 	Sonido.musica("jefe")
-	_horda.anadir_jefe(jefe)
 	_arrancar_filas()
 
 
@@ -2002,6 +2022,8 @@ func algo_a_mano(quien: Node2D) -> bool:
 func quizas_pausar() -> void:
 	if get_tree().paused and not _pareja.pausa_prestada():
 		return
+	if _cinematica != null and _cinematica.en_curso():
+		_cinematica.saltar()
 	get_tree().paused = true
 	_menu.abrir_pausa()
 	_pareja.avisar_pausa(true)

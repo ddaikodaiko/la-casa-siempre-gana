@@ -524,6 +524,33 @@ def efectos_apuestas():
     guardar("premio_gordo", campanas + timbre[:len(campanas)] * caida(len(campanas) / FS, 2.5)[:len(campanas)], 0.6)
 
 
+def efectos_cinematica():
+    """Los dos golpes de la entrada del jefe: el rajo (whoosh más golpe metálico corto)
+    y la metralla (tres impactos seguidos para la pose). Va al final: su propio azar."""
+    propio = np.random.default_rng(1813)
+    # Rajo: silbido que sube de intensidad y se corta en un clac metálico.
+    d = 0.22
+    whoosh = propio.uniform(-1.0, 1.0, int(FS * d)) * 0.6 * caida(d, 11)
+    whoosh *= np.linspace(0.2, 1.0, int(FS * d))
+    clac = np.zeros(int(FS * d))
+    gd = 0.07
+    gol = (cuadrada(barrido(1400, 180, gd), gd, 0.3) + triangular(barrido(820, 120, gd), gd)) * caida(gd, 22)
+    off = int(FS * (d - gd - 0.01))
+    clac[off:off + len(gol)] = gol
+    guardar_limpio("rajo", whoosh + clac, 0.6, 3)
+    # Metralla: tres golpes gruesos muy seguidos, para la pose final.
+    d = 0.35
+    mezcla = np.zeros(int(FS * d))
+    for i, t0 in enumerate([0.0, 0.055, 0.115]):
+        dg = 0.14
+        parte = (triangular(barrido(220 - i * 30, 55, dg), dg) * 0.8
+                + propio.uniform(-1.0, 1.0, int(FS * dg)) * 0.4) * caida(dg, 14)
+        ini = int(FS * t0)
+        fin = min(ini + len(parte), len(mezcla))
+        mezcla[ini:fin] += parte[:fin - ini]
+    guardar_limpio("metralla", mezcla, 0.7, 3)
+
+
 if __name__ == "__main__":
     efectos()
     musica_menu()
@@ -535,3 +562,4 @@ if __name__ == "__main__":
     capa_piso()
     capa_jefe()
     efectos_apuestas()
+    efectos_cinematica()

@@ -141,6 +141,7 @@ var numeros_dano := true
 var volumen_musica := 0.6
 var volumen_efectos := 0.8
 var desglose_ciclo := true  # la cuenta de cada carta encima de la fila ("+5", "x2")
+var cinematica_jefe := true  # la presentación del jefe al entrar a su sala
 
 # Pantallas táctiles
 var tactil := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -156,6 +157,10 @@ func _ready() -> void:
 	ThemeDB.fallback_font = fuente
 	ThemeDB.fallback_font_size = 8
 	cargar_ajustes()
+	# En las pruebas sueltas (godot -s res://tests/…) la presentación del jefe estorba:
+	# muchas suponen que _empezar_jefe() es síncrono. Se apaga automáticamente.
+	if OS.get_cmdline_args().has("-s"):
+		cinematica_jefe = false
 	Progreso.cargar()
 	nueva_partida()
 
@@ -174,6 +179,7 @@ func cargar_ajustes() -> void:
 		volumen_efectos = cfg.get_value("ajustes", "volumen_efectos", 0.8)
 		Mando.vibracion = cfg.get_value("ajustes", "vibracion", true)
 		desglose_ciclo = cfg.get_value("ajustes", "desglose_ciclo", true)
+		cinematica_jefe = cfg.get_value("ajustes", "cinematica_jefe", true)
 	_aplicar_pantalla()
 
 
@@ -187,6 +193,7 @@ func guardar_ajustes() -> void:
 	cfg.set_value("ajustes", "volumen_efectos", volumen_efectos)
 	cfg.set_value("ajustes", "vibracion", Mando.vibracion)
 	cfg.set_value("ajustes", "desglose_ciclo", desglose_ciclo)
+	cfg.set_value("ajustes", "cinematica_jefe", cinematica_jefe)
 	cfg.save(RUTA_AJUSTES)
 
 

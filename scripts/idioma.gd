@@ -769,6 +769,8 @@ const EN := {
 	"MANO": "HAND",
 	"MEJOR MANO: %d": "BEST HAND: %d",
 	"FLECHAS: MOVER   H: HOY/HISTÓRICO   M: PUNTOS/MANO   N: NOMBRE   U: CUENTA   R: RECARGAR": "ARROWS: SCROLL   H: TODAY/ALL TIME   M: POINTS/HAND   N: NAME   U: ACCOUNT   R: RELOAD",
+	# Opción de la presentación del jefe
+	"CINEMÁTICA DE JEFE: %s": "BOSS INTRO: %s",
 }
 
 
