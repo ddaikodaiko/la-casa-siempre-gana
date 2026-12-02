@@ -4,13 +4,22 @@
 
 **[Juega gratis en el navegador](https://hellboy1240.itch.io/la-casa-siempre-gana)**
 
-Un roguelike en un casino subterráneo. Es la mezcla de tres juegos que me encantan: las mazmorras de The Binding of Isaac, las hordas de Vampire Survivors y las cartas de Balatro.
+Un roguelike de cartas en un casino subterráneo, **con cooperativo local y online**. Es la mezcla de tres juegos que me encantan: las mazmorras de The Binding of Isaac, las hordas de Vampire Survivors y las cartas de Balatro, pensado para jugarlo solo o con un amigo en la misma pantalla o cada uno en su casa.
 
 Solo te mueves. Tu personaje ataca por su cuenta, y lo que hace depende de una fila de cartas que se ejecutan de izquierda a derecha en cada ciclo. Un modificador lo gasta el siguiente ataque y un multiplicador solo cuenta lo que tiene a su izquierda, así que la misma mano puede hacer 31 de daño o 93 según cómo la ordenes.
 
 [Tráiler](media/trailer.mp4)
 
 ## Qué hay dentro
+
+### Cooperativo
+
+- **Cooperativo local**: dos jugadores en la misma pantalla, cada uno con sus corazones, su propia fila de cartas, sus objetos, su oro y su botín. Nada se comparte, y un objeto no puede estar en los dos inventarios al mismo tiempo. Si uno cae, el otro lo levanta quedándose a su lado.
+- **Cooperativo online**: lo mismo pero con cada jugador en su casa. Uno crea una sala y le pasa el código de cuatro letras al otro. El juego trae ya configurado un pequeño relé en Cloud Run para que funcione de serie, y si prefieres montar el tuyo, en `servidor/rele/` están el código y las instrucciones.
+- En pareja el juego aprieta: cada uno recibe su propia carta de sala, cofre y tienda; los enemigos son más rápidos y atacan más seguido, los tiradores disparan al que está más lejos, los élites pegan doble y los jefes se enfurecen por debajo del 30 % de vida. El Pez, el Dueño y la Ruleta tienen ataques propios pensados para dos jugadores.
+- También co-op en el modo desfile de jefes, el reto diario y todos los modos de dificultad.
+
+### El resto
 
 - 5 pisos generados al azar. Al entrar en una sala se cierran las puertas hasta que no quede nadie.
 - 13 jefes: el Pez Rojo siempre abre la partida y el Dueño del Casino siempre la cierra. En medio salen tres entre la Tragaperras, la Ruleta, la Mosca Crupier, el Rey del 21, los Dados Locos, el Revólver, la Bingo, el Trilero Mayor, la Caja Registradora, el Coctelero y el Jugador de Póker. Cada uno funciona con las reglas de su juego: la Mosca reparte manos de baccarat y el Rey se queda aturdido si se pasa de 21.
@@ -30,9 +39,6 @@ Solo te mueves. Tu personaje ataca por su cuenta, y lo que hace depende de una f
 - Modo infinito: al ganar puedes seguir bajando con lo que llevas, y cada piso es peor que el anterior.
 - Se puede jugar en el móvil, con un joystick que aparece donde pones el dedo.
 - Se puede jugar con mando, con vibración y ayudas con los botones de cada marca.
-- Cooperativo local para dos jugadores en la misma pantalla: cada uno con sus corazones, su propia fila de cartas, sus objetos, su oro y su botín (nada se comparte, y un objeto no puede estar en los dos inventarios), y reanimaciones.
-- Cooperativo online: lo mismo, cada uno en su casa. Uno crea una sala y le pasa el código de cuatro letras al otro. Viene apagado hasta que se configura un relé (`servidor/rele/`, pasos en `servidor/README.md`).
-- En pareja el juego aprieta: cada uno recibe su propia carta de sala, cofre y tienda; los enemigos son más rápidos y atacan más seguido, los tiradores disparan al que está más lejos, los élites pegan doble y los jefes se enfurecen por debajo del 30 % de vida y el Pez, el Dueño y la Ruleta tienen ataques propios para dos jugadores. Si uno cae, el otro lo levanta quedándose a su lado.
 - En español, inglés, portugués de Brasil, francés, alemán e italiano.
 
 | | |

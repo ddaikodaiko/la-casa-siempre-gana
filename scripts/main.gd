@@ -1511,9 +1511,12 @@ func _cruzar_puerta(d: Vector2i) -> void:
 	_cambiando_sala = true
 	var destino: Vector2i = actual.pos + d
 	# Fundido casi instantáneo (antes 0,09 + 0,12 s): de una pelea a la siguiente.
+	# Red de seguridad: si el tween se queda colgado (pausa justo al cruzar, foco perdido,
+	# lo que sea) un timer de medio segundo avisa igual y el juego no se queda clavado.
 	var ida := create_tween()
 	ida.tween_property(_fundido, "color:a", 1.0, 0.05)
-	await ida.finished
+	var cerrojo := get_tree().create_timer(0.5, true, false, true)
+	await Juego.primero_de(ida.finished, cerrojo.timeout)
 	entrar_sala(destino, d)
 	var vuelta := create_tween()
 	vuelta.tween_property(_fundido, "color:a", 0.0, 0.07)

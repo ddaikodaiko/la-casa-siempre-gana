@@ -193,11 +193,22 @@ func _ready() -> void:
 	Sonido.aplicar_volumenes(Juego.volumen_musica, Juego.volumen_efectos)
 
 
-## Al cerrar, nada sonando: si no, el servidor de audio se queda con las pistas.
-func _exit_tree() -> void:
+## Al cerrar, nada sonando: así los AudioStreamPlayback dejan de estar vivos y Godot
+## no avisa de "ObjectDB instances were leaked at exit". Las pruebas llaman `silenciar()`
+## directamente antes de `quit()` sobre la instancia; en el juego lo hace `_exit_tree`.
+func silenciar() -> void:
 	for reproductor in _voces + [_reproductor_musica, _capa, _latido]:
-		reproductor.stop()
-		reproductor.stream = null
+		if reproductor != null:
+			reproductor.stream = null
+			reproductor.stop()
+	_efectos.clear()
+	_musicas.clear()
+	_capas.clear()
+	_largo.clear()
+
+
+func _exit_tree() -> void:
+	silenciar()
 	if _yo == self:
 		_yo = null
 

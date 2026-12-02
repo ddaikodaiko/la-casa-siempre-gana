@@ -49,6 +49,13 @@ func _correr() -> void:
 	for parte in [_todos_los_jefes, _duracion, _desactivada, _desfile_corto, _saltos, _cartel_despues, _jefe_desconocido]:
 		await parte.call()
 	print("FALLOS: %d" % _fallos)
+	# Antes de cerrar, silenciamos el audio y esperamos un par de frames para que el
+	# servidor de audio suelte los AudioStreamPlayback: así Godot no avisa de
+	# "ObjectDB instances were leaked at exit".
+	if m._sonido != null:
+		m._sonido.silenciar()
+		for _i in 5:
+			await physics_frame
 	quit(1 if _fallos > 0 else 0)
 
 
