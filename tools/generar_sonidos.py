@@ -551,6 +551,146 @@ def efectos_cinematica():
     guardar_limpio("metralla", mezcla, 0.7, 3)
 
 
+# ------------------------------------------------------------------ más música (punto 21 de la lista)
+# Dos pistas de piso y una de jefe más, cada una con su capa de intensidad (mismo tempo y largo).
+# Sonido las reparte por piso: así una partida larga no suena siempre a lo mismo.
+ACORDES_MAS = {
+    "Gm": [-2, 1, 5, 8], "A7": [0, 4, 7, 10], "Em": [-5, -2, 2, 5], "B7": [2, 6, 9, 12],
+}
+
+
+def acorde(nombre):
+    return ACORDES[nombre] if nombre in ACORDES else ACORDES_MAS[nombre]
+
+
+def grave(raiz):
+    """La raíz llevada a la octava del bajo (de Mi1 a Re#2), para que no baje de más."""
+    return ((raiz + 5) % 12) - 5 - 24
+
+
+def musica_piso2():
+    """Tango de ruleta: bajo de habanera, acordes marcados y una melodía que se arrastra."""
+    p = Pista(116, 16)
+    prog = ["Dm", "Dm", "A7", "A7", "Gm", "Dm", "A7", "Dm"] * 2
+    for c, nombre in enumerate(prog):
+        ac = acorde(nombre)
+        base = c * 4
+        raiz = grave(ac[0])
+        for mitad in (0, 2):
+            for pulso, nota, dur in ((0, raiz, 0.7), (0.75, raiz + 12, 0.22), (1, raiz + 7, 0.45), (1.5, raiz + 12, 0.45)):
+                p.nota(base + mitad + pulso, nota, dur, triangular, 0.5, 5)
+        for golpe in range(4):  # marcato: cada negra, más fuerte en la 1 y la 3
+            for nota in ac:
+                p.nota(base + golpe, nota, 0.3, cuadrada, 0.055 if golpe % 2 == 0 else 0.035, 10, 0.25)
+        for golpe in (0, 0.75, 1.5, 2, 2.75, 3.5):  # castañuelas
+            p.charles(base + golpe, 0.07)
+        p.bombo(base, 0.55)
+        p.bombo(base + 2, 0.4)
+        p.caja(base + 3.5, 0.12)
+    tema = [(0, 17, 1.5), (1.5, 16, 0.5), (2, 17, 0.5), (2.5, 19, 0.5), (3, 20, 1),
+            (4, 19, 1.5), (5.5, 17, 0.5), (6, 16, 1), (7, 12, 1),
+            (8, 13, 1.5), (9.5, 12, 0.5), (10, 13, 0.5), (10.5, 16, 0.5), (11, 19, 1),
+            (12, 17, 1), (13, 16, 1), (14, 13, 2),
+            (16, 13, 1.5), (17.5, 12, 0.5), (18, 10, 1), (19, 13, 1),
+            (20, 12, 1.5), (21.5, 10, 0.5), (22, 8, 1), (23, 5, 1),
+            (24, 4, 1), (25, 7, 1), (26, 10, 1), (27, 13, 1), (28, 12, 3)]
+    for pulso, nota, dur in tema:
+        p.nota(pulso, nota, dur, triangular, 0.3, 1.6)
+        p.nota(32 + pulso, nota + 12, dur, cuadrada, 0.08, 2.2, 0.5)  # la vuelta, una octava arriba
+        p.nota(32 + pulso, nota, dur, triangular, 0.2, 1.6)
+    guardar("musica_piso2", p.mezcla, 0.55)
+
+
+def musica_piso3():
+    """Neón: bombo a negras, bajo que rebota y arpegios rápidos, en mi menor."""
+    p = Pista(136, 16)
+    prog = ["Em", "Em", "C", "C", "Am", "Am", "B7", "B7"] * 2
+    figura = [0, 1, 2, 3, 1, 2, 3, 2]
+    for c, nombre in enumerate(prog):
+        ac = acorde(nombre)
+        base = c * 4
+        raiz = grave(ac[0])
+        for i in range(8):
+            p.nota(base + i * 0.5, raiz + (12 if i % 2 else 0), 0.42, cuadrada, 0.16, 7, 0.4)
+        for i in range(16):
+            p.nota(base + i * 0.25, ac[figura[i % 8]] + 12, 0.22, cuadrada, 0.06, 12, 0.125)
+        for b in range(4):
+            p.bombo(base + b, 0.6)
+        for b in (1, 3):
+            p.caja(base + b, 0.24)
+        for b in (0.5, 1.5, 2.5, 3.5):
+            p.charles(base + b, 0.08)
+    tema = [(0, 19, 1), (1, 22, 1), (2, 26, 1.5), (3.5, 24, 0.5), (4, 22, 1), (5, 19, 1), (6, 17, 2),
+            (8, 15, 1), (9, 19, 1), (10, 22, 1.5), (11.5, 19, 0.5), (12, 24, 2), (14, 22, 2),
+            (16, 24, 1), (17, 27, 1), (18, 24, 1), (19, 22, 1), (20, 19, 2), (22, 15, 2),
+            (24, 18, 1), (25, 21, 1), (26, 24, 1), (27, 26, 1), (28, 21, 2), (30, 18, 2)]
+    for vuelta, onda, volumen in ((0, triangular, 0.26), (32, cuadrada, 0.09)):
+        for pulso, nota, dur in tema:
+            p.nota(vuelta + pulso, nota, dur, onda, volumen, 2.4)
+    guardar("musica_piso3", p.mezcla, 0.55)
+
+
+def musica_jefe2():
+    """El croupier furioso: galope en frigio dominante, golpes de acorde y un gancho que sube."""
+    p = Pista(160, 16)
+    raices = [-5, -5, -4, -4, -5, -5, -7, -4] * 2
+    for c, r in enumerate(raices):
+        base = c * 4
+        for b in range(4):  # galope: corchea y dos semicorcheas
+            for k, (pulso, dur) in enumerate(((0, 0.45), (0.5, 0.22), (0.75, 0.22))):
+                p.nota(base + b + pulso, r - 12 + (0 if k else -12), dur, cuadrada, 0.2, 7, 0.4)
+            p.charles(base + b + 0.5, 0.07)
+        for b in (0, 1.5, 2, 3):
+            p.bombo(base + b, 0.55)
+        for b in (1, 3):
+            p.caja(base + b, 0.3)
+        for golpe in (0, 2.75):  # el acorde mayor que da el aire de frigio dominante
+            for n in (0, 4, 7):
+                p.nota(base + golpe, r + 12 + n, 0.35, cuadrada, 0.06, 9, 0.25)
+    gancho = [(0, 19, 0.5), (0.5, 20, 0.5), (1, 23, 1), (2, 20, 0.5), (2.5, 19, 0.5), (3, 17, 1),
+              (4, 15, 0.5), (4.5, 17, 0.5), (5, 19, 1), (6, 20, 1), (7, 23, 1),
+              (8, 24, 1), (9, 23, 1), (10, 20, 1), (11, 19, 1),
+              (12, 20, 0.5), (12.5, 19, 0.5), (13, 17, 0.5), (13.5, 15, 0.5), (14, 19, 2)]
+    for vuelta in (0, 16, 32, 48):
+        octava = 12 if vuelta >= 32 else 0
+        for pulso, nota, dur in gancho:
+            p.nota(vuelta + pulso, nota + octava, dur, triangular, 0.26, 3)
+            if vuelta >= 32:
+                p.nota(vuelta + pulso, nota, dur, cuadrada, 0.06, 4, 0.5)
+    guardar("musica_jefe2", p.mezcla, 0.55)
+
+
+def capa_nueva(nombre, bpm, raices, semicorcheas):
+    """La capa de intensidad de una pista nueva, como capa_piso y capa_jefe: charles a semicorcheas,
+    palmas, bajo que empuja, redoble al final de cada frase y platillo al empezar la siguiente."""
+    p = Pista(bpm, len(raices))
+    bajo = Pista(bpm, len(raices))
+    for c, r in enumerate(raices):
+        base = c * 4
+        for i in range(16):
+            p.charles(base + i * 0.25, 0.07 if i % 2 else 0.04)
+            if semicorcheas[i]:
+                bajo.nota(base + i * 0.25, grave(r) + 12 + (12 if i % 4 == 3 else 0), 0.2, cuadrada, 0.16, 14, 0.5)
+        for b in (1, 3):
+            palmada(p, base + b, 0.13)
+        if c % 4 == 3:
+            for k in range(8):
+                p.caja(base + 2 + k * 0.25, 0.08 + 0.03 * k)
+        if c % 4 == 0:
+            platillo(p, base, 0.06)
+    p.mezcla += paso_bajo(bajo.mezcla, 6)
+    guardar_bucle(f"musica_{nombre}_capa", p.mezcla, 0.45)
+
+
+def capas_nuevas():
+    raices = lambda prog: [acorde(n)[0] for n in prog]
+    capa_nueva("piso2", 116, raices(["Dm", "Dm", "A7", "A7", "Gm", "Dm", "A7", "Dm"] * 2),
+               [1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0])
+    capa_nueva("piso3", 136, raices(["Em", "Em", "C", "C", "Am", "Am", "B7", "B7"] * 2), [1] * 16)
+    capa_nueva("jefe2", 160, [-5, -5, -4, -4, -5, -5, -7, -4] * 2,
+               [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1])
+
+
 if __name__ == "__main__":
     efectos()
     musica_menu()
@@ -563,3 +703,8 @@ if __name__ == "__main__":
     capa_jefe()
     efectos_apuestas()
     efectos_cinematica()
+    # Lo nuevo va al final: así lo de antes sale idéntico (el azar es el mismo y va en el mismo orden).
+    musica_piso2()
+    musica_piso3()
+    musica_jefe2()
+    capas_nuevas()

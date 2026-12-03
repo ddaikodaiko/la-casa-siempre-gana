@@ -2320,6 +2320,7 @@ func _bajar_piso() -> void:
 	Sonido.tocar("bajar")
 	var aviso_deuda := Juego.cobrar_deuda()
 	_generar_piso()
+	Sonido.musica("piso")  # cada piso tiene su pista (Sonido.VARIANTES)
 	if aviso_deuda != "":
 		_aviso.text = aviso_deuda
 

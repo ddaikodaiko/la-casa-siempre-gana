@@ -99,7 +99,7 @@ Las flechas son "usa a". Lo que no sale para no ensuciar el dibujo: casi todos l
 | GeneradorMazmorra | `generador_mazmorra.gd` | El mapa del piso en una cuadrícula, en forma de árbol, y dónde van las salas especiales | |
 | Director | `director.gd` | La dificultad procedural: cómo se reparte el presupuesto de cada sala en oleadas y la "presión" según cómo juegas | |
 | Jugo, Ambiente | `jugo.gd`, `ambiente.gd` | Todo lo que hace que un golpe se note: paradas, sacudidas, partículas, luces, sombras, posproceso | Nunca cambia la partida: si se quita, el juego es el mismo |
-| Sonido | `sonido.gd` | Efectos con prioridades y techo de volumen, música con capas que se aceleran, salir sin dejar sonidos a medias | |
+| Sonido | `sonido.gd` | Efectos con prioridades y techo de volumen, música con capas que se aceleran (tres pistas de piso y dos de jefe, una por piso), salir sin dejar sonidos a medias | Todo sale de `tools/generar_sonidos.py` |
 | Online | `online.gd` | La tabla mundial y las cuentas contra Supabase, por RPC firmadas | Nunca bloquea el juego: todo por señales y con tiempo máximo |
 | Plataforma | `plataforma.gd` | Steam con GodotSteam: logros, pausa con la superposición y el teclado de la Deck ([steam.md](../steam.md)) | Sin el singleton `Steam` no hace nada |
 | Red, Pareja, Espejo | `red.gd`, `pareja.gd`, `espejo.gd` | El cooperativo online. Ver [red.md](red.md) | |

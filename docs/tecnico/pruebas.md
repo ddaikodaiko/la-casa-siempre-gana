@@ -91,7 +91,7 @@ localhost.
 
 ## Qué cubre cada prueba
 
-La batería estándar son 28 pruebas con unas 1.450 comprobaciones; tarda unos 10 s en un
+La batería estándar son 29 pruebas con unas 1.460 comprobaciones; tarda unos 10 s en un
 ordenador de 12 hilos.
 
 | Prueba | Comprobaciones | Qué cubre |
@@ -115,6 +115,7 @@ ordenador de 12 hilos.
 | `prueba_mecanicas` | 89 | Voltereta, órdago, mesas volcables, fiebre y los enemigos con reglas propias |
 | `prueba_menu` | 24 | Recorrer el menú con ratón y teclado |
 | `prueba_modos` | 38 | Imposible, infinito y el refuerzo de vida de los jefes |
+| `prueba_musica` | 12 | Todas las pistas cargan, cada capa dura lo mismo que su pista, cada piso (y cada jefe del desfile) tiene la suya, al bajar suena la del piso nuevo y al invitado online le llega la concreta |
 | `prueba_online` | 98 | La tabla mundial y las cuentas contra `servidor_falso.py`, y el modo sin configurar: nada visible y ni una petición |
 | `prueba_personajes` | 93 | La regla de cada personaje hace lo que dice, solo a quien la lleva |
 | `prueba_progreso` | 54 | Personajes, desbloqueos, transformaciones, deudas y eventos |

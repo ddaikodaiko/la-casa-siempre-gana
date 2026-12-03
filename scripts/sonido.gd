@@ -17,9 +17,12 @@ const EFECTOS := [
 	"rodillo", "bola", "premio_gordo",  # sala de apuestas
 	"rajo", "metralla",  # presentación de jefe
 ]
-const MUSICAS := ["menu", "piso", "jefe", "victoria"]
+const MUSICAS := ["menu", "piso", "piso2", "piso3", "jefe", "jefe2", "victoria"]
 ## Las pistas que se aceleran, con su tempo (para el latido). Su capa es musica_<nombre>_capa.wav.
-const TEMPO := {"piso": 128.0, "jefe": 152.0}
+const TEMPO := {"piso": 128.0, "piso2": 116.0, "piso3": 136.0, "jefe": 152.0, "jefe2": 160.0}
+## "piso" y "jefe" no son siempre la misma pista: cada piso tiene la suya, por turno (en el desfile,
+## cada jefe). Así una partida larga no suena siempre igual. Las hace tools/generar_sonidos.py.
+const VARIANTES := {"piso": ["piso", "piso2", "piso3"], "jefe": ["jefe", "jefe2"]}
 const VOCES := 20
 const SEPARACION_MS := 45  # si suenan veinte golpes a la vez, solo se oyen unos pocos
 const SEPARACION := {"muerte": 50, "aviso": 70, "casquillo": 60, "roce": 70, "metralleta": 35}
@@ -153,10 +156,21 @@ static func salir(arbol: SceneTree) -> void:
 
 
 static func musica(nombre: String) -> void:
+	nombre = pista(nombre)  # al invitado online le llega ya la pista concreta
 	if Red.reenviando and Red.eco:
 		Red.cola.append([Red.MUSICA, nombre])
 	if _yo != null:
 		_yo._poner_musica(nombre)
+
+
+## La pista que suena con ese nombre ahora: "piso" en el piso 2 es "piso2", en el 4 vuelve a "piso"...
+## En el desfile de jefes cuenta la ronda, que cambia con cada jefe. Lo demás no cambia.
+static func pista(nombre: String) -> String:
+	if not VARIANTES.has(nombre):
+		return nombre
+	var turno: int = Juego.ronda if Juego.desfile else Juego.piso - 1
+	var lista: Array = VARIANTES[nombre]
+	return lista[posmod(turno, lista.size())]
 
 
 static func aplicar_volumenes(musica_lineal: float, efectos_lineal: float) -> void:
