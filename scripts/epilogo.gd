@@ -76,5 +76,7 @@ func _draw() -> void:
 		var texto := FrasesDB.texto_historia(String(_ids[k]))
 		draw_multiline_string(Juego.fuente, Vector2(60, y), texto, HORIZONTAL_ALIGNMENT_CENTER, 520, 8, 3,
 				COLOR_TEXTO if ahora else COLOR_GRIS)
-		y += 12.0 * ceilf(Juego.fuente.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, 520, 8, 3).y / 12.0) + 10.0
-	draw_string(Juego.fuente, Vector2(0, 340), Idioma.t("ENTER: SEGUIR"), HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_GRIS)
+		y += (12.0 * ceilf(Juego.fuente.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, 520, 8, 3).y / 12.0)
+				+ 10.0)
+	draw_string(Juego.fuente, Vector2(0, 340), Idioma.t("ENTER: SEGUIR"), HORIZONTAL_ALIGNMENT_CENTER, 640, 8,
+			COLOR_GRIS)

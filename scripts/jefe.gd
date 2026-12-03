@@ -20,6 +20,10 @@ const PAREJA_ATAQUE_SEG := 5.0
 const PAREJA_ATAQUE_FURIA_SEG := 3.0
 const NOMBRES := PersonajesDB.JEFES
 
+const DANO_MAX_SEGUNDO := 0.10  # parte de su vida que puede perder por segundo
+
+const ATURDIR_ESPERA := 3.0
+
 var nombre := "JEFE"
 var id_jefe := ""  # el de PersonajesDB.JEFES: lo apunta crear()
 var vida_base := 300.0
@@ -30,6 +34,10 @@ var _furia_pareja := false
 var _reloj_pareja := PAREJA_ATAQUE_SEG
 var _turno_pareja := 0
 var _rotulo_t := 0.0
+
+var _dano_segundo := 0.0
+var _reloj_dano := 1.0
+var _aturdible_t := 0.0
 
 
 static func crear(id: String) -> Jefe:
@@ -55,15 +63,6 @@ static func _nuevo(id: String) -> Jefe:
 		"dueno": return JefeDueno.new()
 	push_error("Jefe desconocido: " + id)
 	return JefePez.new()
-
-
-const DANO_MAX_SEGUNDO := 0.10  # parte de su vida que puede perder por segundo
-
-const ATURDIR_ESPERA := 3.0
-
-var _dano_segundo := 0.0
-var _reloj_dano := 1.0
-var _aturdible_t := 0.0
 
 
 func preparar(multiplicador: float) -> void:
@@ -235,7 +234,8 @@ func _anillo(horda: Horda, cuantas: int, velocidad: float, giro: float, clase: S
 	if cuantas <= DENSIDAD_HASTA and not Juego.extremo:
 		cuantas = roundi(cuantas * DENSIDAD)
 	for i in cuantas:
-		horda.ataques.bala_enemiga(position, Vector2.RIGHT.rotated(giro + TAU * i / cuantas) * velocidad * ritmo_balas(), clase)
+		horda.ataques.bala_enemiga(position,
+				Vector2.RIGHT.rotated(giro + TAU * i / cuantas) * velocidad * ritmo_balas(), clase)
 
 
 func _abanico(horda: Horda, cuantas: int, apertura: float, velocidad: float, clase: String) -> void:
@@ -245,7 +245,8 @@ func _abanico(horda: Horda, cuantas: int, apertura: float, velocidad: float, cla
 func _abanico_a(horda: Horda, blanco: Node2D, cuantas: int, apertura: float, velocidad: float, clase: String) -> void:
 	var hacia: Vector2 = (blanco.global_position - position).normalized()
 	for i in cuantas:
-		horda.ataques.bala_enemiga(position, hacia.rotated((i - (cuantas - 1) * 0.5) * apertura) * velocidad * ritmo_balas(), clase)
+		horda.ataques.bala_enemiga(position,
+				hacia.rotated((i - (cuantas - 1) * 0.5) * apertura) * velocidad * ritmo_balas(), clase)
 
 
 ## Un muro de balas que cruza la sala y deja un hueco para pasar.
@@ -260,10 +261,12 @@ func _muro(horda: Horda, vertical: bool, clase: String) -> void:
 		var base := 9.0 + i * 18.0
 		if vertical:
 			var x := zona.position.x + 4.0 if desde_inicio else zona.end.x - 4.0
-			horda.ataques.bala_enemiga(Vector2(x, zona.position.y + base), Vector2(MURO_VEL if desde_inicio else -MURO_VEL, 0.0), clase)
+			horda.ataques.bala_enemiga(Vector2(x, zona.position.y + base),
+					Vector2(MURO_VEL if desde_inicio else -MURO_VEL, 0.0), clase)
 		else:
 			var y := zona.position.y + 4.0 if desde_inicio else zona.end.y - 4.0
-			horda.ataques.bala_enemiga(Vector2(zona.position.x + base, y), Vector2(0.0, MURO_VEL if desde_inicio else -MURO_VEL), clase)
+			horda.ataques.bala_enemiga(Vector2(zona.position.x + base, y),
+					Vector2(0.0, MURO_VEL if desde_inicio else -MURO_VEL), clase)
 
 
 func _invocar(horda: Horda, tipos: Array) -> void:

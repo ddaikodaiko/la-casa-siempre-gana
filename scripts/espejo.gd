@@ -36,12 +36,29 @@ const C_Z := 5
 const C_MATERIAL := 6
 const C_TIPO := 7  # desde aquí, según el tipo
 
+## El tipo de cada casilla: las comunes (C_VISIBLE...) y, detrás, las de cada tipo de nodo.
+const FORMA_COMUN := [TYPE_BOOL, TYPE_FLOAT, TYPE_VECTOR2, TYPE_COLOR, TYPE_COLOR, TYPE_INT, TYPE_INT]
+const FORMA_TIPO := {
+	Tipo.GRUPO: [],
+	Tipo.SPRITE: [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_VECTOR2, TYPE_BOOL, TYPE_INT],
+	Tipo.TEXTO: [TYPE_STRING, TYPE_VECTOR2, TYPE_INT, TYPE_COLOR, TYPE_INT, TYPE_INT, TYPE_COLOR, TYPE_BOOL],
+	Tipo.LINEA: [TYPE_PACKED_VECTOR2_ARRAY, TYPE_FLOAT, TYPE_COLOR, TYPE_INT, TYPE_INT, TYPE_INT],
+	Tipo.ZONA: [TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT],
+}
+const FIRMA_PNG := [137, 80, 78, 71, 13, 10, 26, 10]
+
 # ------------------------------------------------------------ anfitrión
 var _siguiente := 1
 var _ultimo := {}  # rid -> [x, y, fotograma, casillas...]
 var _texturas := {}  # Texture2D -> número
 var _texturas_nuevas: Array = []  # [número, ruta, png]
 var _material_suma: Material
+
+# ------------------------------------------------------------ invitado
+# Lo que llega viene de otro ordenador: se mira todo (tipos, rangos, topes) y lo que no
+# cuadra se ignora sin romper nada.
+var _nodos := {}  # rid -> nodo de pega (con su tipo y su profundidad en metas)
+var _tex_por_numero := {}  # número -> Texture2D
 
 
 ## Olvida lo mandado: el siguiente capturar() lo manda todo otra vez (al entrar el invitado).
@@ -67,7 +84,8 @@ func capturar(raices: Array) -> Array:
 	return [_texturas_nuevas, cambiados, movidos.data_array, fuera]
 
 
-func _capturar_nodo(n: Node, padre: int, hondo: int, cambiados: Array, movidos: StreamPeerBuffer, vistos: Dictionary) -> void:
+func _capturar_nodo(n: Node, padre: int, hondo: int, cambiados: Array, movidos: StreamPeerBuffer,
+		vistos: Dictionary) -> void:
 	if n.is_queued_for_deletion() or not (n is CanvasItem):
 		return
 	var tipo := _tipo_de(n)
@@ -134,7 +152,8 @@ func _casillas(n: CanvasItem, tipo: int) -> Array:
 			var estela := 0
 			if s is Proyectil and not s._enemigo and not s._vuelve and s.giro == 0.0:
 				estela = 2 if s.fuerte else 1
-			c.append_array([_textura_de(s.texture), s.hframes, s.vframes, s.flip_h, s.flip_v, s.offset, s.centered, estela])
+			c.append_array([_textura_de(s.texture), s.hframes, s.vframes, s.flip_h, s.flip_v, s.offset, s.centered,
+					estela])
 		Tipo.TEXTO:
 			var l: Label = n
 			c.append_array([l.text, l.size, l.horizontal_alignment, l.get_theme_color(&"font_color"),
@@ -175,24 +194,6 @@ func _textura_de(t: Texture2D) -> int:
 			var imagen := t.get_image()
 			_texturas_nuevas.append([numero, "", imagen.save_png_to_buffer() if imagen != null else PackedByteArray()])
 	return _texturas[t]
-
-
-# ------------------------------------------------------------ invitado
-# Lo que llega viene de otro ordenador: se mira todo (tipos, rangos, topes) y lo que no
-# cuadra se ignora sin romper nada.
-var _nodos := {}  # rid -> nodo de pega (con su tipo y su profundidad en metas)
-var _tex_por_numero := {}  # número -> Texture2D
-
-## El tipo de cada casilla: las comunes (C_VISIBLE...) y, detrás, las de cada tipo de nodo.
-const FORMA_COMUN := [TYPE_BOOL, TYPE_FLOAT, TYPE_VECTOR2, TYPE_COLOR, TYPE_COLOR, TYPE_INT, TYPE_INT]
-const FORMA_TIPO := {
-	Tipo.GRUPO: [],
-	Tipo.SPRITE: [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_VECTOR2, TYPE_BOOL, TYPE_INT],
-	Tipo.TEXTO: [TYPE_STRING, TYPE_VECTOR2, TYPE_INT, TYPE_COLOR, TYPE_INT, TYPE_INT, TYPE_COLOR, TYPE_BOOL],
-	Tipo.LINEA: [TYPE_PACKED_VECTOR2_ARRAY, TYPE_FLOAT, TYPE_COLOR, TYPE_INT, TYPE_INT, TYPE_INT],
-	Tipo.ZONA: [TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT],
-}
-const FIRMA_PNG := [137, 80, 78, 71, 13, 10, 26, 10]
 
 
 ## Borra todos los nodos de pega (al cambiar de sala o salir de la partida). Las texturas
@@ -258,7 +259,8 @@ func _registrar_textura(t: Array) -> void:
 ## El tamaño que dice la cabecera del PNG (su IHDR va siempre primero), leído antes de
 ## descomprimir nada: una imagen enorme ni se abre.
 static func _png_cabe(png: PackedByteArray) -> bool:
-	if png.size() < 24 or png.slice(0, 8) != PackedByteArray(FIRMA_PNG) or png.slice(12, 16).get_string_from_ascii() != "IHDR":
+	if (png.size() < 24 or png.slice(0, 8) != PackedByteArray(FIRMA_PNG)
+			or png.slice(12, 16).get_string_from_ascii() != "IHDR"):
 		return false
 	var ancho := (png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19]
 	var alto := (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23]
@@ -331,13 +333,15 @@ func _de_su_tipo(tipo: int, casilla: int, v: Variant) -> bool:
 		TYPE_VECTOR2:
 			return v is Vector2 and is_finite(v.x) and is_finite(v.y)
 		TYPE_PACKED_VECTOR2_ARRAY:
-			if not (v is PackedVector2Array) or v.size() > TOPE_PUNTOS:
-				return false
-			for punto in v:
-				if not is_finite(punto.x) or not is_finite(punto.y):
-					return false
-			return true
+			return v is PackedVector2Array and v.size() <= TOPE_PUNTOS and _puntos_finitos(v)
 	return typeof(v) == int(forma[i])
+
+
+func _puntos_finitos(puntos: PackedVector2Array) -> bool:
+	for punto in puntos:
+		if not is_finite(punto.x) or not is_finite(punto.y):
+			return false
+	return true
 
 
 func _crear(tipo: int) -> CanvasItem:
@@ -398,7 +402,8 @@ func _poner_de_tipo(n: CanvasItem, tipo: int, i: int, v: Variant) -> void:
 			match i:
 				0: l.text = (v as String).left(TOPE_TEXTO)
 				1: l.size = (v as Vector2).clamp(Vector2.ZERO, Vector2(1280, 720))
-				2: l.horizontal_alignment = clampi(v, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_FILL) as HorizontalAlignment
+				2: l.horizontal_alignment = clampi(v, HORIZONTAL_ALIGNMENT_LEFT,
+						HORIZONTAL_ALIGNMENT_FILL) as HorizontalAlignment
 				3: l.add_theme_color_override(&"font_color", v)
 				4: l.add_theme_font_size_override(&"font_size", clampi(v, 1, 64))
 				5: l.add_theme_constant_override(&"outline_size", clampi(v, 0, 16))
@@ -455,7 +460,8 @@ class Pega extends Sprite2D:
 		var fuerte := estela == 2
 		var largo := 13.0 if fuerte else 8.0
 		draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo, 0.0), Color(1.0, 0.75, 0.35, 0.5 if fuerte else 0.3), 2.0)
-		draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo * 0.55, 0.0), Color(1.0, 0.95, 0.8, 0.8 if fuerte else 0.55), 1.0)
+		draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo * 0.55, 0.0), Color(1.0, 0.95, 0.8, 0.8 if fuerte else 0.55),
+				1.0)
 
 
 ## El aviso de zona de pega: se dibuja igual que el de verdad, pero ni quema ni estalla.

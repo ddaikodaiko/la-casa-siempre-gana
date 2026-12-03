@@ -9,6 +9,9 @@ var _reloj := 1.6
 var _rafagas := 0
 var _rafaga_t := 0.0
 
+var _punto := 0
+var _banca := 0
+
 
 func _configurar() -> void:
 	nombre = "LA MOSCA CRUPIER"
@@ -46,10 +49,6 @@ func _comportamiento(delta: float, horda: Horda) -> void:
 				_estado = Estado.VOLAR
 				_reloj = 1.6
 				_letrero.text = ""
-
-
-var _punto := 0
-var _banca := 0
 
 
 func _repartir() -> void:

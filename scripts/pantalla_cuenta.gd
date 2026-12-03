@@ -145,7 +145,8 @@ func _reconstruir() -> void:
 			fila += 3
 		if online != null:
 			for proveedor in online.proveedores.slice(0, MAX_PROVEEDORES):
-				_items.append(_item("p:" + proveedor, Idioma.t("CONTINUAR CON %s") % nombre_proveedor(proveedor), y, fila))
+				_items.append(_item("p:" + proveedor, Idioma.t("CONTINUAR CON %s") % nombre_proveedor(proveedor), y,
+						fila))
 				y += PASO
 				fila += 1
 		_items.append(_item("volver", Idioma.t("VOLVER"), 322, fila))
@@ -392,7 +393,8 @@ func _draw() -> void:
 	elif online.tiene_sesion():
 		_texto(84, Idioma.t("SESIÓN INICIADA"), COLOR_VERDE, true)
 		_texto(106, _seguro(online.auth_correo.to_upper()), COLOR_CREMA)
-		var prov := Idioma.t("CORREO") if online.auth_proveedor in ["", "email"] else nombre_proveedor(online.auth_proveedor)
+		var prov := (Idioma.t("CORREO") if online.auth_proveedor in ["", "email"]
+				else nombre_proveedor(online.auth_proveedor))
 		_texto(120, Idioma.t("PROVEEDOR: %s") % _seguro(prov), COLOR_GRIS)
 		if online.nombre != "":
 			_texto(134, Idioma.t("NOMBRE: %s") % online.nombre, COLOR_GRIS)

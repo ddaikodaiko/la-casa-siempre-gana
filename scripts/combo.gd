@@ -127,7 +127,8 @@ static func _contar_multiplicadores(fila: Array) -> int:
 	return cuantos
 
 
-static func _aplicar_modificador(carta: Dictionary, p: Dictionary, aura: Dictionary, ctx: Dictionary, indice: int, a_la_izquierda: int) -> void:
+static func _aplicar_modificador(carta: Dictionary, p: Dictionary, aura: Dictionary, ctx: Dictionary, indice: int,
+		a_la_izquierda: int) -> void:
 	match String(carta.mod):
 		"aura":
 			aura.dano += float(carta.valor)
@@ -155,7 +156,8 @@ static func _aplicar_modificador(carta: Dictionary, p: Dictionary, aura: Diction
 	p.ranuras.append(indice)
 
 
-static func _crear_ataque(id: String, carta: Dictionary, p: Dictionary, aura: Dictionary, ctx: Dictionary) -> Dictionary:
+static func _crear_ataque(id: String, carta: Dictionary, p: Dictionary, aura: Dictionary,
+		ctx: Dictionary) -> Dictionary:
 	id = String(carta.get("como", id))  # las de los jefes atacan como otra
 	var perfora: int = int(carta.get("perfora", 0)) + p.perfora + aura.perfora
 	var rebote: int = int(carta.get("rebote", 0)) + p.rebote
@@ -202,7 +204,8 @@ static func _crear_ataque(id: String, carta: Dictionary, p: Dictionary, aura: Di
 	return a
 
 
-static func _factor(carta: Dictionary, n_ataques: int, izquierda: Array, ranura: int, fila: Array, multiplicadores: int, ctx: Dictionary) -> float:
+static func _factor(carta: Dictionary, n_ataques: int, izquierda: Array, ranura: int, fila: Array, multiplicadores: int,
+		ctx: Dictionary) -> float:
 	var valor := float(carta.get("valor", 1.0))
 	match String(carta.mult):
 		"escalera":
@@ -283,4 +286,5 @@ static func _mismo_tipo(ids: Array) -> bool:
 
 
 static func _numero(v: float) -> String:
-	return str(int(v)) if is_equal_approx(v, round(v)) else "%.2f" % v if is_equal_approx(fmod(v * 4.0, 2.0), 1.0) else "%.1f" % v
+	return (str(int(v)) if is_equal_approx(v, round(v)) else "%.2f" % v if is_equal_approx(fmod(v * 4.0, 2.0), 1.0)
+			else "%.1f" % v)

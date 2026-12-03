@@ -1,3 +1,7 @@
+# gdlint: ignore=max-public-methods
+# gdlint: disable=max-file-lines
+# Excepciones de gdlint: Juego es el autoload con todo el estado de la partida y la fachada que usan
+# los demás scripts. Partirlo es deuda técnica anotada en docs/tecnico/arquitectura.md.
 extends Node
 ## Estado de la partida. Es un autoload: vive mientras dura el juego.
 
@@ -19,7 +23,8 @@ const RANURAS_IMPOSIBLE := 2
 const COPIAS_MAX := 2  # de una misma carta en la fila
 const PISOS_TOTALES := 5
 const RUTA_AJUSTES := "user://ajustes.cfg"
-const JEFES_CASINO := ["tragaperras", "ruleta", "baccarat", "blackjack", "dados", "revolver", "bingo", "trilero", "cajero", "coctelero", "poker"]
+const JEFES_CASINO := ["tragaperras", "ruleta", "baccarat", "blackjack", "dados", "revolver", "bingo", "trilero",
+		"cajero", "coctelero", "poker"]
 
 # Multiplicador extra de vida de los jefes en cada piso.
 const REFUERZO_JEFE := [1.0, 1.5, 2.2, 3.0, 4.0]
@@ -62,6 +67,33 @@ const DESATADO_POR_BAJA := 0.3  # cada baja mientras dura lo alarga (hasta DESAT
 const DESATADO_CICLO := 1.5  # las cartas, aún más rápidas
 const DESATADO_VELOCIDAD := 1.2  # y el jugador también
 const VELOCIDAD_AL_LIMITE := 1.15
+
+# Puntos del reto diario. Fórmula fija (el servidor la recalcula igual, ver servidor/esquema.sql):
+#   1000 por piso superado (5 si ganas) + 5000 por ganar + 2 por baja + 1 por moneda ganada
+#   - 100 por golpe recibido + al ganar, 3 por cada segundo por debajo de 25 minutos.
+#   Nunca baja de 0.
+const PUNTOS_PISO := 1000
+const PUNTOS_VICTORIA := 5000
+const PUNTOS_BAJA := 2
+const PUNTOS_MONEDA := 1
+const PUNTOS_GOLPE := 100
+const PUNTOS_SEGUNDO := 3
+const SEGUNDOS_BONO := 1500
+
+# ---------------------------------------------------------------- desfile de jefes
+const PUNTOS_JEFE := 1000
+const SEGUNDOS_DESFILE := 1800
+const PISOS_DESFILE := 3  # doce recompensas no dan para más: con el piso 5 los jefes se eternizan
+
+# ---------------------------------------------------------------- guardado
+const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa",
+		"extremo",
+	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones",
+	"novedades", "tiempo_partida",
+	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
+	"coop", "personaje2", "vida2", "vida_max2",
+	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote",
+	"pagado", "mesas_volcadas", "golpes_piso", "desfile", "ronda"]
 
 var vida := VIDA_INICIAL
 var vida_max := VIDA_INICIAL
@@ -127,10 +159,6 @@ var en_combate := false  # lo mantiene main.gd: hay pelea en la sala
 ## {"tipo": "jefe"/"enemigo"/"bala", "id": ..., "rango": 0-2, "apuestas": true si fue en esa sala}.
 var ultima_causa: Dictionary = {}
 
-var _fiebre_espera := 0.0
-var _al_maximo_t := 0.0  # lo que lleva la fiebre al máximo, para el desatado
-var _desatado_t := 0.0
-
 var fuente: Font
 var fuente_grande: Font
 
@@ -146,6 +174,32 @@ var cinematica_jefe := true  # la presentación del jefe al entrar a su sala
 # Pantallas táctiles
 var tactil := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var direccion_tactil := Vector2.ZERO
+
+# ---------------------------------------------------------------- cooperativo
+## Dos jugadores en la misma sala. Cada uno tiene lo suyo: corazones (vida y vida_max el J1,
+## vida2 y vida_max2 el J2), fila de cartas, objetos, estadísticas, oro y transformaciones (el J1
+## en cartas, objetos, stats, oro y transformaciones de siempre; el J2 en los campos con "2").
+## Es común la Fiebre, los órdagos, la racha, el piso, la presión y los totales de la partida.
+## La deuda es de uno solo (el deudor). En solitario, todo lo del J2 está vacío y cualquier
+## "i" cae en el J1.
+var coop := false
+var personaje2 := ""
+var vida2 := 0
+var vida_max2 := 0
+var cartas2: Array = []
+var objetos2: Array = []
+var stats2: Dictionary = STATS_BASE.duplicate()
+var oro2 := 0
+var transformaciones2: Array = []
+## Quién pidió el préstamo (0 el J1, 1 el J2).
+var deudor := 0
+## Quién maneja lo que se abra (tienda, evento, apuestas): 0 el J1, 1 el J2. Lo pone main.
+var titular := 0
+
+var _fiebre_espera := 0.0
+var _al_maximo_t := 0.0  # lo que lleva la fiebre al máximo, para el desatado
+var _desatado_t := 0.0
+var _ultima_voltereta2 := -100.0  # no se guarda
 
 
 func _ready() -> void:
@@ -220,7 +274,8 @@ func _aplicar_pantalla() -> void:
 			DisplayServer.WINDOW_MODE_FULLSCREEN if pantalla_completa else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false, modo_imposible := false, modo_desfile := false) -> void:
+func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo := false, reto_diario := false,
+		modo_imposible := false, modo_desfile := false) -> void:
 	# El imposible es un extremo con aún menos sitio para las cartas.
 	extremo = modo_extremo or modo_imposible
 	imposible = modo_imposible
@@ -247,7 +302,8 @@ func nueva_partida(semilla := 0, id_personaje := "", id_mesa := -1, modo_extremo
 	_sin_coop()
 	var datos: Dictionary = PersonajesDB.PERSONAJES[personaje]
 	# El contrato firmado en la selección; ni el reto, ni el extremo, ni el imposible lo llevan.
-	contrato = [] if reto_diario or extremo or desfile or not Progreso.contrato_disponible(personaje) else Progreso.contrato(personaje)
+	contrato = ([] if reto_diario or extremo or desfile or not Progreso.contrato_disponible(personaje)
+			else Progreso.contrato(personaje))
 	# En modo extremo hay un solo corazón, y un golpe se lo lleva entero.
 	vida_max = 2 if extremo else int(datos.vida) - (2 if mesa >= 4 else 0)
 	if clausula("corazon"):
@@ -354,20 +410,8 @@ func objeto_en_bolsa(id: String) -> bool:
 	return Progreso.objeto_libre(id)
 
 
-# Puntos del reto diario. Fórmula fija (el servidor la recalcula igual, ver servidor/esquema.sql):
-#   1000 por piso superado (5 si ganas) + 5000 por ganar + 2 por baja + 1 por moneda ganada
-#   - 100 por golpe recibido + al ganar, 3 por cada segundo por debajo de 25 minutos.
-#   Nunca baja de 0.
-const PUNTOS_PISO := 1000
-const PUNTOS_VICTORIA := 5000
-const PUNTOS_BAJA := 2
-const PUNTOS_MONEDA := 1
-const PUNTOS_GOLPE := 100
-const PUNTOS_SEGUNDO := 3
-const SEGUNDOS_BONO := 1500
-
-
-static func calcular_puntos(pisos: int, gano: bool, segundos: int, bajas: int, monedas: int, golpes_recibidos: int) -> int:
+static func calcular_puntos(pisos: int, gano: bool, segundos: int, bajas: int, monedas: int,
+		golpes_recibidos: int) -> int:
 	var total := pisos * PUNTOS_PISO + bajas * PUNTOS_BAJA + monedas * PUNTOS_MONEDA - golpes_recibidos * PUNTOS_GOLPE
 	if gano:
 		total += PUNTOS_VICTORIA + maxi(SEGUNDOS_BONO - segundos, 0) * PUNTOS_SEGUNDO
@@ -394,12 +438,6 @@ func resumen_reto(gano: bool) -> Dictionary:
 	}
 
 
-# ---------------------------------------------------------------- desfile de jefes
-const PUNTOS_JEFE := 1000
-const SEGUNDOS_DESFILE := 1800
-const PISOS_DESFILE := 3  # doce recompensas no dan para más: con el piso 5 los jefes se eternizan
-
-
 ## Pasar al jefe siguiente. El piso va de 1 a 3 mientras la ronda va de 1 a 13.
 func poner_ronda(n: int) -> void:
 	ronda = clampi(n, 1, orden_jefes.size())
@@ -423,15 +461,6 @@ func puntos_desfile(gano: bool) -> int:
 func resumen_desfile(gano: bool) -> Dictionary:
 	return {"puntos": puntos_desfile(gano), "jefes": jefes_caidos(gano), "gano": gano,
 		"tiempo": int(tiempo_partida), "golpes": golpes}
-
-
-# ---------------------------------------------------------------- guardado
-const CAMPOS_PARTIDA := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa", "extremo",
-	"diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats", "transformaciones", "novedades", "tiempo_partida",
-	"mejor_combo", "oro_total", "ordagos", "presion", "fecha_reto", "reto_puntuable", "golpes", "contrato",
-	"coop", "personaje2", "vida2", "vida_max2",
-	"cartas2", "objetos2", "stats2", "oro2", "transformaciones2", "deudor", "bote",
-	"pagado", "mesas_volcadas", "golpes_piso", "desfile", "ronda"]
 
 
 func volcar() -> Dictionary:
@@ -1056,29 +1085,6 @@ func robar_cartas(cuantas: int, suerte := 0.0, rng: RandomNumberGenerator = null
 				bolsa.remove_at(j)
 				break
 	return elegidas
-
-
-# ---------------------------------------------------------------- cooperativo
-## Dos jugadores en la misma sala. Cada uno tiene lo suyo: corazones (vida y vida_max el J1,
-## vida2 y vida_max2 el J2), fila de cartas, objetos, estadísticas, oro y transformaciones (el J1
-## en cartas, objetos, stats, oro y transformaciones de siempre; el J2 en los campos con "2").
-## Es común la Fiebre, los órdagos, la racha, el piso, la presión y los totales de la partida.
-## La deuda es de uno solo (el deudor). En solitario, todo lo del J2 está vacío y cualquier
-## "i" cae en el J1.
-var coop := false
-var personaje2 := ""
-var vida2 := 0
-var vida_max2 := 0
-var cartas2: Array = []
-var objetos2: Array = []
-var stats2: Dictionary = STATS_BASE.duplicate()
-var oro2 := 0
-var transformaciones2: Array = []
-## Quién pidió el préstamo (0 el J1, 1 el J2).
-var deudor := 0
-var _ultima_voltereta2 := -100.0  # no se guarda
-## Quién maneja lo que se abra (tienda, evento, apuestas): 0 el J1, 1 el J2. Lo pone main.
-var titular := 0
 
 
 ## 0 o 1: el jugador de ese índice (sin decirlo, el titular). En solitario, siempre 0.

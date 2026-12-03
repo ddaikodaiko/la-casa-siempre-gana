@@ -83,7 +83,8 @@ func _preparar_datos() -> void:
 		{"texto": "ENEMIGOS", "valor": Juego.enemigos_eliminados},
 		{"texto": "MEJOR COMBO", "valor": roundi(Juego.mejor_combo)},
 		{"texto": "MONEDAS GANADAS", "valor": Juego.oro_total},
-		{"texto": "PUNTOS", "valor": Juego.puntos_reto(_gano)} if Juego.diario else {"texto": "OBJETOS", "valor": Juego.objetos_equipo().size()},
+		{"texto": "PUNTOS", "valor": Juego.puntos_reto(_gano)} if Juego.diario
+		else {"texto": "OBJETOS", "valor": Juego.objetos_equipo().size()},
 		{"texto": "TIEMPO", "fijo": "%d:%02d" % [minutos, segundos]},
 		{"texto": "PERSONAJE", "fijo": PersonajesDB.nombre(Juego.personaje).to_upper()},
 		{"texto": "MESA", "fijo": _nombre_mesa()},
@@ -223,7 +224,8 @@ func _parada(i: int) -> float:
 
 func _mover_monedas(delta: float) -> void:
 	if _monedas.size() < 170 and randf() < delta * 90.0:
-		_monedas.append({"pos": Vector2(randf_range(0.0, 640.0), -10.0), "vel": randf_range(70.0, 190.0), "fase": randf() * 4.0})
+		_monedas.append({"pos": Vector2(randf_range(0.0, 640.0), -10.0), "vel": randf_range(70.0, 190.0),
+				"fase": randf() * 4.0})
 	for m in _monedas:
 		m.pos.y += m.vel * delta
 		m.fase += delta * 11.0
@@ -306,22 +308,28 @@ func _draw() -> void:
 	if _hay_oferta():
 		_dibujar_oferta()
 	elif animacion_terminada() and fmod(_t, 1.0) < 0.65:
-		draw_string(Juego.fuente, Vector2(0, 352), Idioma.t("TOCA PARA CONTINUAR") if Juego.tactil else (Idioma.t("PULSA %s") % Mando.nombre("aceptar")) if Mando.activo else Idioma.t("PULSA ENTER"), HORIZONTAL_ALIGNMENT_CENTER, 640, 8, Color8(108, 207, 148))
+		draw_string(Juego.fuente, Vector2(0, 352),
+				Idioma.t("TOCA PARA CONTINUAR") if Juego.tactil else (Idioma.t("PULSA %s") % Mando.nombre("aceptar"))
+				if Mando.activo else Idioma.t("PULSA ENTER"), HORIZONTAL_ALIGNMENT_CENTER, 640, 8,
+				Color8(108, 207, 148))
 
 
 func _dibujar_oferta() -> void:
-	var textos := {"infinito": Idioma.t("SEGUIR: MODO INFINITO"), "otra": Idioma.t("OTRA MANO"), "menu": Idioma.t("SALIR AL MENÚ")}
+	var textos := {"infinito": Idioma.t("SEGUIR: MODO INFINITO"), "otra": Idioma.t("OTRA MANO"),
+			"menu": Idioma.t("SALIR AL MENÚ")}
 	var lista := opciones()
 	for i in lista.size():
 		var caja := _caja_opcion(i)
 		var elegida := i == _opcion
 		var fuerte: bool = lista[i] != "menu"
-		draw_rect(caja, Color8(143, 35, 64) if elegida and fuerte else Color8(74, 52, 102) if elegida else Color8(42, 31, 61))
+		draw_rect(caja,
+				Color8(143, 35, 64) if elegida and fuerte else Color8(74, 52, 102) if elegida else Color8(42, 31, 61))
 		draw_rect(caja, COLOR_ORO if elegida else COLOR_GRIS, false, 1.0)
 		var texto: String = textos[lista[i]]
 		if elegida and Mando.activo:
 			texto += "  (%s)" % Mando.nombre("aceptar")
-		draw_string(Juego.fuente, caja.position + Vector2(0, 13), texto, HORIZONTAL_ALIGNMENT_CENTER, caja.size.x, 8, COLOR_CREMA)
+		draw_string(Juego.fuente, caja.position + Vector2(0, 13), texto, HORIZONTAL_ALIGNMENT_CENTER, caja.size.x, 8,
+				COLOR_CREMA)
 
 
 ## La barra del siguiente desbloqueo: debajo de lo desbloqueado, o en su sitio si no hay nada.
@@ -335,12 +343,15 @@ func _dibujar_objetivo() -> void:
 		return
 	var actual := int(_objetivo.actual)
 	var meta := maxi(int(_objetivo.meta), 1)
-	draw_string(Juego.fuente, Vector2(0, y), Idioma.t("SIGUIENTE: %s") % _objetivo.texto, HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(0, y), Idioma.t("SIGUIENTE: %s") % _objetivo.texto, HORIZONTAL_ALIGNMENT_CENTER,
+			640, 8, COLOR_GRIS)
 	var barra := Rect2(220, y + 5, 160, 6)
 	draw_rect(barra, Color8(42, 31, 61))
-	draw_rect(Rect2(barra.position, Vector2(barra.size.x * clampf(float(actual) / meta, 0.0, 1.0), barra.size.y)), COLOR_ORO)
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * clampf(float(actual) / meta, 0.0, 1.0), barra.size.y)),
+			COLOR_ORO)
 	draw_rect(barra, COLOR_GRIS, false, 1.0)
-	draw_string(Juego.fuente, Vector2(barra.end.x + 6, y + 11), "%d/%d" % [actual, meta], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_CREMA)
+	draw_string(Juego.fuente, Vector2(barra.end.x + 6, y + 11), "%d/%d" % [actual, meta], HORIZONTAL_ALIGNMENT_LEFT, -1,
+			8, COLOR_CREMA)
 
 
 ## El Dueño, pequeño, y su comentario. "y" es la línea base del texto.
@@ -358,7 +369,8 @@ func _dibujar_frase(y: float, escala: float) -> void:
 func _dibujar_monedas() -> void:
 	for m in _monedas:
 		var marco := int(m.fase) % 4
-		draw_texture_rect_region(_tex_moneda, Rect2(m.pos, Vector2(8, 8)), Rect2(marco * 8, 0, 8, 8), Color(1, 1, 1, 0.55))
+		draw_texture_rect_region(_tex_moneda, Rect2(m.pos, Vector2(8, 8)), Rect2(marco * 8, 0, 8, 8),
+				Color(1, 1, 1, 0.55))
 
 
 func _dibujar_rodillos() -> void:
@@ -378,11 +390,13 @@ func _dibujar_rodillos() -> void:
 		var simbolo := 0 if _t >= _parada(i) else int(_t * 20.0 + i) % 3
 		draw_texture_rect_region(_tex_rodillos, caja, Rect2(simbolo * 10, 0, 10, 10))
 	if _t < FIN_RODILLOS:
-		draw_string(Juego.fuente_grande, Vector2(0, 220), Idioma.t("JACKPOT"), HORIZONTAL_ALIGNMENT_CENTER, 640, 16, COLOR_GRIS)
+		draw_string(Juego.fuente_grande, Vector2(0, 220), Idioma.t("JACKPOT"), HORIZONTAL_ALIGNMENT_CENTER, 640, 16,
+				COLOR_GRIS)
 
 
 func _dibujar_titulo() -> void:
-	var titulo := Idioma.t("LA CASA ERES TÚ") if _historia else Idioma.t("HAS DESBANCADO A LA CASA") if _gano else Idioma.t("LA CASA GANA")
+	var titulo := (Idioma.t("LA CASA ERES TÚ") if _historia else Idioma.t("HAS DESBANCADO A LA CASA") if _gano
+			else Idioma.t("LA CASA GANA"))
 	var ancho := Juego.fuente_grande.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 2.0
 	var origen := Vector2(320.0 - ancho * 0.5, 46.0)
 	var principal := COLOR_ORO if _gano else COLOR_ROJO
@@ -396,10 +410,13 @@ func _dibujar_titulo() -> void:
 		if _frase != "":
 			_dibujar_frase(100.0, 1.0)
 		else:
-			draw_string(Juego.fuente, Vector2(0, 100), Idioma.t("POR ESTA VEZ, LA CASA HA PERDIDO."), HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
+			draw_string(Juego.fuente, Vector2(0, 100), Idioma.t("POR ESTA VEZ, LA CASA HA PERDIDO."),
+					HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
 	else:
 		_dibujar_frase(78.0, 2.0)
-		frase = (Idioma.t("HAS CAÍDO CONTRA EL JEFE %d DE %d.") % [Juego.ronda, Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("HAS LLEGADO AL PISO %d EN EL MODO INFINITO.") % Juego.piso) if Juego.infinito else (Idioma.t("HAS CAÍDO EN EL PISO %d DE %d.") % [Juego.piso, Juego.PISOS_TOTALES])
+		frase = ((Idioma.t("HAS CAÍDO CONTRA EL JEFE %d DE %d.") % [Juego.ronda, Juego.orden_jefes.size()])
+				if Juego.desfile else (Idioma.t("HAS LLEGADO AL PISO %d EN EL MODO INFINITO.") % Juego.piso)
+				if Juego.infinito else (Idioma.t("HAS CAÍDO EN EL PISO %d DE %d.") % [Juego.piso, Juego.PISOS_TOTALES]))
 		draw_string(Juego.fuente, Vector2(0, 100), frase, HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
 	if Juego.diario:
 		var nota := Idioma.t("RETO DEL %s") % Juego.fecha_reto
@@ -449,7 +466,8 @@ func _dibujar_novedades() -> void:
 		_dibujar_novedad(_novedades[i], p + Vector2(0, -salto))
 	if ultimo >= 0:
 		var nombre: String = _novedades[ultimo].nombre
-		draw_string(Juego.fuente, Vector2(0, 232.0 + filas * 47.0), nombre.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
+		draw_string(Juego.fuente, Vector2(0, 232.0 + filas * 47.0), nombre.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 640,
+				8, COLOR_CREMA)
 
 
 func _dibujar_novedad(n: Dictionary, p: Vector2) -> void:

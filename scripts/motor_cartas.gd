@@ -35,7 +35,8 @@ func parar() -> void:
 ## La Fiebre acelera el ciclo un 15 % por nivel (y el desatado, x1,5), encima de los objetos.
 func _duracion_ciclo() -> float:
 	var f := maxi(indice, 0)
-	return DURACION_CICLO / (1.0 + Juego.stat("ciclo", f)) / Juego.factor_fiebre() * (SEDIENTO if Juego.sediento(f) else 1.0)
+	return DURACION_CICLO / (1.0 + Juego.stat("ciclo", f)) / Juego.factor_fiebre() * (SEDIENTO if Juego.sediento(f)
+			else 1.0)
 
 
 func _physics_process(delta: float) -> void:

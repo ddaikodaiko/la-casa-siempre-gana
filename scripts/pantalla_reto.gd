@@ -10,10 +10,10 @@ extends Control
 signal jugar_reto
 signal atras
 
+enum Pestana { HOY, MUNDIAL }
+
 ## La pantalla de cuenta (login). Se carga con preload: no es una clase global.
 const PantallaCuenta := preload("res://scripts/pantalla_cuenta.gd")
-
-enum Pestana { HOY, MUNDIAL }
 
 const CAJA_JUGAR := Rect2(150, 330, 160, 20)
 const CAJA_VOLVER := Rect2(330, 330, 160, 20)
@@ -40,6 +40,23 @@ const COLOR_VERDE := Color8(108, 207, 148)
 const COLOR_ROJO := Color8(214, 61, 79)
 const COLOR_BOTON := Color8(42, 31, 61)
 const COLOR_BOTON_FUERTE := Color8(122, 90, 160)
+
+## El resultado para pegar fuera del juego. Va aparte de Idioma: lleva minúsculas y un "·"
+## que la fuente pixel no tiene (en pantalla se enseña en mayúsculas y con guiones).
+const COMPARTIR := {
+	"es": {"juego": "La Casa Siempre Gana", "reto": "Reto %s", "ganado": "¡ganado!", "piso": "piso %d/%d",
+		"pts": "%s pts", "dia": "racha: 1 día", "dias": "racha: %d días"},
+	"en": {"juego": "The House Always Wins", "reto": "Daily %s", "ganado": "won!", "piso": "floor %d/%d",
+		"pts": "%s pts", "dia": "streak: 1 day", "dias": "streak: %d days"},
+	"pt": {"juego": "A Casa Sempre Ganha", "reto": "Desafio %s", "ganado": "vitória!", "piso": "andar %d/%d",
+		"pts": "%s pts", "dia": "sequência: 1 dia", "dias": "sequência: %d dias"},
+	"fr": {"juego": "La Banque Gagne Toujours", "reto": "Défi du %s", "ganado": "gagné !", "piso": "étage %d/%d",
+		"pts": "%s pts", "dia": "série : 1 jour", "dias": "série : %d jours"},
+	"de": {"juego": "Die Bank Gewinnt Immer", "reto": "Challenge %s", "ganado": "gewonnen!", "piso": "Etage %d/%d",
+		"pts": "%s Pkt.", "dia": "Serie: 1 Tag", "dias": "Serie: %d Tage"},
+	"it": {"juego": "Il Banco Vince Sempre", "reto": "Sfida %s", "ganado": "vinta!", "piso": "piano %d/%d",
+		"pts": "%s punti", "dia": "serie: 1 giorno", "dias": "serie: %d giorni"},
+}
 
 ## La pone main.gd. Puede estar apagada (sin online.cfg): entonces no hay pestaña MUNDIAL.
 var online: Online
@@ -445,24 +462,6 @@ func copiar_resultado() -> void:
 	queue_redraw()
 
 
-## El resultado para pegar fuera del juego. Va aparte de Idioma: lleva minúsculas y un "·"
-## que la fuente pixel no tiene (en pantalla se enseña en mayúsculas y con guiones).
-const COMPARTIR := {
-	"es": {"juego": "La Casa Siempre Gana", "reto": "Reto %s", "ganado": "¡ganado!", "piso": "piso %d/%d",
-		"pts": "%s pts", "dia": "racha: 1 día", "dias": "racha: %d días"},
-	"en": {"juego": "The House Always Wins", "reto": "Daily %s", "ganado": "won!", "piso": "floor %d/%d",
-		"pts": "%s pts", "dia": "streak: 1 day", "dias": "streak: %d days"},
-	"pt": {"juego": "A Casa Sempre Ganha", "reto": "Desafio %s", "ganado": "vitória!", "piso": "andar %d/%d",
-		"pts": "%s pts", "dia": "sequência: 1 dia", "dias": "sequência: %d dias"},
-	"fr": {"juego": "La Banque Gagne Toujours", "reto": "Défi du %s", "ganado": "gagné !", "piso": "étage %d/%d",
-		"pts": "%s pts", "dia": "série : 1 jour", "dias": "série : %d jours"},
-	"de": {"juego": "Die Bank Gewinnt Immer", "reto": "Challenge %s", "ganado": "gewonnen!", "piso": "Etage %d/%d",
-		"pts": "%s Pkt.", "dia": "Serie: 1 Tag", "dias": "Serie: %d Tage"},
-	"it": {"juego": "Il Banco Vince Sempre", "reto": "Sfida %s", "ganado": "vinta!", "piso": "piano %d/%d",
-		"pts": "%s punti", "dia": "serie: 1 giorno", "dias": "serie: %d giorni"},
-}
-
-
 static func texto_compartir(d: Dictionary, racha: int) -> String:
 	var c: Dictionary = COMPARTIR.get(Idioma.actual, COMPARTIR["es"])
 	var piso: String = c.ganado if d.get("gano", false) else c.piso % [int(d.get("piso", 1)), Juego.PISOS_TOTALES]
@@ -486,7 +485,8 @@ static func miles(n: int) -> String:
 # ---------------------------------------------------------------- dibujo
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color8(20, 16, 30))
-	draw_string(Juego.fuente_grande, Vector2(0, 32), Idioma.t("RETO DIARIO"), HORIZONTAL_ALIGNMENT_CENTER, 640, 16, COLOR_ORO)
+	draw_string(Juego.fuente_grande, Vector2(0, 32), Idioma.t("RETO DIARIO"), HORIZONTAL_ALIGNMENT_CENTER, 640, 16,
+			COLOR_ORO)
 	if hay_mundial():
 		_boton(CAJA_PESTANA_HOY, Idioma.t("HOY"), _pestana == Pestana.HOY)
 		_boton(CAJA_PESTANA_MUNDIAL, Idioma.t("MUNDIAL"), _pestana == Pestana.MUNDIAL)
@@ -578,11 +578,14 @@ func _dibujar_mundial() -> void:
 	_texto(92, titulo, COLOR_ORO)
 	var x := 60.0
 	draw_string(Juego.fuente, Vector2(x, Y_CABECERA), Idioma.t("POS"), HORIZONTAL_ALIGNMENT_RIGHT, 30, 8, COLOR_GRIS)
-	draw_string(Juego.fuente, Vector2(x + 44, Y_CABECERA), Idioma.t("NOMBRE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(x + 44, Y_CABECERA), Idioma.t("NOMBRE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_GRIS)
 	draw_string(Juego.fuente, Vector2(x + 200, Y_CABECERA), Idioma.t("MANO") if _vista_mano else Idioma.t("PUNTOS"),
 			HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, COLOR_GRIS)
-	draw_string(Juego.fuente, Vector2(x + 330, Y_CABECERA), Idioma.t("PISO"), HORIZONTAL_ALIGNMENT_RIGHT, 40, 8, COLOR_GRIS)
-	draw_string(Juego.fuente, Vector2(x + 390, Y_CABECERA), Idioma.t("TIEMPO"), HORIZONTAL_ALIGNMENT_RIGHT, 60, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(x + 330, Y_CABECERA), Idioma.t("PISO"), HORIZONTAL_ALIGNMENT_RIGHT, 40, 8,
+			COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(x + 390, Y_CABECERA), Idioma.t("TIEMPO"), HORIZONTAL_ALIGNMENT_RIGHT, 60, 8,
+			COLOR_GRIS)
 	if _estado != "":
 		var aviso := Idioma.t("CARGANDO...")
 		match _estado:
@@ -622,11 +625,13 @@ func _fila(y: float, f: Dictionary, sola := false) -> void:
 	var color := COLOR_VERDE if mia else COLOR_CREMA
 	var x := 60.0
 	draw_string(Juego.fuente, Vector2(x, y), str(int(f.get("pos", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 30, 8, color)
-	draw_string(Juego.fuente, Vector2(x + 44, y), String(f.get("nombre", "?")), HORIZONTAL_ALIGNMENT_LEFT, 150, 8, color)
+	draw_string(Juego.fuente, Vector2(x + 44, y), String(f.get("nombre", "?")), HORIZONTAL_ALIGNMENT_LEFT, 150, 8,
+			color)
 	draw_string(Juego.fuente, Vector2(x + 200, y), str(int(f.get("mano" if _vista_mano else "puntos", 0))),
 			HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, color)
 	draw_string(Juego.fuente, Vector2(x + 330, y), str(int(f.get("piso", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 40, 8, color)
-	draw_string(Juego.fuente, Vector2(x + 390, y), tiempo_texto(int(f.get("tiempo", 0))), HORIZONTAL_ALIGNMENT_RIGHT, 60, 8, color)
+	draw_string(Juego.fuente, Vector2(x + 390, y), tiempo_texto(int(f.get("tiempo", 0))), HORIZONTAL_ALIGNMENT_RIGHT,
+			60, 8, color)
 
 
 func _flecha(caja: Rect2, arriba: bool) -> void:

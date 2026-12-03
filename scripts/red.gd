@@ -34,6 +34,10 @@ const TOPE_DEL_INVITADO := 16 * 1024
 const PAQUETES_POR_FOTOGRAMA := 64  # lo que no quepa se lee en el siguiente: nada atasca un fotograma
 const RECONECTAR_SEG := 20.0  # lo que se intenta volver tras un corte (el relé guarda el sitio 25 s)
 const RECONECTAR_CADA := 2.0
+const FX := 0  # un efecto del jugo: [FX, método, argumentos]
+const SONIDO := 1  # [SONIDO, nombre, tono, ajuste_db]
+const MUSICA := 2  # [MUSICA, nombre]
+const MOVER_CARTA := 3  # del invitado al anfitrión: [MOVER_CARTA, origen, destino] (siempre la fila del J2, la 1)
 
 ## Cambia todo el reenvío de sonidos y efectos del anfitrión: false mientras se hace algo
 ## que el invitado ya ha hecho por su cuenta (su propia voltereta, por ejemplo).
@@ -45,16 +49,6 @@ static var reenviando := false
 static var espejo := false
 ## Lo que hay apuntado para el otro: [tipo, datos...]. La vacía pareja.gd al mandarla.
 static var cola: Array = []
-const FX := 0  # un efecto del jugo: [FX, método, argumentos]
-const SONIDO := 1  # [SONIDO, nombre, tono, ajuste_db]
-const MUSICA := 2  # [MUSICA, nombre]
-const MOVER_CARTA := 3  # del invitado al anfitrión: [MOVER_CARTA, origen, destino] (siempre la fila del J2, la 1)
-
-
-## Apunta un efecto del jugo para el invitado (si toca).
-static func fx(metodo: StringName, argumentos: Array) -> void:
-	if reenviando and eco:
-		cola.append([FX, metodo, argumentos])
 
 var servidor := ""  # wss://...
 var estado := Estado.APAGADO
@@ -78,6 +72,12 @@ var _t_conexion := 0.0
 var _t_eco := 0.0
 var _t_silencio := 0.0
 var _al_conectar: Callable
+
+
+## Apunta un efecto del jugo para el invitado (si toca).
+static func fx(metodo: StringName, argumentos: Array) -> void:
+	if reenviando and eco:
+		cola.append([FX, metodo, argumentos])
 
 
 func _ready() -> void:
@@ -112,7 +112,8 @@ func crear_sala(nombre: String) -> void:
 
 
 func unirse(codigo_sala: String, nombre: String) -> void:
-	_conectar_y(func(): _ordenar({"t": "unirse", "codigo": codigo_sala.strip_edges().to_upper(), "nombre": nombre, "version": VERSION}))
+	_conectar_y(func(): _ordenar({"t": "unirse", "codigo": codigo_sala.strip_edges().to_upper(), "nombre": nombre,
+			"version": VERSION}))
 
 
 func salir() -> void:
@@ -135,7 +136,8 @@ func salir() -> void:
 ## Un mensaje de la partida para el otro jugador. Los grandes viajan comprimidos:
 ## el primer byte dice cómo (0 tal cual, 1 comprimido y detrás su tamaño de verdad).
 func enviar(m: Array) -> void:
-	if _ws == null or estado != Estado.EN_SALA or not hay_companero or esperando or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+	if (_ws == null or estado != Estado.EN_SALA or not hay_companero or esperando
+			or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN):
 		return
 	var paquete := empaquetar(m)
 	if paquete.size() > TOPE_MENSAJE:

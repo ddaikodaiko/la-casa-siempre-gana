@@ -8,6 +8,7 @@ const ADJETIVO_DELANTE := false
 const Y := "e"
 const ADJETIVOS_FEMENINOS := {}
 
+# gdlint: disable=max-line-length
 const TEXTOS := {
 	# Cartas: ataques
 	"Calderilla": "Trocado", "Lanza una moneda al enemigo más cercano.": "Joga uma moeda no inimigo mais próximo.",
@@ -763,3 +764,4 @@ const TEXTOS := {
 	"FLECHAS: MOVER   H: HOY/HISTÓRICO   M: PUNTOS/MANO   N: NOMBRE   U: CUENTA   R: RECARGAR": "SETAS: NAVEGAR   H: HOJE/HISTÓRICO   M: PONTOS/MÃO   N: NOME   U: CONTA   R: RECARREGAR",
 	# Opción de la presentación del jefe
 }
+# gdlint: enable=max-line-length

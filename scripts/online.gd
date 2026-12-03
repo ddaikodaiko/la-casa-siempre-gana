@@ -50,11 +50,15 @@ const PALABRAS_FEAS := ["puta", "puto", "mierda", "cabron", "gilipollas", "maric
 	"hitler", "fuck", "shit", "bitch", "cunt", "nigger", "nigga", "faggot", "whore", "slut", "asshole",
 	"retard", "rape", "penis", "admin"]
 
+## Las rutas con las que nace cada Online. Las pruebas las cambian antes de crear el juego para no
+## depender de que quien las lanza tenga un online.cfg de verdad.
+static var rutas_al_crear: Array = RUTAS_CONFIG
+
 var activo := false
 var url := ""
 var clave := ""
 var secreto := ""
-var rutas_config: Array = RUTAS_CONFIG
+var rutas_config: Array = rutas_al_crear
 var ruta_cuenta := RUTA_CUENTA
 ## Cuántas peticiones se han lanzado (lo miran las pruebas: apagado tiene que ser 0).
 var peticiones_hechas := 0
@@ -285,7 +289,8 @@ static func limpiar_nombre(texto: String) -> String:
 
 static func _normalizar(n: String) -> String:
 	var t := n.to_lower()
-	for par in [["ñ", "n"], ["0", "o"], ["1", "i"], ["3", "e"], ["4", "a"], ["5", "s"], ["7", "t"], ["8", "b"], ["-", ""]]:
+	for par in [["ñ", "n"], ["0", "o"], ["1", "i"], ["3", "e"], ["4", "a"], ["5", "s"], ["7", "t"], ["8", "b"],
+			["-", ""]]:
 		t = t.replace(par[0], par[1])
 	return t
 
@@ -340,7 +345,8 @@ static func texto_firma(tok: String, e: Dictionary) -> String:
 static func firmar(clave_secreta: String, texto: String) -> String:
 	if clave_secreta == "":
 		return ""
-	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, clave_secreta.to_utf8_buffer(), texto.to_utf8_buffer()).hex_encode()
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, clave_secreta.to_utf8_buffer(),
+			texto.to_utf8_buffer()).hex_encode()
 
 
 func _procesar_cola() -> void:
@@ -421,7 +427,8 @@ func pedir_manos(fecha: String) -> void:
 func pedir_manos_historico() -> void:
 	if not activo:
 		return
-	_llamar("tabla_manos_historica", {"p_token": token, "p_limite": LIMITE_TABLA}, _al_recibir_tabla.bind("mano_historico"))
+	_llamar("tabla_manos_historica", {"p_token": token, "p_limite": LIMITE_TABLA},
+			_al_recibir_tabla.bind("mano_historico"))
 
 
 func _al_recibir_tabla(red: bool, datos: Dictionary, tipo: String) -> void:
@@ -468,7 +475,8 @@ func _llamar(funcion: String, cuerpo: Dictionary, al_acabar: Callable, bearer :=
 		cabeceras.append("Authorization: Bearer " + clave)
 	http.request_completed.connect(_al_completar.bind(http, al_acabar))
 	peticiones_hechas += 1
-	var error := http.request("%s/rest/v1/rpc/%s" % [url, funcion], cabeceras, HTTPClient.METHOD_POST, JSON.stringify(cuerpo))
+	var error := http.request("%s/rest/v1/rpc/%s" % [url, funcion], cabeceras, HTTPClient.METHOD_POST,
+			JSON.stringify(cuerpo))
 	if error != OK:
 		http.queue_free()
 		al_acabar.call(false, {})
@@ -496,36 +504,37 @@ func tiene_sesion() -> bool:
 
 
 ## "" si valen; si no, por qué no: "correo_invalido", "clave_corta" o "clave_larga".
-static func revisar_credenciales(correo: String, clave_: String) -> String:
+static func revisar_credenciales(correo: String, contrasena: String) -> String:
 	if RegEx.create_from_string("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").search(correo.strip_edges()) == null:
 		return "correo_invalido"
-	if clave_.length() < CLAVE_MIN:
+	if contrasena.length() < CLAVE_MIN:
 		return "clave_corta"
-	if clave_.to_utf8_buffer().size() > CLAVE_MAX:
+	if contrasena.to_utf8_buffer().size() > CLAVE_MAX:
 		return "clave_larga"
 	return ""
 
 
 ## Entra con una cuenta de correo ya creada.
-func entrar_con_correo(correo: String, clave_: String) -> void:
-	_login_correo("/auth/v1/token?grant_type=password", correo, clave_)
+func entrar_con_correo(correo: String, contrasena: String) -> void:
+	_login_correo("/auth/v1/token?grant_type=password", correo, contrasena)
 
 
 ## Crea la cuenta de correo. Si el proyecto exige confirmar el correo, no hay sesión todavía:
 ## auth_resultado llega con (true, "confirmar_correo") y se entra con el enlace del correo.
-func crear_cuenta_con_correo(correo: String, clave_: String) -> void:
-	_login_correo("/auth/v1/signup", correo, clave_)
+func crear_cuenta_con_correo(correo: String, contrasena: String) -> void:
+	_login_correo("/auth/v1/signup", correo, contrasena)
 
 
-func _login_correo(ruta: String, correo: String, clave_: String) -> void:
-	var error := revisar_credenciales(correo, clave_) if login_correo else "apagado"
+func _login_correo(ruta: String, correo: String, contrasena: String) -> void:
+	var error := revisar_credenciales(correo, contrasena) if login_correo else "apagado"
 	if not activo:
 		error = "apagado"
 	if error != "":
 		auth_resultado.emit(false, error)
 		return
 	# La contraseña solo va en este cuerpo, directa a Supabase: no se guarda en ningún sitio.
-	_llamar_auth(ruta, {"email": correo.strip_edges(), "password": clave_}, _al_recibir_sesion.bind("email", correo.strip_edges()))
+	_llamar_auth(ruta, {"email": correo.strip_edges(), "password": contrasena},
+			_al_recibir_sesion.bind("email", correo.strip_edges()))
 
 
 ## Entra con un proveedor OAuth (uno de `proveedores`). En la web se redirige la página entera
@@ -740,7 +749,8 @@ func _oauth_web(proveedor: String) -> void:
 	var destino := "%s/auth/v1/authorize?provider=%s&redirect_to=%s" % [url, proveedor, pagina.uri_encode()]
 	destino = destino.replace("'", "%27")
 	# Si el juego va dentro de un iframe (itch.io), se intenta redirigir la página de arriba.
-	JavaScriptBridge.eval("try { window.top.location.href = '%s'; } catch (e) { window.location.href = '%s'; }" % [destino, destino], true)
+	JavaScriptBridge.eval("try { window.top.location.href = '%s'; } catch (e) { window.location.href = '%s'; }"
+			% [destino, destino], true)
 
 
 ## Al arrancar la versión web: si venimos de un proveedor, la sesión (o el error) está en el
@@ -857,8 +867,9 @@ func _responder_navegador(par: StreamPeerTCP, es_vuelta: bool) -> void:
 				+ "<body style='font-family:sans-serif;text-align:center;margin-top:20vh'><h2>%s</h2>" \
 				% Idioma.t("YA PUEDES VOLVER AL JUEGO. PUEDES CERRAR ESTA PESTAÑA.")
 	var bytes := cuerpo.to_utf8_buffer()
-	var cabecera := "HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [
-			"200 OK" if es_vuelta else "404 Not Found", bytes.size()]
+	var estado := "200 OK" if es_vuelta else "404 Not Found"
+	var cabecera := ("HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\n"
+			+ "Content-Length: %d\r\nConnection: close\r\n\r\n") % [estado, bytes.size()]
 	par.put_data(cabecera.to_utf8_buffer())
 	par.put_data(bytes)
 	par.disconnect_from_host()
@@ -867,7 +878,8 @@ func _responder_navegador(par: StreamPeerTCP, es_vuelta: bool) -> void:
 # ---------------------------------------------------------------- HTTP de Auth
 ## Una petición a GoTrue. `al_acabar(red_ok, codigo_http, datos)`: a diferencia de _llamar, aquí
 ## se devuelve el código y el cuerpo tal cual, porque los errores de GoTrue traen su propio formato.
-func _llamar_auth(ruta: String, cuerpo: Dictionary, al_acabar: Callable, metodo := HTTPClient.METHOD_POST, bearer := "") -> void:
+func _llamar_auth(ruta: String, cuerpo: Dictionary, al_acabar: Callable, metodo := HTTPClient.METHOD_POST,
+		bearer := "") -> void:
 	if not activo:
 		al_acabar.call(false, 0, {})
 		return
@@ -877,7 +889,8 @@ func _llamar_auth(ruta: String, cuerpo: Dictionary, al_acabar: Callable, metodo 
 	var cabeceras := PackedStringArray(["Content-Type: application/json", "apikey: " + clave])
 	if bearer != "":
 		cabeceras.append("Authorization: Bearer " + bearer)
-	http.request_completed.connect(func(resultado: int, codigo: int, _cab: PackedStringArray, datos: PackedByteArray) -> void:
+	http.request_completed.connect(func(resultado: int, codigo: int, _cab: PackedStringArray,
+			datos: PackedByteArray) -> void:
 		http.queue_free()
 		if resultado != HTTPRequest.RESULT_SUCCESS or codigo == 0 or codigo >= 500:
 			al_acabar.call(false, codigo, {})
@@ -885,7 +898,8 @@ func _llamar_auth(ruta: String, cuerpo: Dictionary, al_acabar: Callable, metodo 
 		var json = JSON.parse_string(datos.get_string_from_utf8())
 		al_acabar.call(true, codigo, json if json is Dictionary else {}))
 	peticiones_hechas += 1
-	var error := http.request(url + ruta, cabeceras, metodo, JSON.stringify(cuerpo) if metodo == HTTPClient.METHOD_POST else "")
+	var error := http.request(url + ruta, cabeceras, metodo,
+			JSON.stringify(cuerpo) if metodo == HTTPClient.METHOD_POST else "")
 	if error != OK:
 		http.queue_free()
 		al_acabar.call(false, 0, {})

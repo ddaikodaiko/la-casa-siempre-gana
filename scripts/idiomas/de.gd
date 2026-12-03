@@ -9,6 +9,7 @@ const ADJETIVO_DELANTE := true
 const Y := "und"
 const ADJETIVOS_FEMENINOS := {"Veloz": "Schnelle", "Ardiente": "Brennende"}
 
+# gdlint: disable=max-line-length
 const TEXTOS := {
 	# Cartas: ataques
 	"Calderilla": "Kleingeld", "Lanza una moneda al enemigo más cercano.": "Wirft eine Münze auf den nächsten Gegner.",
@@ -764,3 +765,4 @@ const TEXTOS := {
 	"FLECHAS: MOVER   H: HOY/HISTÓRICO   M: PUNTOS/MANO   N: NOMBRE   U: CUENTA   R: RECARGAR": "PFEILE: BLÄTTERN   H: HEUTE/ALLE   M: PUNKTE/HAND   N: NAME   U: KONTO   R: NEU LADEN",
 	# Opción de la presentación del jefe
 }
+# gdlint: enable=max-line-length

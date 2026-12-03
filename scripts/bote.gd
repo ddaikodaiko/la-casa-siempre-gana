@@ -8,7 +8,8 @@ const MAX := 6
 const AGUANTE := 0.6  # segundos encima para cobrarlo: así nadie lo coge sin querer al pasar
 const AVARICIA := 5  # perder un peldaño desde aquí tiene su logro
 ## Dónde puede salir, por orden: lejos de los pasillos de las puertas y del premio del centro.
-const SITIOS := [Vector2(72, 52), Vector2(-72, 52), Vector2(72, -52), Vector2(-72, -52), Vector2(0, 70), Vector2(0, -70)]
+const SITIOS := [Vector2(72, 52), Vector2(-72, 52), Vector2(72, -52), Vector2(-72, -52), Vector2(0, 70),
+		Vector2(0, -70)]
 const NOMBRES := ["", "MONEDAS", "MÁS MONEDAS", "MEDIO CORAZÓN", "UNA CARTA", "CARTA BUENA Y ÓRDAGO", "UN OBJETO"]
 
 

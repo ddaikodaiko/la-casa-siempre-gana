@@ -950,7 +950,7 @@ func _inventarios_en_sala() -> void:
 	m._al_transformarse("mafioso")
 	_ok(j2._sprite.modulate != t2antes and j1._sprite.modulate == t1, "el tinte de la transformación es solo del J2 (su dueño)")
 	J.transformaciones2 = []
-	j2.teñir(Color.WHITE)
+	j2.tintar(Color.WHITE)
 	await _esperar(2)
 
 

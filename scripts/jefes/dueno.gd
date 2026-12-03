@@ -61,7 +61,8 @@ func _golpear(horda: Horda) -> void:
 		3:
 			var zona := Sala.INTERIOR.grow(-30.0)
 			for i in 3:
-				var p: Vector2 = horda.objetivo_por_turno(i).global_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.0, 90.0)
+				var p: Vector2 = (horda.objetivo_por_turno(i).global_position
+						+ Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.0, 90.0))
 				horda.ataques.zona_peligro(p.clamp(zona.position, zona.end), 32.0, 0.9)
 		4:
 			_invocar(horda, ["dado_bomba", "ficha"])

@@ -347,7 +347,8 @@ func _leer_estado() -> void:
 	if Juego.has_method("intensidad"):
 		_intensidad = clampf(float(Juego.call("intensidad")), 0.0, 1.0)
 	else:
-		_intensidad = clampf(Juego.fiebre / 3.0 * 0.8 + (0.2 if _limite else 0.0) + (1.0 if _desatado else 0.0), 0.0, 1.0)
+		_intensidad = clampf(Juego.fiebre / 3.0 * 0.8 + (0.2 if _limite else 0.0) + (1.0 if _desatado else 0.0), 0.0,
+				1.0)
 
 
 func _mover_agachado(dt: float, ahora: int) -> void:

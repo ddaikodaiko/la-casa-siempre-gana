@@ -4,7 +4,8 @@ extends RefCounted
 ## y tests/prueba_combo.gd avisa.
 
 const IDIOMAS := ["es", "en", "pt", "fr", "de", "it"]
-const NOMBRES := {"es": "ESPAÑOL", "en": "ENGLISH", "pt": "PORTUGUÊS", "fr": "FRANÇAIS", "de": "DEUTSCH", "it": "ITALIANO"}
+const NOMBRES := {"es": "ESPAÑOL", "en": "ENGLISH", "pt": "PORTUGUÊS", "fr": "FRANÇAIS", "de": "DEUTSCH",
+		"it": "ITALIANO"}
 ## Los demás idiomas, cada uno en su archivo (scripts/idiomas/<código>.gd) con su const TEXTOS.
 ## Si les falta un texto, se ve en inglés y, si tampoco está, en español.
 const OTROS := {
@@ -12,8 +13,7 @@ const OTROS := {
 	"de": preload("res://scripts/idiomas/de.gd"), "it": preload("res://scripts/idiomas/it.gd"),
 }
 
-static var actual := "es"
-
+# gdlint: disable=max-line-length
 const EN := {
 	# Cartas: ataques
 	"Calderilla": "Pocket Change", "Lanza una moneda al enemigo más cercano.": "Throws a coin at the nearest enemy.",
@@ -772,7 +772,10 @@ const EN := {
 	# Opción de la presentación del jefe
 }
 
+static var actual := "es"
 
+
+# gdlint: enable=max-line-length
 static func t(texto: String) -> String:
 	if actual == "es":
 		return texto

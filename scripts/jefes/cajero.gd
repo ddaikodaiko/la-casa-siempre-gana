@@ -38,7 +38,8 @@ func _comportamiento(delta: float, horda: Horda) -> void:
 				j.arrastre = -(j.global_position - position).normalized() * 85.0
 			if int(_t * 10.0) % 3 == 0:
 				var a := randf() * TAU
-				horda.ataques.bala_enemiga(position + Vector2.RIGHT.rotated(a) * 170.0, Vector2.LEFT.rotated(a) * 120.0, "moneda")
+				horda.ataques.bala_enemiga(position + Vector2.RIGHT.rotated(a) * 170.0, Vector2.LEFT.rotated(a) * 120.0,
+						"moneda")
 			if _reloj <= 0.0:
 				_estado = Estado.ESCUPIR
 				_rafagas = 4 if enfadado() else 3

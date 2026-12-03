@@ -20,14 +20,15 @@ const COLOR_CREMA := Color8(247, 236, 210)
 const COLOR_ORO := Color8(247, 198, 74)
 const COLOR_FONDO := Color8(20, 16, 30)
 
+var solo_titulo := false  # para el final del tráiler
+var con_online := false  # hay relé configurado: se ofrece el cooperativo online
+
 var _vista := Vista.PRINCIPAL
 var _desde_pausa := false
 var _items: Array = []
 var _indice := 0
 var _caen: Array = []
 var _cartas_fondo: Array = []
-var solo_titulo := false  # para el final del tráiler
-var con_online := false  # hay relé configurado: se ofrece el cooperativo online
 
 
 func _ready() -> void:
@@ -243,27 +244,28 @@ func _si_no(valor: bool) -> String:
 
 
 func _texto(id: String) -> String:
+	var texto := id
 	match id:
-		"jugar": return Idioma.t("JUGAR")
-		"coleccion": return Idioma.t("COLECCIÓN")
-		"logros": return Idioma.t("LOGROS")
-		"reto": return Idioma.t("RETO DIARIO")
-		"online": return Idioma.t("COOPERATIVO ONLINE")
-		"reanudar": return Idioma.t("CONTINUAR PARTIDA")
-		"musica": return Idioma.t("MÚSICA: %d%%") % roundi(Juego.volumen_musica * 100.0)
-		"efectos": return Idioma.t("EFECTOS: %d%%") % roundi(Juego.volumen_efectos * 100.0)
-		"opciones": return Idioma.t("OPCIONES")
-		"salir": return Idioma.t("SALIR")
-		"continuar": return Idioma.t("CONTINUAR")
-		"portada": return Idioma.t("MENÚ PRINCIPAL")
-		"volver": return Idioma.t("VOLVER")
-		"idioma": return Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
-		"pantalla": return Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
-		"sacudida": return Idioma.t("SACUDIDA DE PANTALLA: %s") % _si_no(Juego.sacudida)
-		"numeros": return Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
-		"vibracion": return Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
-		"desglose": return Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)
-	return id
+		"jugar": texto = Idioma.t("JUGAR")
+		"coleccion": texto = Idioma.t("COLECCIÓN")
+		"logros": texto = Idioma.t("LOGROS")
+		"reto": texto = Idioma.t("RETO DIARIO")
+		"online": texto = Idioma.t("COOPERATIVO ONLINE")
+		"reanudar": texto = Idioma.t("CONTINUAR PARTIDA")
+		"musica": texto = Idioma.t("MÚSICA: %d%%") % roundi(Juego.volumen_musica * 100.0)
+		"efectos": texto = Idioma.t("EFECTOS: %d%%") % roundi(Juego.volumen_efectos * 100.0)
+		"opciones": texto = Idioma.t("OPCIONES")
+		"salir": texto = Idioma.t("SALIR")
+		"continuar": texto = Idioma.t("CONTINUAR")
+		"portada": texto = Idioma.t("MENÚ PRINCIPAL")
+		"volver": texto = Idioma.t("VOLVER")
+		"idioma": texto = Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
+		"pantalla": texto = Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
+		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _si_no(Juego.sacudida)
+		"numeros": texto = Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
+		"vibracion": texto = Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
+		"desglose": texto = Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)
+	return texto
 
 
 func _draw() -> void:
@@ -331,9 +333,11 @@ func instrucciones() -> Array:
 				Mando.nombre("voltereta"), Mando.nombre("ordago"), Mando.nombre("interactuar")],
 		]
 	var lineas := [
-		"DESLIZA EL DEDO POR LA SALA PARA ANDAR. TU PERSONAJE ATACA SOLO." if Juego.tactil else "MUÉVETE CON WASD O LAS FLECHAS. TU PERSONAJE ATACA SOLO.",
+		"DESLIZA EL DEDO POR LA SALA PARA ANDAR. TU PERSONAJE ATACA SOLO." if Juego.tactil
+		else "MUÉVETE CON WASD O LAS FLECHAS. TU PERSONAJE ATACA SOLO.",
 		"CADA CICLO, TUS CARTAS SE EJECUTAN DE IZQUIERDA A DERECHA.",
 		"EL ORDEN IMPORTA: PONLAS BIEN ENTRE SALA Y SALA.",
-		"BOTONES DE LA DERECHA: RODAR (ESQUIVAS TODO) Y ÓRDAGO (BORRA LAS BALAS)." if Juego.tactil else "ESPACIO: RODAR (ESQUIVAS TODO). Q: ÓRDAGO (BORRA LAS BALAS). E: VOLCAR MESAS.",
+		"BOTONES DE LA DERECHA: RODAR (ESQUIVAS TODO) Y ÓRDAGO (BORRA LAS BALAS)." if Juego.tactil
+		else "ESPACIO: RODAR (ESQUIVAS TODO). Q: ÓRDAGO (BORRA LAS BALAS). E: VOLCAR MESAS.",
 	]
 	return lineas.map(func(l): return Idioma.t(l))
