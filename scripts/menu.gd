@@ -11,7 +11,7 @@ signal ver_reto
 signal reanudar
 signal ver_online
 
-enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES }
+enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES, CAMBIOS }
 
 const ANCHO_BOTON := 260.0
 const ALTO_BOTON := 18.0
@@ -77,10 +77,10 @@ func _ir_a(vista: Vista) -> void:
 			_items = ["continuar", "opciones", "portada"]
 		Vista.OPCIONES:
 			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "vibracion", "controles",
-				"volver"]
+				"cambios", "volver"]
 			if not web:
 				_items.insert(3, "pantalla")
-		Vista.CONTROLES:
+		Vista.CONTROLES, Vista.CAMBIOS:
 			_items = ["volver"]
 	queue_redraw()
 
@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 func _inicio_botones() -> float:
 	match _vista:
 		Vista.PRINCIPAL: return 122.0
-		Vista.CONTROLES: return 318.0
+		Vista.CONTROLES, Vista.CAMBIOS: return 318.0
 	return 104.0
 
 
@@ -180,7 +180,7 @@ func _atras() -> void:
 	match _vista:
 		Vista.OPCIONES:
 			_ir_a(Vista.PAUSA if _desde_pausa else Vista.PRINCIPAL)
-		Vista.CONTROLES:
+		Vista.CONTROLES, Vista.CAMBIOS:
 			_ir_a(Vista.OPCIONES)
 		Vista.PAUSA:
 			cerrar()
@@ -219,6 +219,8 @@ func _activar(id: String, sentido: int) -> void:
 			_ir_a(Vista.OPCIONES)
 		"controles":
 			_ir_a(Vista.CONTROLES)
+		"cambios":
+			_ir_a(Vista.CAMBIOS)
 		"portada":
 			ir_a_portada.emit()
 		"salir":
@@ -277,6 +279,7 @@ func _texto(id: String) -> String:
 		"portada": texto = Idioma.t("MENÚ PRINCIPAL")
 		"volver": texto = Idioma.t("VOLVER")
 		"controles": texto = Idioma.t("CONTROLES")
+		"cambios": texto = Idioma.t("QUÉ HAY NUEVO")
 		"idioma": texto = Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
 		"pantalla": texto = Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
 		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _sacudida()
@@ -297,6 +300,7 @@ func _draw() -> void:
 		Vista.OPCIONES: cabecera = Idioma.t("OPCIONES")
 		Vista.PAUSA: cabecera = Idioma.t("PAUSA")
 		Vista.CONTROLES: cabecera = Idioma.t("CONTROLES")
+		Vista.CAMBIOS: cabecera = Idioma.t("QUÉ HAY NUEVO")
 	if cabecera != "":
 		var ancho := Juego.fuente_grande.get_string_size(cabecera, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string(Juego.fuente_grande, Vector2(320.0 - ancho * 0.5, 92), cabecera,
@@ -307,6 +311,8 @@ func _draw() -> void:
 		_dibujar_instrucciones()
 	if _vista == Vista.CONTROLES:
 		_dibujar_controles()
+	if _vista == Vista.CAMBIOS:
+		_dibujar_cambios()
 
 
 func _dibujar_fondo() -> void:
@@ -358,6 +364,29 @@ func _dibujar_controles() -> void:
 	for nota in notas_controles():
 		y += 14.0
 		draw_string(Juego.fuente, Vector2(0, y), nota, HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_GRIS)
+
+
+## Las versiones de CambiosDB, de la más nueva hacia atrás, mientras quepan encima del botón.
+func _dibujar_cambios() -> void:
+	for bloque in cambios_visibles():
+		draw_string(Juego.fuente, Vector2(0, bloque.y), Idioma.t("VERSIÓN %s") % bloque.version,
+				HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_ORO)
+		for i in bloque.lineas.size():
+			draw_string(Juego.fuente, Vector2(0, bloque.y + 13.0 + i * 11.0), Idioma.t(bloque.lineas[i]),
+					HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_CREMA)
+
+
+## Las versiones que caben en la pantalla, con la altura de su título: [{version, lineas, y}].
+func cambios_visibles() -> Array:
+	var y := 118.0
+	var fuera: Array = []
+	for v in CambiosDB.VERSIONES:
+		var alto: float = 13.0 + v.lineas.size() * 11.0
+		if y + alto - 11.0 > 304.0:
+			break
+		fuera.append({"version": v.version, "lineas": v.lineas, "y": y})
+		y += alto + 7.0
+	return fuera
 
 
 ## Las filas de la pantalla de controles, ya traducidas: [acción, teclado, mando].

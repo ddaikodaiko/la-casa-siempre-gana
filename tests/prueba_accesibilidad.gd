@@ -1,7 +1,8 @@
 extends "res://tests/base.gd"
 ## La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre en orden, se
 ## guardan, y la suave mueve la pantalla menos que la normal y más que nada. Y la pantalla de
-## controles: se llega desde Opciones (también en pausa), se vuelve, y cabe en todos los idiomas.
+## controles y la de QUÉ HAY NUEVO: se llega desde Opciones (también en pausa), se vuelve, y caben
+## en todos los idiomas.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_accesibilidad.gd
 
 var J: Node
@@ -22,6 +23,7 @@ func _correr() -> void:
 	await _menu()
 	_temblor()
 	_controles()
+	_cambios()
 	_terminar()
 
 
@@ -92,4 +94,32 @@ func _controles() -> void:
 				no_caben.append([idioma, nota])
 	Idioma.actual = idioma_antes
 	_ok(no_caben.is_empty(), "todos los textos de los controles caben en su columna, en los seis idiomas %s" % [no_caben])
+
+
+func _cambios() -> void:
+	var menu = m._menu
+	var cambios = load("res://scripts/cambios_db.gd")
+	menu.abrir_principal()
+	menu._activar("opciones", 1)
+	_ok(menu._items.has("cambios"), "Opciones tiene QUÉ HAY NUEVO")
+	menu._activar("cambios", 1)
+	_ok(menu._vista == 4 and menu._items == ["volver"], "QUÉ HAY NUEVO abre su pantalla")
+	var bloques: Array = menu.cambios_visibles()
+	_ok(not bloques.is_empty() and bloques[0].version == cambios.VERSIONES[0].version, "empieza por la versión más nueva")
+	var ultimo: Dictionary = bloques.back()
+	_ok(ultimo.y + 13.0 + (ultimo.lineas.size() - 1) * 11.0 <= 304.0, "y lo que enseña cabe encima del botón")
+	menu._atras()
+	_ok(menu._vista == 1, "y volver lleva a Opciones")
+	menu.cerrar()
+	var idioma_antes: String = Idioma.actual
+	var mal: Array = []
+	for idioma in Idioma.IDIOMAS:
+		Idioma.actual = idioma
+		for v in cambios.VERSIONES:
+			for linea in v.lineas:
+				var texto := Idioma.t(linea)
+				if (idioma != "es" and texto == linea) or J.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 630.0:
+					mal.append([idioma, linea])
+	Idioma.actual = idioma_antes
+	_ok(mal.is_empty(), "cada novedad está traducida y cabe en una línea, en los seis idiomas %s" % [mal])
 
