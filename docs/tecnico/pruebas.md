@@ -91,11 +91,12 @@ localhost.
 
 ## Qué cubre cada prueba
 
-La batería estándar son 26 pruebas con unas 1.400 comprobaciones; tarda unos 10 s en un
+La batería estándar son 27 pruebas con unas 1.400 comprobaciones; tarda unos 10 s en un
 ordenador de 12 hilos.
 
 | Prueba | Comprobaciones | Qué cubre |
 |--------|---------------:|-----------|
+| `prueba_accesibilidad` | 5 | La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre, se guardan y la suave mueve la pantalla menos |
 | `prueba_apuestas` | 112 | La sala de apuestas: generación, tragaperras, ruleta, emboscada, guardado y controles |
 | `prueba_bote` | 44 | El Bote: sube al limpiar, baja con los golpes, se cobra quedándose encima y se guarda |
 | `prueba_cinematica` | 40 | La presentación del jefe: cuándo sale, cuánto dura (también a cámara lenta), cómo se salta, que salir de la partida la cierra, que sin ella la pelea arranca en el acto y que cruzar una puerta en pausa entra igual en la sala |

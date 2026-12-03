@@ -17,6 +17,7 @@ signal a_un_paso(id: String)
 signal mano_lista(i: int)
 
 const VIDA_INICIAL := 8
+const SACUDIDA_SUAVE := 0.4  # lo que queda de temblores, empujones y zooms con la sacudida suave
 const RANURAS_INICIALES := 5
 const RANURAS_MAX := 8
 const RANURAS_IMPOSIBLE := 2
@@ -165,6 +166,8 @@ var fuente_grande: Font
 # Ajustes que se recuerdan entre partidas.
 var pantalla_completa := false
 var sacudida := true
+## Sacudida suave (accesibilidad): temblores, empujones y zooms más pequeños, fogonazos más tenues.
+var sacudida_suave := false
 var numeros_dano := true
 var volumen_musica := 0.6
 var volumen_efectos := 0.8
@@ -227,6 +230,7 @@ func cargar_ajustes() -> void:
 	Idioma.actual = idioma if Idioma.IDIOMAS.has(idioma) else "es"
 	if hay:
 		sacudida = cfg.get_value("ajustes", "sacudida", true)
+		sacudida_suave = cfg.get_value("ajustes", "sacudida_suave", false)
 		numeros_dano = cfg.get_value("ajustes", "numeros_dano", true)
 		pantalla_completa = cfg.get_value("ajustes", "pantalla_completa", false)
 		volumen_musica = cfg.get_value("ajustes", "volumen_musica", 0.6)
@@ -236,10 +240,30 @@ func cargar_ajustes() -> void:
 	_aplicar_pantalla()
 
 
+## Cuánto se mueve la pantalla: 1 normal, SACUDIDA_SUAVE en suave y 0 sin sacudida.
+func escala_sacudida() -> float:
+	if not sacudida:
+		return 0.0
+	return SACUDIDA_SUAVE if sacudida_suave else 1.0
+
+
+## La sacudida de Opciones, en orden: SÍ, SUAVE, NO (y vuelta a SÍ).
+func siguiente_sacudida() -> void:
+	if sacudida and not sacudida_suave:
+		sacudida_suave = true
+	elif sacudida:
+		sacudida = false
+		sacudida_suave = false
+	else:
+		sacudida = true
+	guardar_ajustes()
+
+
 func guardar_ajustes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("ajustes", "idioma", Idioma.actual)
 	cfg.set_value("ajustes", "sacudida", sacudida)
+	cfg.set_value("ajustes", "sacudida_suave", sacudida_suave)
 	cfg.set_value("ajustes", "numeros_dano", numeros_dano)
 	cfg.set_value("ajustes", "pantalla_completa", pantalla_completa)
 	cfg.set_value("ajustes", "volumen_musica", volumen_musica)

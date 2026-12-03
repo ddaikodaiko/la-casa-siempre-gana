@@ -218,8 +218,7 @@ func _activar(id: String, sentido: int) -> void:
 		"pantalla":
 			Juego.cambiar_pantalla_completa(not Juego.pantalla_completa)
 		"sacudida":
-			Juego.sacudida = not Juego.sacudida
-			Juego.guardar_ajustes()
+			Juego.siguiente_sacudida()
 		"numeros":
 			Juego.numeros_dano = not Juego.numeros_dano
 			Juego.guardar_ajustes()
@@ -243,6 +242,11 @@ func _si_no(valor: bool) -> String:
 	return Idioma.t("SÍ") if valor else Idioma.t("NO")
 
 
+## SÍ, SUAVE o NO.
+func _sacudida() -> String:
+	return Idioma.t("SUAVE") if Juego.sacudida and Juego.sacudida_suave else _si_no(Juego.sacudida)
+
+
 func _texto(id: String) -> String:
 	var texto := id
 	match id:
@@ -261,7 +265,7 @@ func _texto(id: String) -> String:
 		"volver": texto = Idioma.t("VOLVER")
 		"idioma": texto = Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
 		"pantalla": texto = Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
-		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _si_no(Juego.sacudida)
+		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _sacudida()
 		"numeros": texto = Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
 		"vibracion": texto = Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
 		"desglose": texto = Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)

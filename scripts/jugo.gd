@@ -278,6 +278,7 @@ func _aplicar_tiempo(real: float) -> void:
 func _sacudir(fuerza: float, direccion := Vector2.ZERO) -> void:
 	if not Juego.sacudida:
 		return
+	fuerza *= Juego.escala_sacudida()
 	_temblor = maxf(_temblor, fuerza)
 	if direccion != Vector2.ZERO:
 		_patada = (_patada + direccion.normalized() * fuerza * 0.6).limit_length(PATADA_MAX)
@@ -287,7 +288,7 @@ func _sacudir(fuerza: float, direccion := Vector2.ZERO) -> void:
 func empujar_camara(direccion: Vector2, fuerza: float) -> void:
 	if not Juego.sacudida or direccion == Vector2.ZERO:
 		return
-	_patada = (_patada - direccion.normalized() * fuerza).limit_length(PATADA_MAX)
+	_patada = (_patada - direccion.normalized() * fuerza * Juego.escala_sacudida()).limit_length(PATADA_MAX)
 
 
 func _aplicar_sacudida(real: float) -> void:
@@ -314,6 +315,8 @@ func destello(color: Color, seg := 0.18) -> void:
 	_destello_color = color
 	if not Juego.sacudida:
 		_destello_color.a *= 0.5
+	elif Juego.sacudida_suave:
+		_destello_color.a *= 0.75
 	_destello_dur = maxf(seg, 0.01)
 	_destello_t = _destello_dur
 

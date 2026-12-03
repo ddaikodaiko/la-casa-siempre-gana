@@ -61,7 +61,7 @@ que copiar `online.ejemplo.cfg` a `online.cfg` y rellenarlo (ver `servidor/READM
 ## Pruebas
 
 ```sh
-GODOT=/ruta/a/godot tests/correr_pruebas.sh                  # las 26 de la batería estándar, en paralelo (~10 s)
+GODOT=/ruta/a/godot tests/correr_pruebas.sh                  # las 27 de la batería estándar, en paralelo (~10 s)
 GODOT=/ruta/a/godot tests/correr_pruebas.sh prueba_bote      # una sola
 GODOT=/ruta/a/godot tests/correr_pruebas.sh --integracion    # y además el cooperativo online de verdad
 godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20

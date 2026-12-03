@@ -381,7 +381,7 @@ func pieza(p: Dictionary) -> void:
 func golpe_zoom(cantidad: float, pos := CENTRO_PANTALLA) -> void:
 	if not Juego.sacudida:
 		return
-	var nuevo := minf(1.0 + cantidad, ZOOM_MAX)
+	var nuevo := minf(1.0 + cantidad * Juego.escala_sacudida(), ZOOM_MAX)
 	if nuevo <= _zoom:
 		return
 	_zoom = nuevo
@@ -436,7 +436,7 @@ func _actualizar_post(real: float) -> void:
 		lineas = 0.3
 	if _jugador != null and _jugador.rodando():
 		lineas = maxf(lineas, 0.25)
-	var suave := 1.0 if Juego.sacudida else 0.45  # sin sacudida, todo más tranquilo
+	var suave := (0.7 if Juego.sacudida_suave else 1.0) if Juego.sacudida else 0.45  # sin sacudida, todo más tranquilo
 	_fiebre_v = lerpf(_fiebre_v, maxf(fiebre, 1.0 if desatado else 0.0), k)
 	_lineas_v = lerpf(_lineas_v, lineas * suave, clampf(real * 10.0, 0.0, 1.0))
 	_desatado_v = lerpf(_desatado_v, 1.0 if desatado else 0.0, k)
