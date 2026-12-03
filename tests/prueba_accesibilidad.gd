@@ -1,6 +1,7 @@
 extends "res://tests/base.gd"
 ## La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre en orden, se
-## guardan, y la suave mueve la pantalla menos que la normal y más que nada.
+## guardan, y la suave mueve la pantalla menos que la normal y más que nada. Y la pantalla de
+## controles: se llega desde Opciones (también en pausa), se vuelve, y cabe en todos los idiomas.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_accesibilidad.gd
 
 var J: Node
@@ -20,6 +21,7 @@ func _correr() -> void:
 	await _esperar(2)
 	await _menu()
 	_temblor()
+	_controles()
 	_terminar()
 
 
@@ -57,3 +59,37 @@ func _temblor() -> void:
 	_ok(fuerzas[2] == 0.0, "sin sacudida: nada")
 	J.sacudida = true
 	J.sacudida_suave = false
+
+
+func _controles() -> void:
+	var menu = m._menu
+	for desde_pausa in [false, true]:
+		if desde_pausa:
+			menu.abrir_pausa()
+		else:
+			menu.abrir_principal()
+		menu._activar("opciones", 1)
+		_ok(menu._items.has("controles"), "Opciones tiene CONTROLES" + (" (en pausa)" if desde_pausa else ""))
+		_ok(menu._caja(menu._items.size() - 1).end.y <= 356.0, "y todos los botones de Opciones caben en la pantalla")
+		menu._activar("controles", 1)
+		_ok(menu._vista == 3 and menu._items == ["volver"], "CONTROLES abre la pantalla de controles")
+		menu._atras()
+		_ok(menu._vista == 1, "y volver lleva a Opciones")
+		menu._atras()
+		_ok(menu._vista == (2 if desde_pausa else 0), "y de ahí a donde se estaba")
+	menu.cerrar()
+	var idioma_antes: String = Idioma.actual
+	var no_caben: Array = []
+	for idioma in Idioma.IDIOMAS:
+		Idioma.actual = idioma
+		var filas: Array = menu.filas_controles()
+		for fila in filas:
+			for c in 3:
+				if fila[c] == "" or J.fuente.get_string_size(fila[c], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > menu.COLUMNAS[c][1]:
+					no_caben.append([idioma, fila[c]])
+		for nota in menu.notas_controles():
+			if J.fuente.get_string_size(nota, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 620.0:
+				no_caben.append([idioma, nota])
+	Idioma.actual = idioma_antes
+	_ok(no_caben.is_empty(), "todos los textos de los controles caben en su columna, en los seis idiomas %s" % [no_caben])
+

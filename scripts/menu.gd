@@ -11,7 +11,7 @@ signal ver_reto
 signal reanudar
 signal ver_online
 
-enum Vista { PRINCIPAL, OPCIONES, PAUSA }
+enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES }
 
 const ANCHO_BOTON := 260.0
 const ALTO_BOTON := 18.0
@@ -19,6 +19,9 @@ const SEPARACION := 22.0
 const COLOR_CREMA := Color8(247, 236, 210)
 const COLOR_ORO := Color8(247, 198, 74)
 const COLOR_FONDO := Color8(20, 16, 30)
+const COLOR_GRIS := Color8(168, 154, 142)
+## La pantalla de controles: dónde empieza y cuánto mide cada columna (acción, teclado, mando).
+const COLUMNAS := [[40.0, 220.0], [270.0, 190.0], [470.0, 140.0]]
 
 var solo_titulo := false  # para el final del tráiler
 var con_online := false  # hay relé configurado: se ofrece el cooperativo online
@@ -73,9 +76,12 @@ func _ir_a(vista: Vista) -> void:
 		Vista.PAUSA:
 			_items = ["continuar", "opciones", "portada"]
 		Vista.OPCIONES:
-			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "vibracion", "volver"]
+			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "vibracion", "controles",
+				"volver"]
 			if not web:
 				_items.insert(3, "pantalla")
+		Vista.CONTROLES:
+			_items = ["volver"]
 	queue_redraw()
 
 
@@ -102,7 +108,10 @@ func _process(delta: float) -> void:
 
 
 func _inicio_botones() -> float:
-	return 122.0 if _vista == Vista.PRINCIPAL else 104.0
+	match _vista:
+		Vista.PRINCIPAL: return 122.0
+		Vista.CONTROLES: return 318.0
+	return 104.0
 
 
 func _caja(i: int) -> Rect2:
@@ -171,6 +180,8 @@ func _atras() -> void:
 	match _vista:
 		Vista.OPCIONES:
 			_ir_a(Vista.PAUSA if _desde_pausa else Vista.PRINCIPAL)
+		Vista.CONTROLES:
+			_ir_a(Vista.OPCIONES)
 		Vista.PAUSA:
 			cerrar()
 			continuar.emit()
@@ -206,6 +217,8 @@ func _activar(id: String, sentido: int) -> void:
 			continuar.emit()
 		"opciones":
 			_ir_a(Vista.OPCIONES)
+		"controles":
+			_ir_a(Vista.CONTROLES)
 		"portada":
 			ir_a_portada.emit()
 		"salir":
@@ -263,6 +276,7 @@ func _texto(id: String) -> String:
 		"continuar": texto = Idioma.t("CONTINUAR")
 		"portada": texto = Idioma.t("MENÚ PRINCIPAL")
 		"volver": texto = Idioma.t("VOLVER")
+		"controles": texto = Idioma.t("CONTROLES")
 		"idioma": texto = Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
 		"pantalla": texto = Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
 		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _sacudida()
@@ -282,6 +296,7 @@ func _draw() -> void:
 		Vista.PRINCIPAL: _dibujar_titulo()
 		Vista.OPCIONES: cabecera = Idioma.t("OPCIONES")
 		Vista.PAUSA: cabecera = Idioma.t("PAUSA")
+		Vista.CONTROLES: cabecera = Idioma.t("CONTROLES")
 	if cabecera != "":
 		var ancho := Juego.fuente_grande.get_string_size(cabecera, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string(Juego.fuente_grande, Vector2(320.0 - ancho * 0.5, 92), cabecera,
@@ -290,6 +305,8 @@ func _draw() -> void:
 		_dibujar_boton(i)
 	if _vista == Vista.PRINCIPAL and not solo_titulo:
 		_dibujar_instrucciones()
+	if _vista == Vista.CONTROLES:
+		_dibujar_controles()
 
 
 func _dibujar_fondo() -> void:
@@ -323,7 +340,44 @@ func _dibujar_instrucciones() -> void:
 	var lineas := instrucciones()
 	for i in lineas.size():
 		draw_string(Juego.fuente, Vector2(0, 306 + i * 12), lineas[i], HORIZONTAL_ALIGNMENT_CENTER, 640, 8,
-				Color8(168, 154, 142))
+				COLOR_GRIS)
+
+
+## La tabla de controles (los botones, los del mando que se está usando) y las notas de debajo.
+func _dibujar_controles() -> void:
+	var y := 118.0
+	for c in [1, 2]:
+		draw_string(Juego.fuente, Vector2(COLUMNAS[c][0], y), [Idioma.t("TECLADO"), Idioma.t("MANDO")][c - 1],
+				HORIZONTAL_ALIGNMENT_LEFT, COLUMNAS[c][1], 8, COLOR_ORO)
+	for fila in filas_controles():
+		y += 16.0
+		for c in 3:
+			draw_string(Juego.fuente, Vector2(COLUMNAS[c][0], y), fila[c], HORIZONTAL_ALIGNMENT_LEFT, COLUMNAS[c][1],
+					8, COLOR_CREMA if c == 0 else COLOR_GRIS)
+	y += 8.0
+	for nota in notas_controles():
+		y += 14.0
+		draw_string(Juego.fuente, Vector2(0, y), nota, HORIZONTAL_ALIGNMENT_CENTER, 640, 8, COLOR_GRIS)
+
+
+## Las filas de la pantalla de controles, ya traducidas: [acción, teclado, mando].
+func filas_controles() -> Array:
+	return [
+		[Idioma.t("MOVERSE"), Idioma.t("WASD O FLECHAS"), Idioma.t("STICK O CRUCETA")],
+		[Idioma.t("RODAR (ESQUIVAS TODO)"), Idioma.t("ESPACIO O MAYÚS"), Mando.nombre("voltereta")],
+		[Idioma.t("ÓRDAGO (BORRA LAS BALAS)"), "Q / F", Mando.nombre("ordago")],
+		[Idioma.t("VOLCAR MESAS, COMPRAR Y JUGAR"), "E", Mando.nombre("interactuar")],
+		[Idioma.t("ORDENAR LAS CARTAS"), Idioma.t("ARRASTRARLAS CON EL RATÓN"), Mando.nombre("cartas")],
+		[Idioma.t("PAUSAR"), "ESC", Mando.nombre("pausa")],
+	]
+
+
+func notas_controles() -> Array:
+	return [
+		Idioma.t("TU PERSONAJE ATACA SOLO: TÚ ESQUIVAS Y PONES LAS CARTAS EN ORDEN."),
+		Idioma.t("PAREJA EN UN TECLADO. J1: WASD, ESPACIO, Q Y E, COMO EN SOLITARIO."),
+		Idioma.t("J2: FLECHAS, INTRO (RODAR), MAYÚS DCHA. (ÓRDAGO) Y FIN (INTERACTUAR)."),
+	]
 
 
 ## Las cuatro líneas de abajo, ya traducidas: con el mando enseñan sus botones.
