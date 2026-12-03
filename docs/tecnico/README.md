@@ -91,7 +91,7 @@ que ve el jugador pasan por `Idioma.t("TEXTO EN ESPAÑOL")`, que hace de clave; 
 ## Traducciones
 
 El español es el texto original y la clave. `scripts/idioma.gd` tiene la tabla del inglés y
-`scripts/idiomas/<código>.gd` las de portugués, francés, alemán e italiano. Si a un idioma le
+`scripts/idiomas/<código>.gd` las de portugués, francés, alemán, italiano y ruso. Si a un idioma le
 falta un texto, se ve en inglés; si tampoco está en inglés, en español.
 
 ```sh
@@ -101,6 +101,11 @@ python3 tools/faltan_traducciones.py    # qué le falta a cada idioma
 `prueba_combo` busca en el código todas las llamadas `Idioma.t("...")` y avisa si alguna no está
 en la tabla del inglés; `prueba_idiomas` comprueba que todos los idiomas tienen los mismos textos
 que el inglés, los mismos `%d`/`%s` y glifos en la fuente.
+
+Las fuentes pixel (`assets/fuente/pixel.fnt` y `pixel2.fnt`) salen de `tools/generar_sprites.py`
+(`GLIFOS`, `ACENTOS` y `MARCAS`) y tienen el alfabeto latino y el cirílico, solo en mayúsculas:
+las minúsculas usan el mismo dibujo. Un idioma con otro alfabeto (el chino, por ejemplo) necesita
+otra fuente; estas letras de 5 píxeles no dan para él.
 
 ## Exportar
 

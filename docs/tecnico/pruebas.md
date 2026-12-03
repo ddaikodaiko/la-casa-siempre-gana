@@ -107,7 +107,7 @@ ordenador de 12 hilos.
 | `prueba_dificultad_pareja` | 16 | En pareja los enemigos son más rápidos y los élites pegan doble; en solitario, igual que siempre |
 | `prueba_enganche` | 126 | Otra mano y el siguiente desbloqueo, la racha del reto, el resultado para compartir, las frases del Dueño, requisitos visibles, pistas de transformación, pegatinas de mesa y el Contrato de la Casa |
 | `prueba_historia` | 65 | La historia del Dueño: bienvenidas, comentarios tras cada jefe, pistas y final alternativo |
-| `prueba_idiomas` | 60 | Cada idioma tiene los mismos textos que el inglés, los mismos `%d`/`%s` y sus glifos en la fuente; el selector recorre los seis y se guarda |
+| `prueba_idiomas` | 70 | Cada idioma tiene los mismos textos que el inglés, los mismos `%d`/`%s` y sus glifos en la fuente; el selector recorre los siete y se guarda |
 | `prueba_interfaz` | 3 | Arrastrar una carta con el ratón, que en combate no se arrastra, y cruzar cada puerta andando |
 | `prueba_inventarios` | 80 | En pareja, cada uno con sus cartas, objetos, estadísticas, oro y transformaciones |
 | `prueba_jefes_pareja` | 24 | Jefes en pareja: más ritmo, ataque extra al más lejano y furia con poca vida |

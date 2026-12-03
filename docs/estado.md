@@ -9,7 +9,8 @@
 - **Reto diario determinista** con intento puntuable único, racha y botón de "copiar resultado".
 - **Tabla mundial y cuentas** construidas (apagadas hasta que se configure Supabase; pasos en `servidor/README.md`).
 - **Enganche del TOP 8** del documento `docs/hoja_de_ruta.md` (todos los 8 puntos).
-- **Seis idiomas**: español, inglés, portugués de Brasil, francés, alemán, italiano (874 textos cada uno).
+- **Siete idiomas**: español, inglés, portugués de Brasil, francés, alemán, italiano y ruso (1.236 textos
+  cada uno). El ruso es traducción automática y le falta la revisión de alguien nativo.
 - **Cooperativo local** con dos jugadores en la misma pantalla.
 - **Cooperativo online** de la PR #4 (el relé está en Cloud Run y la dirección va en `multijugador.cfg`; para montar otro, `servidor/README.md`).
 - Arreglos de PRs #2 y #3 de Marcos (tope de 2 copias por carta, tienda sin cobrar por nada, deuda del coop a medias).

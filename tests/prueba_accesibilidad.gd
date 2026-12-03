@@ -98,7 +98,7 @@ func _controles() -> void:
 			if J.fuente.get_string_size(nota, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 620.0:
 				no_caben.append([idioma, nota])
 	Idioma.actual = idioma_antes
-	_ok(no_caben.is_empty(), "todos los textos de los controles caben en su columna, en los seis idiomas %s" % [no_caben])
+	_ok(no_caben.is_empty(), "todos los textos de los controles caben en su columna, en los siete idiomas %s" % [no_caben])
 
 
 func _cambios() -> void:
@@ -126,7 +126,7 @@ func _cambios() -> void:
 				if (idioma != "es" and texto == linea) or J.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 630.0:
 					mal.append([idioma, linea])
 	Idioma.actual = idioma_antes
-	_ok(mal.is_empty(), "cada novedad está traducida y cabe en una línea, en los seis idiomas %s" % [mal])
+	_ok(mal.is_empty(), "cada novedad está traducida y cabe en una línea, en los siete idiomas %s" % [mal])
 
 
 func _subtitulos() -> void:
@@ -160,7 +160,7 @@ func _subtitulos() -> void:
 			if (idioma != "es" and texto == sub.TEXTOS[s]) or J.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 300.0:
 				mal.append([idioma, s])
 	Idioma.actual = idioma_antes
-	_ok(mal.is_empty(), "cada subtítulo está traducido y es corto, en los seis idiomas %s" % [mal])
+	_ok(mal.is_empty(), "cada subtítulo está traducido y es corto, en los siete idiomas %s" % [mal])
 	var desconocidos: Array = sub.TEXTOS.keys().filter(func(s): return not m._sonido.EFECTOS.has(s))
 	_ok(desconocidos.is_empty(), "y cada uno es de un sonido que existe %s" % [desconocidos])
 	J.subtitulos = false

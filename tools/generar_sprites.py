@@ -123,6 +123,21 @@ for _base, _letras in {"A": "ÁÀÂÄÃ", "E": "ÉÈÊË", "I": "ÍÌÎÏ", "O":
         MARCAS[_letra] = _marca
         ACENTOS.setdefault(_letra, _base)
 ACENTOS.update({"Ç": "C", "Ý": "Y", "Ÿ": "Y"})
+# Ruso: las mayúsculas cirílicas (las minúsculas usan el mismo dibujo, como las latinas). Las que
+# se escriben igual que una latina la reutilizan; Ё lleva diéresis y Й, breve.
+for _cir, _lat in zip("АВЕКМНОРСТХ", "ABEKMHOPCTX"):
+    ACENTOS[_cir] = _lat
+GLIFOS.update({
+    "Б": "###/#../##./#.#/##.", "Г": "###/#../#../#../#..", "Д": ".###./.#.#./.#.#./#####/#...#",
+    "Ж": "#.#.#/#.#.#/.###./#.#.#/#.#.#", "З": "##./..#/.#./..#/##.", "И": "#..#/#..#/#.##/##.#/#..#",
+    "Л": ".###/.#.#/.#.#/.#.#/#..#", "П": "###/#.#/#.#/#.#/#.#", "У": "#.#/#.#/.##/..#/##.",
+    "Ф": "..#../.###./#.#.#/.###./..#..", "Ц": "#.#./#.#./#.#./###./...#", "Ч": "#.#/#.#/.##/..#/..#",
+    "Ш": "#.#.#/#.#.#/#.#.#/#.#.#/#####", "Щ": "#.#.#./#.#.#./#.#.#./######/.....#",
+    "Ъ": "##../.#../.##./.#.#/.##.", "Ы": "#...#/#...#/##..#/#.#.#/##..#", "Ь": "#../#../##./#.#/##.",
+    "Э": "##./..#/.##/..#/##.", "Ю": "#..#./#.#.#/###.#/#.#.#/#..#.", "Я": ".##/#.#/.##/#.#/#.#",
+})
+ACENTOS.update({"Ё": "Е", "Й": "И"})
+MARCAS.update({"Ё": "dieresis", "Й": "breve"})
 
 
 def pinta_marca(img, x, y, an, marca, escala):
@@ -138,6 +153,8 @@ def pinta_marca(img, x, y, an, marca, escala):
         puntos = [(centro - 1, 0), (centro + 1, 0)]
     elif marca == "virgulilla":
         puntos = [(i, 0) for i in range(an)]
+    elif marca == "breve":  # la de la Й: una u pequeña encima
+        puntos = [(0, 0), (an - 1, 0)] + [(i, 1) for i in range(1, an - 1)]
     else:  # cedilla
         puntos = [(centro, 7)]
     for i, j in puntos:
@@ -160,6 +177,8 @@ def crear_fuente(nombre, escala):
     entradas = []
     for ch in chars:
         base = ACENTOS.get(ch, ch)
+        while base not in GLIFOS:  # Ё → Е → E
+            base = ACENTOS[base]
         filas = glifo_a_filas(GLIFOS[base])
         an = max(len(f) for f in filas)
         if x + an + 1 > ancho_hoja:

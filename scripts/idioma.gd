@@ -3,14 +3,15 @@ extends RefCounted
 ## Traducciones. El texto en español hace de clave: si falta una, se ve en español
 ## y tests/prueba_combo.gd avisa.
 
-const IDIOMAS := ["es", "en", "pt", "fr", "de", "it"]
+const IDIOMAS := ["es", "en", "pt", "fr", "de", "it", "ru"]
 const NOMBRES := {"es": "ESPAÑOL", "en": "ENGLISH", "pt": "PORTUGUÊS", "fr": "FRANÇAIS", "de": "DEUTSCH",
-		"it": "ITALIANO"}
+		"it": "ITALIANO", "ru": "РУССКИЙ"}
 ## Los demás idiomas, cada uno en su archivo (scripts/idiomas/<código>.gd) con su const TEXTOS.
 ## Si les falta un texto, se ve en inglés y, si tampoco está, en español.
 const OTROS := {
 	"pt": preload("res://scripts/idiomas/pt.gd"), "fr": preload("res://scripts/idiomas/fr.gd"),
 	"de": preload("res://scripts/idiomas/de.gd"), "it": preload("res://scripts/idiomas/it.gd"),
+	"ru": preload("res://scripts/idiomas/ru.gd"),
 }
 
 # gdlint: disable=max-line-length
@@ -222,6 +223,7 @@ const EN := {
 	"LAS TECLAS Y LOS BOTONES SE PUEDEN CAMBIAR.": "KEYS AND BUTTONS CAN NOW BE REMAPPED.",
 	"SUBTÍTULOS PARA LOS SONIDOS QUE AVISAN DE ALGO.": "SUBTITLES FOR THE SOUNDS THAT WARN YOU.",
 	"MÁS MÚSICA: CADA PISO Y CADA JEFE SUENAN DISTINTO.": "MORE MUSIC: EACH FLOOR AND BOSS SOUNDS DIFFERENT.",
+	"NUEVO IDIOMA: RUSO.": "NEW LANGUAGE: RUSSIAN.",
 	"SACUDIDA DE PANTALLA SUAVE, PARA JUGAR MÁS TRANQUILO.": "SOFT SCREEN SHAKE, FOR A CALMER GAME.",
 	"LA PRESENTACIÓN DEL JEFE DURA LO MISMO AUNQUE EL JUEGO VAYA A CÁMARA LENTA.": "THE BOSS INTRO LASTS THE SAME EVEN IN SLOW MOTION.",
 	"VERSIÓN PARA LINUX.": "LINUX VERSION.",

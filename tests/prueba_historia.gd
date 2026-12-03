@@ -59,7 +59,7 @@ func _textos() -> void:
 func _caben() -> void:
 	var fuente: Font = load("res://assets/fuente/pixel.fnt")
 	var I = load("res://scripts/idioma.gd")
-	for codigo in ["es", "en", "pt", "fr", "de", "it"]:
+	for codigo in ["es", "en", "pt", "fr", "de", "it", "ru"]:
 		I.actual = codigo
 		var mal := []
 		for id in _todos():

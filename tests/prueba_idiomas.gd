@@ -1,6 +1,6 @@
 extends "res://tests/base.gd"
 ## Los idiomas de scripts/idiomas/: mismos textos que el inglés, mismos %d/%s, glifos en la fuente,
-## nombres de élites con su género, y el selector de Opciones recorre los seis y se guarda.
+## nombres de élites con su género, y el selector de Opciones recorre los siete y se guarda.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_idiomas.gd
 
 var I = load("res://scripts/idioma.gd")
@@ -31,8 +31,8 @@ func _tecla(codigo: Key) -> void:
 
 
 func _correr() -> void:
-	_ok(I.IDIOMAS == ["es", "en", "pt", "fr", "de", "it"], "seis idiomas")
-	_ok(I.NOMBRES.values() == ["ESPAÑOL", "ENGLISH", "PORTUGUÊS", "FRANÇAIS", "DEUTSCH", "ITALIANO"], "cada uno con su nombre en su idioma")
+	_ok(I.IDIOMAS == ["es", "en", "pt", "fr", "de", "it", "ru"], "siete idiomas")
+	_ok(I.NOMBRES.values() == ["ESPAÑOL", "ENGLISH", "PORTUGUÊS", "FRANÇAIS", "DEUTSCH", "ITALIANO", "РУССКИЙ"], "cada uno con su nombre en su idioma")
 	var fuentes := [_glifos("res://assets/fuente/pixel.fnt"), _glifos("res://assets/fuente/pixel2.fnt")]
 	for codigo in I.OTROS:
 		var textos: Dictionary = I.OTROS[codigo].TEXTOS
@@ -98,6 +98,7 @@ func _correr() -> void:
 		"fr": ["Jeton Blindé et Rapide", "Gros Bras Protégé et Incendiaire"],
 		"de": ["Gepanzerter Schneller Chip", "Beschildeter Brennender Schläger"],
 		"it": ["Fiche Corazzata e Veloce", "Scagnozzo Scudato e Ardente"],
+		"ru": ["Бронированная Быстрая Фишка", "Защищённый Огненный Громила"],
 	}
 	for codigo in esperados:
 		I.actual = codigo
@@ -110,7 +111,7 @@ func _correr() -> void:
 	_ok(E.nombre_de("camara", ["salto"]) == "Caméra Fuyante", "francés femenino: " + E.nombre_de("camara", ["salto"]))
 	I.actual = "es"
 
-	# El selector de Opciones recorre los seis y se guarda en ajustes.cfg.
+	# El selector de Opciones recorre los siete y se guarda en ajustes.cfg.
 	DirAccess.remove_absolute("user://partida.sav")
 	var m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
@@ -122,16 +123,16 @@ func _correr() -> void:
 	await process_frame
 	_ok(menu._items[0] == "idioma", "Opciones empieza por el idioma")
 	var vistos: Array = [I.actual]
-	for i in 6:
+	for i in 7:
 		await _tecla(KEY_ENTER)
 		vistos.append(I.actual)
 		var cfg := ConfigFile.new()
 		_ok(cfg.load("user://ajustes.cfg") == OK and cfg.get_value("ajustes", "idioma") == I.actual, "guardado en ajustes.cfg: " + I.actual)
 		_ok(menu._texto("idioma").ends_with(I.NOMBRES[I.actual]), "el botón dice " + menu._texto("idioma"))
-	_ok(vistos == ["es", "en", "pt", "fr", "de", "it", "es"], "Enter recorre los seis y vuelve: " + str(vistos))
+	_ok(vistos == ["es", "en", "pt", "fr", "de", "it", "ru", "es"], "Enter recorre los siete y vuelve: " + str(vistos))
 	await _tecla(KEY_LEFT)
-	_ok(I.actual == "it", "la flecha izquierda va hacia atrás")
-	# Con ajuste guardado se respeta; sin él, el idioma del sistema si es uno de los seis.
+	_ok(I.actual == "ru", "la flecha izquierda va hacia atrás")
+	# Con ajuste guardado se respeta; sin él, el idioma del sistema si es uno de los siete.
 	juego.cambiar_idioma("fr")
 	I.actual = "es"
 	juego.cargar_ajustes()

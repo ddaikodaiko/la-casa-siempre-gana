@@ -150,7 +150,7 @@ func _menu() -> void:
 				no_caben.append([idioma, fila[1]])
 	Idioma.actual = idioma_antes
 	T.de_fabrica()
-	_ok(no_caben.is_empty(), "todo cabe en los seis idiomas, también con nombres largos %s" % [no_caben])
+	_ok(no_caben.is_empty(), "todo cabe en los siete idiomas, también con nombres largos %s" % [no_caben])
 	menu._atras()
 	_ok(menu._vista == 3, "volver lleva a CONTROLES")
 	menu.cerrar()

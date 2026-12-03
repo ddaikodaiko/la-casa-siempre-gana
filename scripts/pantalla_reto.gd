@@ -56,6 +56,8 @@ const COMPARTIR := {
 		"pts": "%s Pkt.", "dia": "Serie: 1 Tag", "dias": "Serie: %d Tage"},
 	"it": {"juego": "Il Banco Vince Sempre", "reto": "Sfida %s", "ganado": "vinta!", "piso": "piano %d/%d",
 		"pts": "%s punti", "dia": "serie: 1 giorno", "dias": "serie: %d giorni"},
+	"ru": {"juego": "Казино всегда выигрывает", "reto": "Испытание %s", "ganado": "победа!", "piso": "этаж %d/%d",
+		"pts": "%s очк.", "dia": "серия: 1 день", "dias": "серия: %d дн."},
 }
 
 ## La pone main.gd. Puede estar apagada (sin online.cfg): entonces no hay pestaña MUNDIAL.

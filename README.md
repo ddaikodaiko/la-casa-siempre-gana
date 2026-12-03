@@ -39,7 +39,8 @@ Solo te mueves. Tu personaje ataca por su cuenta, y lo que hace depende de una f
 - Modo infinito: al ganar puedes seguir bajando con lo que llevas, y cada piso es peor que el anterior.
 - Se puede jugar en el móvil, con un joystick que aparece donde pones el dedo.
 - Se puede jugar con mando, con vibración y ayudas con los botones de cada marca.
-- En español, inglés, portugués de Brasil, francés, alemán e italiano.
+- En español, inglés, portugués de Brasil, francés, alemán, italiano y ruso (el ruso, a falta
+  de que lo revise alguien nativo).
 
 | | |
 |---|---|
