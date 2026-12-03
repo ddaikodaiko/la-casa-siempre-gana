@@ -1511,7 +1511,7 @@ func _ajustar_mesas() -> void:
 	_sala.dano_mesas = 6.0 + (Juego.piso - 1) * 5.0
 
 
-## "E: VOLCAR" cuando tienes una mesa de pie al lado (con teclado; en el móvil, rodando).
+## La ayuda de volcar la mesa cuando tienes una de pie al lado (con teclado o mando; en el móvil, rodando).
 func _actualizar_hint_mesa() -> void:
 	if Juego.tactil or _sala.mesas.is_empty():
 		return
@@ -1520,8 +1520,7 @@ func _actualizar_hint_mesa() -> void:
 		if not j.caido and _sala.mesa_cerca(j.position, 12.0) != null:
 			cerca = true
 	if cerca and _hint_mesa == "" and _aviso.text == "":
-		_hint_mesa = ((Idioma.t("%s: VOLCAR LA MESA") % Mando.nombre("interactuar")) if Mando.activo
-				else Idioma.t("E: VOLCAR LA MESA"))
+		_hint_mesa = Idioma.t("%s: VOLCAR LA MESA") % _tecla_interactuar()
 		_aviso.text = _hint_mesa
 	elif not cerca and _hint_mesa != "":
 		if _aviso.text == _hint_mesa:
@@ -1747,12 +1746,8 @@ func _actualizar_hint_maquina() -> void:
 	var r := maquina_a_mano()
 	var texto := ""
 	if r != null and not Juego.tactil:
-		if Mando.activo:
-			var ayuda := "%s: JUGAR A LA TRAGAPERRAS" if r.datos.maquina == "tragaperras" else "%s: JUGAR A LA RULETA"
-			texto = Idioma.t(ayuda) % Mando.nombre("interactuar")
-		else:
-			texto = (Idioma.t("E: JUGAR A LA TRAGAPERRAS") if r.datos.maquina == "tragaperras"
-					else Idioma.t("E: JUGAR A LA RULETA"))
+		var ayuda := "%s: JUGAR A LA TRAGAPERRAS" if r.datos.maquina == "tragaperras" else "%s: JUGAR A LA RULETA"
+		texto = Idioma.t(ayuda) % _tecla_interactuar()
 	if texto == _hint_maquina:
 		return
 	if _aviso.text == _hint_maquina:
@@ -1964,8 +1959,7 @@ func _actualizar_hint_tienda() -> void:
 		var id: String = articulo.datos.id
 		if id != _articulo_mostrado[i]:
 			_articulo_mostrado[i] = id
-			_aviso.text = ("" if Juego.tactil else (Idioma.t("%s: COMPRAR") % Mando.nombre("interactuar"))
-					if Mando.activo else Idioma.t("E: COMPRAR"))
+			_aviso.text = "" if Juego.tactil else Idioma.t("%s: COMPRAR") % _tecla_interactuar()
 			poner_info(i, _info_articulo(id))
 
 
@@ -2033,11 +2027,20 @@ func _unhandled_input(evento: InputEvent) -> void:
 			return
 	if not (evento is InputEventKey) or not evento.pressed or evento.echo:
 		return
-	match evento.physical_keycode:
-		KEY_E:
-			_interactuar()
-		KEY_Q, KEY_F:
-			lanzar_ordago()
+	if Teclas.es("interactuar", evento.physical_keycode):
+		_interactuar()
+	elif Teclas.es("ordago", evento.physical_keycode):
+		lanzar_ordago()
+
+
+## Lo que hay que pulsar para interactuar, para las ayudas: el botón del mando si es lo último
+## que se ha tocado; si no, la tecla elegida (la E del J1 si el teclado está repartido).
+func _tecla_interactuar() -> String:
+	if Mando.activo:
+		return Mando.nombre("interactuar")
+	if Juego.coop and not jugadores.is_empty() and jugadores[0].entrada == Mando.TECLADO_IZQ:
+		return "E"
+	return Teclas.nombre("interactuar")
 
 
 ## La E (o el botón de interactuar del mando): comprar lo que tienes delante o volcar una mesa.
@@ -2780,11 +2783,12 @@ func _acciones_coop(evento: InputEvent, del_mando: String) -> void:
 		elif k == KEY_SHIFT and evento.location == KEY_LOCATION_RIGHT:
 			lanzar_ordago(quien)
 		return
-	match k:
-		KEY_E:
-			_interactuar(quien)
-		KEY_Q, KEY_F:
-			lanzar_ordago(quien)
+	# El J1 del teclado repartido, las de siempre; con el teclado entero, las que haya elegido.
+	var repartido: bool = quien.entrada == Mando.TECLADO_IZQ
+	if (k == KEY_E) if repartido else Teclas.es("interactuar", k):
+		_interactuar(quien)
+	elif (k in [KEY_Q, KEY_F]) if repartido else Teclas.es("ordago", k):
+		lanzar_ordago(quien)
 
 
 ## Un mando de la partida cooperativa se ha desconectado: pausa y aviso.

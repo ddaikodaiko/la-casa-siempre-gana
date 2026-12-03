@@ -79,7 +79,7 @@ func _controles() -> void:
 		_ok(menu._items.has("controles"), "Opciones tiene CONTROLES" + (" (en pausa)" if desde_pausa else ""))
 		_ok(menu._caja(menu._items.size() - 1).end.y <= 356.0, "y todos los botones de Opciones caben en la pantalla")
 		menu._activar("controles", 1)
-		_ok(menu._vista == 3 and menu._items == ["volver"], "CONTROLES abre la pantalla de controles")
+		_ok(menu._vista == 3 and menu._items == ["teclas", "volver"], "CONTROLES abre la pantalla de controles")
 		menu._atras()
 		_ok(menu._vista == 1, "y volver lleva a Opciones")
 		menu._atras()

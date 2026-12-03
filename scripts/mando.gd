@@ -3,18 +3,16 @@ extends RefCounted
 ## Todo lo del mando (Xbox, PlayStation, Switch, Steam Deck...) en un solo sitio: qué botón
 ## hace qué, la zona muerta del stick, si lo último que se ha tocado es el mando y la vibración.
 ## Los eventos de mando se leen a mano, igual que las teclas físicas: no hace falta tocar el
-## mapa de entradas del proyecto. Para cambiar un botón basta con tocar las constantes de aquí.
+## mapa de entradas del proyecto. Los botones de la partida (rodar, órdago, interactuar, ordenar
+## las cartas) los puede cambiar el jugador: viven en Teclas, junto con las teclas.
 ##
 ## Los botones van por POSICIÓN (numeración de SDL, la que usa Godot): JOY_BUTTON_A es el de
 ## abajo (A en Xbox, Cruz en PlayStation, B en Switch), JOY_BUTTON_B el de la derecha, etc.
 
 
 # ------------------------------------------------------------ mapeo de la partida
-const VOLTERETA := [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]
-const ORDAGO := [JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER]
-const INTERACTUAR := [JOY_BUTTON_Y]  # como la E: volcar mesas y comprar
+# Rodar, órdago, interactuar y ordenar las cartas: en Teclas.BOTONES_FABRICA (se pueden cambiar).
 const PAUSA := [JOY_BUTTON_START]
-const CARTAS := [JOY_BUTTON_BACK]  # entra y sale del modo de ordenar la fila de cartas
 # Los gatillos también valen: el derecho rueda y el izquierdo lanza el órdago.
 const GATILLO_VOLTERETA := JOY_AXIS_TRIGGER_RIGHT
 const GATILLO_ORDAGO := JOY_AXIS_TRIGGER_LEFT
@@ -179,10 +177,11 @@ static func olvidar(disp: int) -> void:
 ## Acciones: aceptar, volver, voltereta, ordago, interactuar, pausa, cartas, pestana_izq, pestana_der.
 static func nombre(que: String) -> String:
 	var boton: int = {
-		"aceptar": JOY_BUTTON_A, "volver": JOY_BUTTON_B, "voltereta": VOLTERETA[0],
-		"ordago": ORDAGO[0], "interactuar": INTERACTUAR[0], "pausa": PAUSA[0], "cartas": CARTAS[0],
+		"aceptar": JOY_BUTTON_A, "volver": JOY_BUTTON_B, "pausa": PAUSA[0],
 		"pestana_izq": JOY_BUTTON_LEFT_SHOULDER, "pestana_der": JOY_BUTTON_RIGHT_SHOULDER,
 	}.get(que, JOY_BUTTON_A)
+	if Teclas.BOTONES_FABRICA.has(que):
+		boton = Teclas.botones_de(que)[0]
 	return nombre_boton(boton)
 
 
@@ -287,17 +286,10 @@ static func _procesar(evento: InputEvent) -> Dictionary:
 
 
 static func _accion_de_boton(boton: int) -> String:
-	if boton in VOLTERETA:
-		return "voltereta"
-	if boton in ORDAGO:
-		return "ordago"
-	if boton in INTERACTUAR:
-		return "interactuar"
-	if boton in PAUSA:
-		return "pausa"
-	if boton in CARTAS:
-		return "cartas"
-	return ""
+	var accion := Teclas.accion_de_boton(boton)
+	if accion == "" and boton in PAUSA:
+		accion = "pausa"
+	return accion
 
 
 static func _mover_eje(evento: InputEventJoypadMotion) -> void:

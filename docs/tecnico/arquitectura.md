@@ -58,7 +58,7 @@ flowchart TB
         Plataforma["<b>Plataforma</b><br/>Steam: logros, superposición, teclado de la Deck"]
     end
 
-    Entrada["<b>Mando</b> · <b>Idioma</b><br/>entrada y traducciones (estáticos)"]
+    Entrada["<b>Mando</b> · <b>Teclas</b> · <b>Idioma</b><br/>entrada y traducciones (estáticos)"]
 
     Main --> Juego
     Main --> Generador & Director & Sala
@@ -103,7 +103,8 @@ Las flechas son "usa a". Lo que no sale para no ensuciar el dibujo: casi todos l
 | Online | `online.gd` | La tabla mundial y las cuentas contra Supabase, por RPC firmadas | Nunca bloquea el juego: todo por señales y con tiempo máximo |
 | Plataforma | `plataforma.gd` | Steam con GodotSteam: logros, pausa con la superposición y el teclado de la Deck ([steam.md](../steam.md)) | Sin el singleton `Steam` no hace nada |
 | Red, Pareja, Espejo | `red.gd`, `pareja.gd`, `espejo.gd` | El cooperativo online. Ver [red.md](red.md) | |
-| Mando | `mando.gd` | Qué botón del mando hace qué, la zona muerta, si se está usando el mando y la vibración | |
+| Mando | `mando.gd` | Cómo se lee el mando: la zona muerta, los botones de los menús, si se está usando el mando y la vibración | |
+| Teclas | `teclas.gd` | Las teclas y los botones de jugar, que el jugador cambia en Opciones → Controles; se guardan en `ajustes.cfg` | Con el teclado repartido entre dos jugadores, cada mitad tiene sus teclas fijas |
 | Idioma | `idioma.gd`, `idiomas/*.gd` | Las traducciones; el texto en español es la clave | |
 
 ## Decisiones de diseño y por qué
@@ -112,7 +113,7 @@ Las flechas son "usa a". Lo que no sale para no ensuciar el dibujo: casi todos l
 
 `Juego` es el único autoload. Todo lo demás que "hay uno solo" es:
 
-- una clase con miembros estáticos (`Progreso`, `Mando`, `Idioma`, las bases de datos), o
+- una clase con miembros estáticos (`Progreso`, `Mando`, `Teclas`, `Idioma`, las bases de datos), o
 - un nodo que crea `main.gd` por código y guarda en una variable (`Online`, `Red`, `Pareja`,
   `Sonido`, `Jugo`), con un `static var _yo` cuando hace falta llamarlo desde cualquier sitio
   (`Sonido.tocar("disparo")`).

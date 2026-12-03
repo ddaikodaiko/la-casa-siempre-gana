@@ -91,7 +91,7 @@ localhost.
 
 ## Qué cubre cada prueba
 
-La batería estándar son 27 pruebas con unas 1.400 comprobaciones; tarda unos 10 s en un
+La batería estándar son 28 pruebas con unas 1.450 comprobaciones; tarda unos 10 s en un
 ordenador de 12 hilos.
 
 | Prueba | Comprobaciones | Qué cubre |
@@ -122,6 +122,7 @@ ordenador de 12 hilos.
 | `prueba_salir` | 1 | Cerrar la ventana en plena partida, con sonido, sale con 0 y sin dejar audio vivo |
 | `prueba_secretos` | 34 | Cada logro secreto se consigue cuando toca y no antes, y la pantalla no los destripa |
 | `prueba_steam` | 22 | Steam con un GodotSteam falso: nombres de los logros, envío al arrancar y al conseguirlos, la superposición pausa, el teclado de la Deck en los campos de texto, y sin GodotSteam no pasa nada |
+| `prueba_teclas` | 43 | Cambiar teclas y botones: el intercambio cuando chocan, las de fábrica que siguen, lo que no se puede coger, que se guarda, la pantalla del menú con teclado y mando, y que en la partida mandan las nuevas (moverse, rodar, órdago, la ayuda de interactuar) |
 | `prueba_tactil` | 8 | El joystick y los botones de la pantalla táctil con toques simulados |
 
 ### Integración: `prueba_pareja`

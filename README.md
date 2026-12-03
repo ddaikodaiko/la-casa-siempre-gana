@@ -99,7 +99,7 @@ Con mando: stick o cruceta para moverte, A/Cruz o RB para la voltereta, X/Cuadra
 
 Cooperativo: en la selección de personaje, el segundo jugador se une con Start en otro mando o con el 5 en el teclado (flechas para moverse, Intro para la voltereta, Mayús derecha para el órdago y Fin para interactuar).
 
-Con teclado: WASD o flechas para moverte, Espacio o Shift (o clic derecho) para la voltereta, Q o F para el órdago, E para volcar una mesa o comprar, ratón para arrastrar cartas cuando la sala está limpia y Esc para pausar. En el móvil, desliza el dedo por la sala para andar; la voltereta y el órdago tienen su propio botón y las cartas se arrastran igual.
+Con teclado: WASD o flechas para moverte, Espacio o Shift (o clic derecho) para la voltereta, Q o F para el órdago, E para volcar una mesa o comprar, ratón para arrastrar cartas cuando la sala está limpia y Esc para pausar. Las teclas y los botones de jugar se cambian en Opciones → Controles → Cambiar teclas y botones. En el móvil, desliza el dedo por la sala para andar; la voltereta y el órdago tienen su propio botón y las cartas se arrastran igual.
 
 ## Cómo abrirlo
 

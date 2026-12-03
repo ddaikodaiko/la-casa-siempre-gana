@@ -618,7 +618,7 @@ func _con_mando() -> void:
 	# Vuelve el teclado: la ayuda vuelve a ser la E.
 	_pulsar_tecla(KEY_SHIFT)
 	await _esperar(3)
-	_ok(not Mando.activo and m._aviso.text == Idioma.t("E: JUGAR A LA RULETA"), "con teclado la ayuda vuelve a ser la E")
+	_ok(not Mando.activo and m._aviso.text == Idioma.t("%s: JUGAR A LA RULETA") % "E", "con teclado la ayuda vuelve a ser la E")
 
 
 func _quitar_emboscada() -> void:

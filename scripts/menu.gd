@@ -11,7 +11,7 @@ signal ver_reto
 signal reanudar
 signal ver_online
 
-enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES, CAMBIOS }
+enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES, CAMBIOS, TECLAS }
 
 const ANCHO_BOTON := 260.0
 const ALTO_BOTON := 18.0
@@ -23,6 +23,10 @@ const COLOR_FONDO := Color8(20, 16, 30)
 const COLOR_GRIS := Color8(168, 154, 142)
 ## La pantalla de controles: dónde empieza y cuánto mide cada columna (acción, teclado, mando).
 const COLUMNAS := [[40.0, 220.0], [270.0, 190.0], [470.0, 140.0]]
+const NOMBRES_ACCION := {
+	"arriba": "ARRIBA", "abajo": "ABAJO", "izquierda": "IZQUIERDA", "derecha": "DERECHA",
+	"voltereta": "RODAR", "ordago": "ÓRDAGO", "interactuar": "INTERACTUAR", "cartas": "ORDENAR CARTAS",
+}
 
 var solo_titulo := false  # para el final del tráiler
 var con_online := false  # hay relé configurado: se ofrece el cooperativo online
@@ -33,6 +37,7 @@ var _items: Array = []
 var _indice := 0
 var _caen: Array = []
 var _cartas_fondo: Array = []
+var _esperando := ""  # en CAMBIAR TECLAS: la acción que espera su tecla o botón nuevo
 
 
 func _ready() -> void:
@@ -63,6 +68,7 @@ func cerrar() -> void:
 func _ir_a(vista: Vista) -> void:
 	_vista = vista
 	_indice = 0
+	_esperando = ""
 	var web := OS.has_feature("web")
 	match vista:
 		Vista.PRINCIPAL:
@@ -81,8 +87,13 @@ func _ir_a(vista: Vista) -> void:
 				"controles", "cambios", "volver"]
 			if not web:
 				_items.insert(3, "pantalla")
-		Vista.CONTROLES, Vista.CAMBIOS:
+		Vista.CONTROLES:
+			_items = ["teclas", "volver"]
+		Vista.CAMBIOS:
 			_items = ["volver"]
+		Vista.TECLAS:
+			_items = Teclas.ACCIONES.map(func(a): return "tecla:" + a)
+			_items.append_array(["fabrica", "volver"])
 	queue_redraw()
 
 
@@ -111,7 +122,8 @@ func _process(delta: float) -> void:
 func _inicio_botones() -> float:
 	match _vista:
 		Vista.PRINCIPAL: return 122.0
-		Vista.CONTROLES, Vista.CAMBIOS: return 318.0
+		Vista.CONTROLES: return 292.0
+		Vista.CAMBIOS: return 318.0
 	return 104.0
 
 
@@ -129,6 +141,12 @@ func _boton_en(p: Vector2) -> int:
 
 
 func _gui_input(evento: InputEvent) -> void:
+	if _esperando != "":
+		if evento is InputEventMouseButton and evento.pressed:  # un clic fuera la deja como estaba
+			_esperando = ""
+			accept_event()
+			queue_redraw()
+		return
 	if evento is InputEventMouseMotion:
 		var i := _boton_en(evento.position)
 		if i != -1 and i != _indice:
@@ -143,6 +161,9 @@ func _gui_input(evento: InputEvent) -> void:
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if not visible:
+		return
+	if _esperando != "":
+		_recibir_tecla(evento)
 		return
 	# Start en la pausa (o en las opciones abiertas desde ella) vuelve a la partida.
 	if Mando.accion(evento) == "pausa" and _vista != Vista.PRINCIPAL:
@@ -174,6 +195,28 @@ func _unhandled_input(evento: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## CAMBIAR TECLAS, esperando: la tecla (o el botón) que llegue es la nueva de la acción. Esc o
+## Start la dejan como estaba; lo que no vale para esa acción (un botón para moverse) no cuenta.
+func _recibir_tecla(evento: InputEvent) -> void:
+	var hecho := false
+	var cancelar := false
+	if evento is InputEventKey and evento.pressed and not evento.echo:
+		var k: Key = evento.physical_keycode if evento.physical_keycode != KEY_NONE else evento.keycode
+		cancelar = k == KEY_ESCAPE
+		hecho = not cancelar and Teclas.asignar(_esperando, k)
+	elif evento is InputEventJoypadButton and evento.pressed:
+		cancelar = evento.button_index == JOY_BUTTON_START
+		hecho = not cancelar and Teclas.asignar_boton(_esperando, evento.button_index)
+	if not (hecho or cancelar):
+		return
+	get_viewport().set_input_as_handled()
+	_esperando = ""
+	if hecho:
+		Juego.guardar_ajustes()
+	Sonido.tocar("clic" if hecho else "mover")
+	queue_redraw()
+
+
 func _cambiar_con_flechas(sentido: int) -> void:
 	if _vista == Vista.OPCIONES and _items[_indice] != "volver":
 		_activar(_items[_indice], sentido)
@@ -185,6 +228,8 @@ func _atras() -> void:
 			_ir_a(Vista.PAUSA if _desde_pausa else Vista.PRINCIPAL)
 		Vista.CONTROLES, Vista.CAMBIOS:
 			_ir_a(Vista.OPCIONES)
+		Vista.TECLAS:
+			_ir_a(Vista.CONTROLES)
 		Vista.PAUSA:
 			cerrar()
 			continuar.emit()
@@ -224,12 +269,19 @@ func _activar(id: String, sentido: int) -> void:
 			_ir_a(Vista.CONTROLES)
 		"cambios":
 			_ir_a(Vista.CAMBIOS)
+		"teclas":
+			_ir_a(Vista.TECLAS)
+		"fabrica":
+			Teclas.de_fabrica()
+			Juego.guardar_ajustes()
 		"portada":
 			ir_a_portada.emit()
 		"salir":
 			Sonido.salir(get_tree())
 		"volver":
 			_atras()
+		var tecla when tecla.begins_with("tecla:"):
+			_esperando = tecla.trim_prefix("tecla:")
 		"idioma":
 			var i := Idioma.IDIOMAS.find(Idioma.actual)
 			Juego.cambiar_idioma(Idioma.IDIOMAS[wrapi(i + sentido, 0, Idioma.IDIOMAS.size())])
@@ -293,7 +345,24 @@ func _texto(id: String) -> String:
 		"numeros": texto = Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
 		"vibracion": texto = Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
 		"desglose": texto = Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)
+		"teclas": texto = Idioma.t("CAMBIAR TECLAS Y BOTONES")
+		"fabrica": texto = Idioma.t("TECLAS DE FÁBRICA") + ("" if Teclas.es_de_fabrica() else " *")
+	if id.begins_with("tecla:"):
+		texto = _texto_tecla(id.trim_prefix("tecla:"))
 	return texto
+
+
+## "RODAR: ESPACIO / A": la tecla y el botón de ahora. Esperando, lo que hay que hacer.
+func _texto_tecla(accion: String) -> String:
+	if accion == _esperando:
+		return Idioma.t("PULSA LA TECLA O EL BOTÓN") if Teclas.BOTONES_FABRICA.has(accion) \
+				else Idioma.t("PULSA LA TECLA")
+	var partes: Array = []
+	if Teclas.TECLAS_FABRICA.has(accion):
+		partes.append(Teclas.nombre(accion))
+	if Teclas.BOTONES_FABRICA.has(accion):
+		partes.append(Mando.nombre(accion))
+	return "%s: %s" % [Idioma.t(NOMBRES_ACCION[accion]), " / ".join(partes)]
 
 
 func _draw() -> void:
@@ -308,6 +377,7 @@ func _draw() -> void:
 		Vista.PAUSA: cabecera = Idioma.t("PAUSA")
 		Vista.CONTROLES: cabecera = Idioma.t("CONTROLES")
 		Vista.CAMBIOS: cabecera = Idioma.t("QUÉ HAY NUEVO")
+		Vista.TECLAS: cabecera = Idioma.t("CAMBIAR TECLAS Y BOTONES")
 	if cabecera != "":
 		var ancho := Juego.fuente_grande.get_string_size(cabecera, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string(Juego.fuente_grande, Vector2(320.0 - ancho * 0.5, 92), cabecera,
@@ -320,6 +390,11 @@ func _draw() -> void:
 		_dibujar_controles()
 	if _vista == Vista.CAMBIOS:
 		_dibujar_cambios()
+	if _vista == Vista.TECLAS:
+		var notas := notas_teclas()
+		for i in notas.size():
+			draw_string(Juego.fuente, Vector2(0, 336 + i * 12), notas[i], HORIZONTAL_ALIGNMENT_CENTER, 640, 8,
+					COLOR_GRIS)
 
 
 func _dibujar_fondo() -> void:
@@ -399,10 +474,10 @@ func cambios_visibles() -> Array:
 ## Las filas de la pantalla de controles, ya traducidas: [acción, teclado, mando].
 func filas_controles() -> Array:
 	return [
-		[Idioma.t("MOVERSE"), Idioma.t("WASD O FLECHAS"), Idioma.t("STICK O CRUCETA")],
-		[Idioma.t("RODAR (ESQUIVAS TODO)"), Idioma.t("ESPACIO O MAYÚS"), Mando.nombre("voltereta")],
-		[Idioma.t("ÓRDAGO (BORRA LAS BALAS)"), "Q / F", Mando.nombre("ordago")],
-		[Idioma.t("VOLCAR MESAS, COMPRAR Y JUGAR"), "E", Mando.nombre("interactuar")],
+		[Idioma.t("MOVERSE"), Teclas.texto_mover(), Idioma.t("STICK O CRUCETA")],
+		[Idioma.t("RODAR (ESQUIVAS TODO)"), Teclas.texto("voltereta"), Mando.nombre("voltereta")],
+		[Idioma.t("ÓRDAGO (BORRA LAS BALAS)"), Teclas.texto("ordago"), Mando.nombre("ordago")],
+		[Idioma.t("VOLCAR MESAS, COMPRAR Y JUGAR"), Teclas.texto("interactuar"), Mando.nombre("interactuar")],
 		[Idioma.t("ORDENAR LAS CARTAS"), Idioma.t("ARRASTRARLAS CON EL RATÓN"), Mando.nombre("cartas")],
 		[Idioma.t("PAUSAR"), "ESC", Mando.nombre("pausa")],
 	]
@@ -411,8 +486,16 @@ func filas_controles() -> Array:
 func notas_controles() -> Array:
 	return [
 		Idioma.t("TU PERSONAJE ATACA SOLO: TÚ ESQUIVAS Y PONES LAS CARTAS EN ORDEN."),
-		Idioma.t("PAREJA EN UN TECLADO. J1: WASD, ESPACIO, Q Y E, COMO EN SOLITARIO."),
+		Idioma.t("PAREJA EN UN TECLADO: TECLAS FIJAS. J1: WASD, ESPACIO, Q Y E."),
 		Idioma.t("J2: FLECHAS, INTRO (RODAR), MAYÚS DCHA. (ÓRDAGO) Y FIN (INTERACTUAR)."),
+	]
+
+
+## Debajo de CAMBIAR TECLAS: cómo se hace y a quién no le afecta.
+func notas_teclas() -> Array:
+	return [
+		Idioma.t("ELIGE UNA Y PULSA LA NUEVA. ESC: DEJARLA COMO ESTABA."),
+		Idioma.t("CON EL TECLADO REPARTIDO ENTRE DOS, CADA MITAD TIENE SUS TECLAS FIJAS."),
 	]
 
 
@@ -426,12 +509,17 @@ func instrucciones() -> Array:
 			Idioma.t("%s: RODAR (ESQUIVAS TODO). %s: ÓRDAGO (BORRA LAS BALAS). %s: VOLCAR MESAS.") % [
 				Mando.nombre("voltereta"), Mando.nombre("ordago"), Mando.nombre("interactuar")],
 		]
-	var lineas := [
-		"DESLIZA EL DEDO POR LA SALA PARA ANDAR. TU PERSONAJE ATACA SOLO." if Juego.tactil
-		else "MUÉVETE CON WASD O LAS FLECHAS. TU PERSONAJE ATACA SOLO.",
-		"CADA CICLO, TUS CARTAS SE EJECUTAN DE IZQUIERDA A DERECHA.",
-		"EL ORDEN IMPORTA: PONLAS BIEN ENTRE SALA Y SALA.",
-		"BOTONES DE LA DERECHA: RODAR (ESQUIVAS TODO) Y ÓRDAGO (BORRA LAS BALAS)." if Juego.tactil
-		else "ESPACIO: RODAR (ESQUIVAS TODO). Q: ÓRDAGO (BORRA LAS BALAS). E: VOLCAR MESAS.",
+	if Juego.tactil:
+		return [
+			Idioma.t("DESLIZA EL DEDO POR LA SALA PARA ANDAR. TU PERSONAJE ATACA SOLO."),
+			Idioma.t("CADA CICLO, TUS CARTAS SE EJECUTAN DE IZQUIERDA A DERECHA."),
+			Idioma.t("EL ORDEN IMPORTA: PONLAS BIEN ENTRE SALA Y SALA."),
+			Idioma.t("BOTONES DE LA DERECHA: RODAR (ESQUIVAS TODO) Y ÓRDAGO (BORRA LAS BALAS)."),
+		]
+	return [
+		Idioma.t("MUÉVETE CON %s. TU PERSONAJE ATACA SOLO.") % Teclas.texto_mover(),
+		Idioma.t("CADA CICLO, TUS CARTAS SE EJECUTAN DE IZQUIERDA A DERECHA."),
+		Idioma.t("EL ORDEN IMPORTA: PONLAS BIEN ENTRE SALA Y SALA."),
+		Idioma.t("%s: RODAR (ESQUIVAS TODO). %s: ÓRDAGO (BORRA LAS BALAS). %s: VOLCAR MESAS.") % [
+			Teclas.nombre("voltereta"), Teclas.nombre("ordago"), Teclas.nombre("interactuar")],
 	]
-	return lineas.map(func(l): return Idioma.t(l))

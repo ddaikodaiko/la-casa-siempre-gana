@@ -240,6 +240,7 @@ func cargar_ajustes() -> void:
 		volumen_efectos = cfg.get_value("ajustes", "volumen_efectos", 0.8)
 		Mando.vibracion = cfg.get_value("ajustes", "vibracion", true)
 		desglose_ciclo = cfg.get_value("ajustes", "desglose_ciclo", true)
+	Teclas.cargar(cfg)  # sin ajustes.cfg, las de fábrica
 	_aplicar_pantalla()
 
 
@@ -274,6 +275,7 @@ func guardar_ajustes() -> void:
 	cfg.set_value("ajustes", "volumen_efectos", volumen_efectos)
 	cfg.set_value("ajustes", "vibracion", Mando.vibracion)
 	cfg.set_value("ajustes", "desglose_ciclo", desglose_ciclo)
+	Teclas.guardar(cfg)
 	cfg.save(RUTA_AJUSTES)
 
 

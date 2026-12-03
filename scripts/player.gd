@@ -143,7 +143,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		return
 	var pide := false
 	if evento is InputEventKey and evento.pressed and not evento.echo:
-		pide = evento.physical_keycode == KEY_SPACE or evento.physical_keycode == KEY_SHIFT
+		pide = Teclas.es("voltereta", evento.physical_keycode)
 	elif evento is InputEventMouseButton and evento.pressed:
 		pide = evento.button_index == MOUSE_BUTTON_RIGHT
 	elif Mando.es_mando(evento):
@@ -346,24 +346,13 @@ func patada(direccion: Vector2, fuerza: float) -> void:
 func _leer_direccion() -> Vector2:
 	if entrada != Mando.TODO:
 		return _direccion_coop()
-	var x := _eje(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT)
-	var y := _eje(KEY_W, KEY_UP, KEY_S, KEY_DOWN)
-	# normalized() evita que en diagonal se corra más que en línea recta.
-	var direccion := Vector2(x, y).normalized()
+	var direccion := _direccion_teclas()
 	# El mando: stick analógico (con zona muerta) o cruceta. Salvo si está ordenando cartas.
 	if direccion == Vector2.ZERO and not Mando.bloqueado:
 		direccion = Mando.direccion()
 	if Juego.direccion_tactil != Vector2.ZERO:
 		direccion = Juego.direccion_tactil
-	if Juego.stat("tambaleo", indice) > 0.0 and direccion != Vector2.ZERO:
-		direccion = direccion.rotated(sin(_anim_t * 3.2) * 0.55)
-	return direccion
-
-
-func _eje(neg_1: Key, neg_2: Key, pos_1: Key, pos_2: Key) -> float:
-	var negativo := Input.is_physical_key_pressed(neg_1) or Input.is_physical_key_pressed(neg_2)
-	var positivo := Input.is_physical_key_pressed(pos_1) or Input.is_physical_key_pressed(pos_2)
-	return float(positivo) - float(negativo)
+	return _girar_si_tambalea(direccion)
 
 
 func _animar(direccion: Vector2, delta: float) -> void:
@@ -409,17 +398,30 @@ func _direccion_coop() -> Vector2:
 	if teclado:
 		var izq := entrada != Mando.TECLADO_DER
 		var der := entrada != Mando.TECLADO_IZQ
-		var x := float((der and Input.is_physical_key_pressed(KEY_RIGHT))
-				or (izq and Input.is_physical_key_pressed(KEY_D))) \
-				- float((der and Input.is_physical_key_pressed(KEY_LEFT))
-						or (izq and Input.is_physical_key_pressed(KEY_A)))
-		var y := float((der and Input.is_physical_key_pressed(KEY_DOWN))
-				or (izq and Input.is_physical_key_pressed(KEY_S))) \
-				- float((der and Input.is_physical_key_pressed(KEY_UP))
-						or (izq and Input.is_physical_key_pressed(KEY_W)))
-		direccion = Vector2(x, y).normalized()
+		if izq and der:
+			direccion = _direccion_teclas()  # el teclado entero: las teclas que haya elegido
+		else:  # el teclado repartido: cada mitad, las suyas de siempre
+			var x := float((der and Input.is_physical_key_pressed(KEY_RIGHT))
+					or (izq and Input.is_physical_key_pressed(KEY_D))) \
+					- float((der and Input.is_physical_key_pressed(KEY_LEFT))
+							or (izq and Input.is_physical_key_pressed(KEY_A)))
+			var y := float((der and Input.is_physical_key_pressed(KEY_DOWN))
+					or (izq and Input.is_physical_key_pressed(KEY_S))) \
+					- float((der and Input.is_physical_key_pressed(KEY_UP))
+							or (izq and Input.is_physical_key_pressed(KEY_W)))
+			direccion = Vector2(x, y).normalized()
 	if direccion == Vector2.ZERO and entrada >= 0 and not Mando.bloquea(entrada):
 		direccion = Mando.direccion(entrada)
+	return _girar_si_tambalea(direccion)
+
+
+## Las teclas de moverse que haya elegido (Teclas). normalized(): en diagonal no se corre más.
+func _direccion_teclas() -> Vector2:
+	return Vector2(float(Teclas.pulsada("derecha")) - float(Teclas.pulsada("izquierda")),
+			float(Teclas.pulsada("abajo")) - float(Teclas.pulsada("arriba"))).normalized()
+
+
+func _girar_si_tambalea(direccion: Vector2) -> Vector2:
 	if Juego.stat("tambaleo", indice) > 0.0 and direccion != Vector2.ZERO:
 		direccion = direccion.rotated(sin(_anim_t * 3.2) * 0.55)
 	return direccion
@@ -437,7 +439,7 @@ func _pide_voltereta_coop(evento: InputEvent) -> bool:
 	if not (evento is InputEventKey) or not evento.pressed or evento.echo:
 		return false
 	var k: Key = evento.physical_keycode
-	var pide := k == KEY_SPACE or k == KEY_SHIFT
+	var pide := Teclas.es("voltereta", k)  # el teclado entero: las que haya elegido
 	if entrada == Mando.TECLADO_DER:
 		pide = Mando.J2_VOLTERETA.has(k) or (k == KEY_CTRL and evento.location == KEY_LOCATION_RIGHT)
 	elif entrada == Mando.TECLADO_IZQ:
