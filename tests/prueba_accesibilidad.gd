@@ -17,6 +17,9 @@ func _esperar(n: int) -> void:
 
 func _correr() -> void:
 	J = root.get_node("Juego")
+	# Sin locale fijado (CI, Linux headless), Idioma arranca en inglés y las comparaciones
+	# salen en "SCREEN SHAKE: ON" en vez de "SACUDIDA DE PANTALLA: SÍ". Lo forzamos.
+	Idioma.actual = "es"
 	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
