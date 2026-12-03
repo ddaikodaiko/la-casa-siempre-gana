@@ -209,7 +209,7 @@ func _activar(id: String, sentido: int) -> void:
 		"portada":
 			ir_a_portada.emit()
 		"salir":
-			get_tree().quit()
+			Sonido.salir(get_tree())
 		"volver":
 			_atras()
 		"idioma":

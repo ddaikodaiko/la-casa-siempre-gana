@@ -70,6 +70,8 @@ const EN_PAUSA_DB := -5.0
 const AL_LIMITE_DB := -1.5  # deja sitio al latido
 const CAPA_DB := -1.0
 const LATIDO_DB := -9.0
+## Lo que se espera al cerrar, en tiempo real, a que el hilo de audio suelte lo que sonaba.
+const ESPERA_AL_SALIR_MS := 100
 
 static var _yo: Sonido
 
@@ -129,6 +131,18 @@ static func tocar(nombre: String, tono := 1.0, ajuste_db := 0.0) -> void:
 		_yo._tocar(nombre, tono, ajuste_db)
 
 
+## Cierra el juego sin dejar sonidos a medias. Parar una voz no la suelta en el acto: el hilo de
+## audio la quita en su siguiente mezcla, en tiempo real. Si el juego sale antes, Godot avisa de
+## "ObjectDB instances were leaked at exit" con un AudioStreamPlaybackWAV por cada voz que sonaba.
+static func salir(arbol: SceneTree) -> void:
+	if _yo != null:
+		_yo.silenciar()
+	var hasta := Time.get_ticks_msec() + ESPERA_AL_SALIR_MS
+	while Time.get_ticks_msec() < hasta:
+		await arbol.process_frame
+	arbol.quit()
+
+
 static func musica(nombre: String) -> void:
 	if Red.reenviando and Red.eco:
 		Red.cola.append([Red.MUSICA, nombre])
@@ -160,6 +174,8 @@ static func _a_db(lineal: float) -> float:
 func _ready() -> void:
 	_yo = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Cerrar la ventana pasa por salir(), como el botón SALIR del menú.
+	get_tree().auto_accept_quit = false
 	for nombre in EFECTOS:
 		var efecto: AudioStream = load("res://assets/sonido/%s.wav" % nombre)
 		_efectos[nombre] = efecto
@@ -194,8 +210,8 @@ func _ready() -> void:
 
 
 ## Al cerrar, nada sonando: así los AudioStreamPlayback dejan de estar vivos y Godot
-## no avisa de "ObjectDB instances were leaked at exit". Las pruebas llaman `silenciar()`
-## directamente antes de `quit()` sobre la instancia; en el juego lo hace `_exit_tree`.
+## no avisa de "ObjectDB instances were leaked at exit". Al cerrar el juego lo hace salir();
+## las pruebas, tests/base.gd.
 func silenciar() -> void:
 	for reproductor in _voces + [_reproductor_musica, _capa, _latido]:
 		if reproductor != null:
@@ -205,6 +221,11 @@ func silenciar() -> void:
 	_musicas.clear()
 	_capas.clear()
 	_largo.clear()
+
+
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_WM_CLOSE_REQUEST:
+		Sonido.salir(get_tree())
 
 
 func _exit_tree() -> void:

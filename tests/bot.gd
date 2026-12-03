@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Juega partidas enteras cruzando las puertas de verdad.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=invencible partidas=1
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20
@@ -71,6 +71,7 @@ func _correr() -> void:
 	print("PISOS %s  BAJAS/SEG %.2f  SALA_MEDIANA %.1fs" % [", ".join(claves.map(func(k): return "%d:%d" % [k, pisos[k]])), bajas / maxf(tiempo, 1.0), mediana])
 	print("GOLPES contacto=%d bala=%d otro=%d" % [_golpes.contacto, _golpes.bala, _golpes.otro])
 	print("VICTORIAS %d/%d" % [victorias, partidas])
+	await _soltar_audio()
 	quit()
 
 

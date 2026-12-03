@@ -68,4 +68,5 @@ func _correr() -> void:
 		ok_puertas = ok_puertas and cruzo
 		break
 	print("RESULTADO ", ok_drag and ok_bloqueo and ok_puertas)
+	await _soltar_audio()
 	quit(0 if ok_drag and ok_bloqueo and ok_puertas else 1)

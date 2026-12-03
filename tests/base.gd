@@ -37,5 +37,8 @@ func _soltar_audio() -> void:
 	for n in root.find_children("*", "", true, false):
 		if n.has_method("silenciar"):
 			n.silenciar()
-	for _i in 5:
-		await physics_frame
+	# El hilo de audio los suelta en su siguiente mezcla, en tiempo real; con --fixed-fps los
+	# fotogramas pasan mucho más deprisa, así que se cuenta el reloj, no los fotogramas.
+	var hasta := Time.get_ticks_msec() + 100
+	while Time.get_ticks_msec() < hasta:
+		await process_frame

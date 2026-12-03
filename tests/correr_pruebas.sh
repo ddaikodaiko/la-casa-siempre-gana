@@ -78,6 +78,12 @@ if [ "$INTEGRACION" -eq 1 ]; then
 	fi
 fi
 
+# Lo que Godot dice al cerrar: objetos sin liberar (casi siempre sonidos que seguían sonando).
+for n in "${PRUEBAS[@]}"; do
+	fugas="$(grep -oE "[0-9]+ ObjectDB instances were leaked" "$LOGS/$n.log" | grep -oE "^[0-9]+")"
+	[ -n "$fugas" ] && echo "  aviso: $n deja $fugas objetos sin liberar al salir (mira su log con --verbose)"
+done
+
 if [ "$FALLOS" -eq 0 ]; then
 	rm -rf "$LOGS"
 	echo "${#PRUEBAS[@]} pruebas en $(($(date +%s) - INICIO)) s, todas bien."

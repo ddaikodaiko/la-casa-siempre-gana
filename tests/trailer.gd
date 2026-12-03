@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Monta las escenas del tráiler dentro del juego real.
 ##   godot --path . --fixed-fps 30 --write-movie carpeta/f.png -s res://tests/trailer.gd
 
@@ -334,4 +334,5 @@ func _correr() -> void:
 	await _esperar(3.0)
 	await _fundir(0.0, 1.0, 0.7)
 	_marca("fin")
+	await _soltar_audio()
 	quit()
