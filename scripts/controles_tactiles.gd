@@ -141,9 +141,11 @@ func _dibujar_botones() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, RADIO_RODAR * 2.0, 8, Color(CREMA, 1.0 if lista else 0.5))
 	var hay_ordagos := Juego.ordagos > 0
 	var brillo_ordago: float = _pulsado_t.get("ordago", 0.0) / 0.15
-	draw_circle(BOTON_ORDAGO, RADIO_ORDAGO, Color(0.84, 0.24, 0.31, (0.5 if hay_ordagos else 0.2) + 0.3 * brillo_ordago))
+	draw_circle(BOTON_ORDAGO, RADIO_ORDAGO,
+			Color(0.84, 0.24, 0.31, (0.5 if hay_ordagos else 0.2) + 0.3 * brillo_ordago))
 	draw_arc(BOTON_ORDAGO, RADIO_ORDAGO, 0.0, TAU, 28, Color(Color8(247, 198, 74), 0.8 if hay_ordagos else 0.3), 1.5)
 	if _ordago_tex != null:
-		draw_texture(_ordago_tex, BOTON_ORDAGO - _ordago_tex.get_size() * 0.5 + Vector2(0, -2), Color(1, 1, 1, 1.0 if hay_ordagos else 0.4))
+		draw_texture(_ordago_tex, BOTON_ORDAGO - _ordago_tex.get_size() * 0.5 + Vector2(0, -2),
+				Color(1, 1, 1, 1.0 if hay_ordagos else 0.4))
 	draw_string(Juego.fuente, BOTON_ORDAGO + Vector2(-RADIO_ORDAGO, RADIO_ORDAGO - 1), str(Juego.ordagos),
 			HORIZONTAL_ALIGNMENT_CENTER, RADIO_ORDAGO * 2.0, 8, CREMA)

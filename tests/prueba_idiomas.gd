@@ -1,20 +1,9 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Los idiomas de scripts/idiomas/: mismos textos que el inglés, mismos %d/%s, glifos en la fuente,
 ## nombres de élites con su género, y el selector de Opciones recorre los seis y se guarda.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_idiomas.gd
 
-var _fallos := 0
 var I = load("res://scripts/idioma.gd")
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(condicion: bool, que: String) -> void:
-	print("bien: " if condicion else "MAL: ", que)
-	if not condicion:
-		_fallos += 1
 
 
 func _huecos(texto: String) -> Array:
@@ -152,5 +141,4 @@ func _correr() -> void:
 	var sistema := OS.get_locale_language()
 	_ok(I.actual == (sistema if I.IDIOMAS.has(sistema) else "en"), "sin ajustes, el del sistema (%s) o inglés: %s" % [sistema, I.actual])
 	juego.cambiar_idioma("es")
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

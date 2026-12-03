@@ -5,20 +5,19 @@ extends Control
 signal elegida(id: String)
 signal saltada
 
-const ESCALA := 2
 const ANCHO := 64
 const ALTO := 88
 const SEPARACION := 44
-
-var _ids: Array = []
-var _texturas: Array = []
-var _titulo := ""
-var _sobre := -2
 
 const SALTAR := -1
 # Al abrirse, un instante en el que el botón de aceptar del mando no elige: si vienes
 # aporreando A para rodar, no te llevas una carta sin mirarla.
 const SEGURO_MANDO := 0.25
+
+var _ids: Array = []
+var _texturas: Array = []
+var _titulo := ""
+var _sobre := -2
 
 var _seguro := 0.0
 
@@ -136,10 +135,12 @@ func _draw() -> void:
 		var y := 44 + ALTO + 14.0
 		var cx := caja.position.x - 20
 		var cw := caja.size.x + 40
-		draw_string(Juego.fuente, Vector2(cx, y), CartasDB.nombre(id), HORIZONTAL_ALIGNMENT_CENTER, cw, 8, Color8(247, 236, 210))
+		draw_string(Juego.fuente, Vector2(cx, y), CartasDB.nombre(id), HORIZONTAL_ALIGNMENT_CENTER, cw, 8,
+				Color8(247, 236, 210))
 		draw_string(Juego.fuente, Vector2(cx, y + 9), Idioma.t(CartasDB.NOMBRE_RAREZA[carta.rareza]),
 				HORIZONTAL_ALIGNMENT_CENTER, cw, 8, Color8(168, 154, 142))
-		draw_multiline_string(Juego.fuente, Vector2(cx, y + 22), CartasDB.descripcion(id), HORIZONTAL_ALIGNMENT_CENTER, cw, 8, 5,
+		draw_multiline_string(Juego.fuente, Vector2(cx, y + 22), CartasDB.descripcion(id), HORIZONTAL_ALIGNMENT_CENTER,
+				cw, 8, 5,
 				Color8(247, 236, 210))
 	var saltar := _caja_saltar()
 	draw_rect(saltar, Color8(122, 90, 160) if _sobre == SALTAR else Color8(74, 52, 102))

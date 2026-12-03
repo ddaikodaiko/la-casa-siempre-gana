@@ -1,18 +1,7 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Jefes en pareja: más ritmo, ataque extra al más lejano y furia con poca vida.
 
-var _fallos := 0
 var m
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("bien: " if c else "MAL:  ", que)
-	if not c:
-		_fallos += 1
 
 
 func _esperar(n: int) -> void:
@@ -85,8 +74,7 @@ func _correr() -> void:
 	await _esperar(5)
 	_ok(h.enemigos.size() <= e1 + 1, "la furia invoca una sola vez")
 	await _propios()
-	print("FALLOS ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _zonas(h) -> int:

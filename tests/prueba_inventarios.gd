@@ -1,19 +1,7 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Cooperativo: cada jugador con su fila de cartas, sus objetos, sus estadísticas, su oro y
 ## sus transformaciones (solo Juego, sin escena).
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_inventarios.gd
-
-var _fallos := 0
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _cerca(a: float, b: float) -> bool:
@@ -291,5 +279,4 @@ func _correr() -> void:
 	_ok(_cerca(J.stat("velocidad", 1), J.stat("velocidad", 0)) and J.deudor == 0, "quitar_coop deja las estadísticas del J2 a cero")
 	_ok(J.objetos == ["gafas"] and J.oro == 9 and not J.cartas.is_empty(), "quitar_coop deja al J1 con lo suyo")
 
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

@@ -14,7 +14,8 @@ const PRECIO_SUBIDA := 4  # cada tirada en la misma sala cuesta 4 más que la an
 # Logros secretos: cuántos 777 y cuántos aciertos seguidos en la ruleta.
 const SIETES := 3
 const BOLA_AMANADA := 5
-const SIMBOLOS := ["siete", "moneda", "corazon", "carta", "diamante", "ordago", "calavera", "gato", "pistola", "antifaz"]
+const SIMBOLOS := ["siete", "moneda", "corazon", "carta", "diamante", "ordago", "calavera", "gato", "pistola",
+		"antifaz"]
 ## Resultado, probabilidad (suman 1) y el símbolo de los rodillos. "monedas" va en veces el precio pagado.
 const TABLA := [
 	{"id": "777", "prob": 0.02, "simbolo": "siete", "monedas": 10},  # premio gordo: y además un objeto
@@ -171,7 +172,8 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 			if objeto != "":
 				Juego.dar_objeto(objeto)
 				r["objeto"] = objeto
-				r["texto"] = Idioma.t("¡PREMIO GORDO! +%d MONEDAS Y %s.") % [monedas, ObjetosDB.nombre(objeto).to_upper()]
+				r["texto"] = (Idioma.t("¡PREMIO GORDO! +%d MONEDAS Y %s.")
+						% [monedas, ObjetosDB.nombre(objeto).to_upper()])
 			else:
 				r["texto"] = Idioma.t("¡PREMIO GORDO! +%d MONEDAS.") % monedas
 			Juego.marcar_logro("premio_gordo")
@@ -199,7 +201,8 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 				r["texto"] = Idioma.t("UNA CARTA PARA TU FILA: %s.") % CartasDB.nombre(carta).to_upper()
 			elif String(sala.get(Juego.clave("carta_pendiente"), "")) == "":
 				sala[Juego.clave("carta_pendiente")] = carta
-				r["texto"] = Idioma.t("UNA CARTA: %s. AL SALIR ELIGES DÓNDE PONERLA.") % CartasDB.nombre(carta).to_upper()
+				r["texto"] = (Idioma.t("UNA CARTA: %s. AL SALIR ELIGES DÓNDE PONERLA.")
+						% CartasDB.nombre(carta).to_upper())
 			else:
 				Juego.ganar_oro(CARTA_SOBRANTE)
 				r.erase("carta")
@@ -219,7 +222,8 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 		"herida":
 			var quitada := _quitar_vida(2)
 			if quitada > 0:
-				r["texto"] = Idioma.t("TRES CALAVERAS: PIERDES UN CORAZÓN.") if quitada == 2 else Idioma.t("TRES CALAVERAS: PIERDES MEDIO CORAZÓN.")
+				r["texto"] = (Idioma.t("TRES CALAVERAS: PIERDES UN CORAZÓN.") if quitada == 2
+						else Idioma.t("TRES CALAVERAS: PIERDES MEDIO CORAZÓN."))
 			else:
 				r = aplicar_tragaperras("ladron", precio, sala, azar)
 				r["id"] = id
@@ -233,7 +237,8 @@ static func aplicar_tragaperras(id: String, precio: int, sala: Dictionary, azar:
 			var quita := mini(precio * -int(fila("ladron").monedas), Juego.oro_de())
 			Juego.gastar_oro(quita)
 			r["monedas_perdidas"] = quita
-			r["texto"] = Idioma.t("UN CARTERISTA TE ROBA %d MONEDAS.") % quita if quita > 0 else Idioma.t("UN CARTERISTA... PERO YA NO LLEVAS NADA.")
+			r["texto"] = (Idioma.t("UN CARTERISTA TE ROBA %d MONEDAS.") % quita if quita > 0
+					else Idioma.t("UN CARTERISTA... PERO YA NO LLEVAS NADA."))
 		_:
 			r["texto"] = Idioma.t("NADA. LA MÁQUINA SE QUEDA TU DINERO.")
 	return r
@@ -251,13 +256,16 @@ static func _maldecir(azar: RandomNumberGenerator, r: Dictionary) -> String:
 	var ranura: int = ranuras[azar.randi() % ranuras.size()]
 	var vieja: String = Juego.cartas_de()[ranura]
 	var tipo: int = CartasDB.CARTAS[vieja].tipo
-	var comunes: Array = CartasDB.CARTAS.keys().filter(func(id): return id != vieja and CartasDB.CARTAS[id].tipo == tipo and CartasDB.CARTAS[id].rareza == 0 and not Juego.carta_al_tope(id, ranura))
+	var comunes: Array = CartasDB.CARTAS.keys().filter(func(id): return (id != vieja
+			and CartasDB.CARTAS[id].tipo == tipo and CartasDB.CARTAS[id].rareza == 0
+			and not Juego.carta_al_tope(id, ranura)))
 	if comunes.is_empty():
 		return Idioma.t("UN GATO NEGRO... PERO NO TIENES CARTAS QUE MALDECIR.")
 	var nueva: String = comunes[azar.randi() % comunes.size()]
 	Juego.sustituir_carta(ranura, nueva)
 	r["maldita"] = [vieja, nueva]
-	return Idioma.t("UN GATO NEGRO: %s SE CONVIERTE EN %s.") % [CartasDB.nombre(vieja).to_upper(), CartasDB.nombre(nueva).to_upper()]
+	return (Idioma.t("UN GATO NEGRO: %s SE CONVIERTE EN %s.")
+			% [CartasDB.nombre(vieja).to_upper(), CartasDB.nombre(nueva).to_upper()])
 
 
 ## Valor esperado de una tirada en monedas: [solo monedas, contando premios y castigos].
@@ -323,7 +331,8 @@ static func jugar_ruleta(sala: Dictionary, apuesta: String, cantidad: int, con_c
 	Progreso.contadores["ruleta_seguidas"] = int(Progreso.contadores.get("ruleta_seguidas", 0)) + 1 if gana else 0
 	if int(Progreso.contadores.ruleta_seguidas) >= BOLA_AMANADA:
 		Juego.marcar_logro("bola_amanada")
-	var r := {"ok": true, "numero": numero, "gana": gana, "apuesta": apuesta, "cantidad": cantidad, "corazon": con_corazon}
+	var r := {"ok": true, "numero": numero, "gana": gana, "apuesta": apuesta, "cantidad": cantidad,
+			"corazon": con_corazon}
 	if con_corazon:
 		if gana:
 			Juego.poner_vida(Juego.titular, Juego.vida_titular() + 2, Juego.vida_max_titular() + 2)

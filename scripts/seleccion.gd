@@ -17,6 +17,25 @@ const CAJA_VOLVER := Rect2(240, 327, 160, 18)
 const FLECHA_IZQ := Rect2(190, 240, 24, 18)
 const FLECHA_DER := Rect2(426, 240, 24, 18)
 
+# ---------------------------------------------------------------- pegatinas y Contrato de la Casa
+const CAJA_CONTRATO := Rect2(436, 282, 196, 16)
+const COLORES_MESA := [Color8(247, 236, 210), Color8(214, 61, 79), Color8(47, 138, 107), Color8(20, 16, 30),
+		Color8(247, 198, 74)]
+const COLOR_CALOR := Color8(240, 129, 60)
+const NOMBRES_DORSO := ["CLÁSICO", "TAPETE", "MEDIANOCHE", "ORO"]
+const FILA_CONTRATO := 21.0
+
+# ---------------------------------------------------------------- cooperativo local
+## Un segundo jugador se une pulsando en OTRO dispositivo: START en otro mando, o Ctrl derecho
+## en el teclado (si el J1 va con mando, el J2 se queda el teclado entero; si no, se lo reparten:
+## J1 WASD y J2 flechas). Cualquier otra tecla o botón de otro dispositivo es el J1 que cambia
+## de mando a teclado o al revés: así nadie se une sin querer.
+## Cada uno elige su personaje; la mesa, el modo y el contrato los elige el J1.
+const COLOR_J2 := Color8(111, 195, 232)
+const TINTE_J2 := Color(0.72, 0.9, 1.3)
+
+var entrada_j1 := Mando.TECLADO
+
 var _ids: Array = []
 var _texturas := {}
 var _indice := 0
@@ -24,6 +43,17 @@ var _mesa := 0
 var _modo := 0  # 0: normal, 1: extremo, 2: imposible, 3: desfile de jefes
 var _t := 0.0
 var _mesa_deseada := 0  # la última que eligió el jugador: al cambiar de personaje se recorta
+
+var _contrato := false  # el panel del contrato está abierto
+var _c_indice := 0
+var _c_firmadas: Array = []
+var _c_items: Array = []
+var _dorsos_tex: Array = []
+var _j2: Dictionary = {}  # {} o {"entrada": de Mando, "indice": su personaje}
+
+# Cooperativo online: el J2 es el invitado, que elige su personaje desde su ordenador.
+var _online := false
+var _nombre_j2 := ""
 
 
 func _ready() -> void:
@@ -165,7 +195,9 @@ func _draw() -> void:
 		_centrado(Juego.fuente_grande, 16, Idioma.t(mesa.nombre).to_upper(), 214, 212, 254, COLOR_ORO)
 		_centrado(Juego.fuente_grande, 16, "<", FLECHA_IZQ.position.x, FLECHA_IZQ.size.x, 254, COLOR_CREMA)
 		_centrado(Juego.fuente_grande, 16, ">", FLECHA_DER.position.x, FLECHA_DER.size.x, 254, COLOR_CREMA)
-	var explicacion: String = Idioma.t("COMO EL EXTREMO, PERO CON DOS RANURAS Y SIN SALAS DE TESORO.") if _modo == 2 else Idioma.t("UN GOLPE Y A CASA. SIN TIENDA. JEFES CON EL TRIPLE DE VIDA.") if _modo == 1 else Idioma.t(mesa.desc)
+	var explicacion: String = (Idioma.t("COMO EL EXTREMO, PERO CON DOS RANURAS Y SIN SALAS DE TESORO.") if _modo == 2
+			else Idioma.t("UN GOLPE Y A CASA. SIN TIENDA. JEFES CON EL TRIPLE DE VIDA.") if _modo == 1
+			else Idioma.t(mesa.desc))
 	if _modo == 3:
 		explicacion = Idioma.t("LOS TRECE JEFES SEGUIDOS. ENTRE UNO Y OTRO, UNA CARTA O UN OBJETO.")
 		var record := Progreso.desfile_record(_ids[_indice])
@@ -177,10 +209,12 @@ func _draw() -> void:
 	var estado := Idioma.t(["NORMAL", "EXTREMO", "IMPOSIBLE", "DESFILE"][_modo])
 	if Mando.activo:
 		estado += "  (%s)" % Mando.nombre_boton(JOY_BUTTON_X)
-	_centrado(Juego.fuente, 8, Idioma.t("MODO: %s") % estado, CAJA_EXTREMO.position.x, CAJA_EXTREMO.size.x, 293, COLOR_CREMA)
+	_centrado(Juego.fuente, 8, Idioma.t("MODO: %s") % estado, CAJA_EXTREMO.position.x, CAJA_EXTREMO.size.x, 293,
+			COLOR_CREMA)
 	var libre := Progreso.personaje_libre(_ids[_indice])
 	draw_rect(CAJA_EMPEZAR, Color8(122, 90, 160) if libre else Color8(42, 31, 61))
-	_centrado(Juego.fuente, 8, Idioma.t("EMPEZAR"), CAJA_EMPEZAR.position.x, CAJA_EMPEZAR.size.x, 315, COLOR_CREMA if libre else COLOR_GRIS)
+	_centrado(Juego.fuente, 8, Idioma.t("EMPEZAR"), CAJA_EMPEZAR.position.x, CAJA_EMPEZAR.size.x, 315,
+			COLOR_CREMA if libre else COLOR_GRIS)
 	draw_rect(CAJA_VOLVER, Color8(42, 31, 61))
 	_centrado(Juego.fuente, 8, Idioma.t("VOLVER"), CAJA_VOLVER.position.x, CAJA_VOLVER.size.x, 339, COLOR_CREMA)
 	_dibujar_caja_contrato()
@@ -212,7 +246,8 @@ func _dibujar_personaje(i: int) -> void:
 		_centrado(Juego.fuente, 8, PersonajesDB.nombre(id).to_upper(), x, ancho, caja.position.y + 72, COLOR_ORO)
 		draw_multiline_string(Juego.fuente, Vector2(x, caja.position.y + 86), PersonajesDB.descripcion(id),
 				HORIZONTAL_ALIGNMENT_CENTER, ancho, 8, 5, COLOR_CREMA)
-		_centrado(Juego.fuente, 8, Idioma.t("VIDA %d  ORO %d") % [int(datos.vida), int(datos.oro)], x, ancho, caja.position.y + 144, COLOR_GRIS)
+		_centrado(Juego.fuente, 8, Idioma.t("VIDA %d  ORO %d") % [int(datos.vida), int(datos.oro)], x, ancho,
+				caja.position.y + 144, COLOR_GRIS)
 		var nombres: Array = datos.cartas.map(func(c): return CartasDB.nombre(c))
 		draw_multiline_string(Juego.fuente, Vector2(x, caja.position.y + 158), ", ".join(nombres),
 				HORIZONTAL_ALIGNMENT_CENTER, ancho, 8, 3, COLOR_GRIS)
@@ -221,20 +256,6 @@ func _dibujar_personaje(i: int) -> void:
 		draw_multiline_string(Juego.fuente, Vector2(x, caja.position.y + 88), Idioma.t(datos.requisito),
 				HORIZONTAL_ALIGNMENT_CENTER, ancho, 8, 5, COLOR_CREMA)
 		_dibujar_requisito(id, x, ancho, caja.position.y + 150)
-
-
-# ---------------------------------------------------------------- pegatinas y Contrato de la Casa
-const CAJA_CONTRATO := Rect2(436, 282, 196, 16)
-const COLORES_MESA := [Color8(247, 236, 210), Color8(214, 61, 79), Color8(47, 138, 107), Color8(20, 16, 30), Color8(247, 198, 74)]
-const COLOR_CALOR := Color8(240, 129, 60)
-const NOMBRES_DORSO := ["CLÁSICO", "TAPETE", "MEDIANOCHE", "ORO"]
-const FILA_CONTRATO := 21.0
-
-var _contrato := false  # el panel del contrato está abierto
-var _c_indice := 0
-var _c_firmadas: Array = []
-var _c_items: Array = []
-var _dorsos_tex: Array = []
 
 
 ## En la esquina del retrato, una ficha del color de la mesa más alta ganada con él; en la
@@ -247,12 +268,14 @@ func _dibujar_pegatina(caja: Rect2, id: String) -> void:
 		draw_circle(c, 6.0, COLOR_GRIS if ganada == 3 else COLOR_FONDO)
 		draw_circle(c, 5.0, color)
 		for k in 4:  # las muescas del canto de la ficha
-			draw_rect(Rect2(c + Vector2.from_angle(k * PI * 0.5) * 4.0 - Vector2(0.5, 0.5), Vector2(1, 1)), COLOR_CREMA if ganada != 0 else COLOR_GRIS)
+			draw_rect(Rect2(c + Vector2.from_angle(k * PI * 0.5) * 4.0 - Vector2(0.5, 0.5), Vector2(1, 1)),
+					COLOR_CREMA if ganada != 0 else COLOR_GRIS)
 		draw_circle(c, 2.0, color.darkened(0.3) if ganada != 3 else COLOR_GRIS)
 	var record := Progreso.calor_record(id)
 	if record > 0:
 		Hud.dibujar_llama(self, caja.position + Vector2(8, 14))
-		draw_string(Juego.fuente, caja.position + Vector2(13, 14), str(record), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_CALOR)
+		draw_string(Juego.fuente, caja.position + Vector2(13, 14), str(record), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+				COLOR_CALOR)
 
 
 func _puede_contrato() -> bool:
@@ -310,7 +333,8 @@ func _activar_contrato(item: String, sentido: int) -> void:
 		"listo":
 			_cerrar_contrato()
 		"dorso":
-			Progreso.dorso = wrapi(clampi(Progreso.dorso, 0, Progreso.dorsos_libres() - 1) + sentido, 0, Progreso.dorsos_libres())
+			Progreso.dorso = wrapi(clampi(Progreso.dorso, 0, Progreso.dorsos_libres() - 1) + sentido, 0,
+					Progreso.dorsos_libres())
 			Sonido.tocar("mover")
 		"traje":
 			if not Progreso.traje_libre(id):
@@ -374,7 +398,9 @@ func _dibujar_contrato() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), COLOR_FONDO)
 	_centrado(Juego.fuente_grande, 16, Idioma.t("CONTRATO DE LA CASA"), 0, 640, 24, COLOR_CALOR)
 	var calor := PersonajesDB.calor_de(_c_firmadas)
-	_centrado(Juego.fuente, 8, Idioma.t("%s   CALOR: %d   RÉCORD: %d") % [PersonajesDB.nombre(id).to_upper(), calor, Progreso.calor_record(id)],
+	_centrado(Juego.fuente, 8,
+			Idioma.t("%s   CALOR: %d   RÉCORD: %d")
+			% [PersonajesDB.nombre(id).to_upper(), calor, Progreso.calor_record(id)],
 			0, 640, 38, COLOR_CREMA)
 	var claves: Array = PersonajesDB.CLAUSULAS.keys()
 	for i in _c_items.size():
@@ -385,11 +411,15 @@ func _dibujar_contrato() -> void:
 		if i < claves.size():
 			_dibujar_clausula(caja, claves[i])
 	var n := claves.size()
-	_centrado(Juego.fuente, 8, Idioma.t("PREMIOS: DORSOS NUEVOS CON CALOR %d, %d Y %d. TRAJE DE GALA CON CALOR %d.") % (Progreso.UMBRALES_DORSO + [Progreso.UMBRAL_TRAJE]),
+	_centrado(Juego.fuente, 8,
+			Idioma.t("PREMIOS: DORSOS NUEVOS CON CALOR %d, %d Y %d. TRAJE DE GALA CON CALOR %d.")
+			% (Progreso.UMBRALES_DORSO + [Progreso.UMBRAL_TRAJE]),
 			0, 640, 230, COLOR_GRIS)
 	var dorso := clampi(Progreso.dorso, 0, Progreso.dorsos_libres() - 1)
 	var caja_dorso := _caja_item(n)
-	_centrado(Juego.fuente, 8, "<  " + Idioma.t("DORSO: %s (%d DE %d)") % [Idioma.t(NOMBRES_DORSO[dorso]), Progreso.dorsos_libres(), NOMBRES_DORSO.size()] + "  >",
+	_centrado(Juego.fuente, 8,
+			"<  " + Idioma.t("DORSO: %s (%d DE %d)")
+			% [Idioma.t(NOMBRES_DORSO[dorso]), Progreso.dorsos_libres(), NOMBRES_DORSO.size()] + "  >",
 			caja_dorso.position.x, caja_dorso.size.x, caja_dorso.position.y + 11, COLOR_CREMA)
 	draw_texture(_dorsos_tex[dorso], caja_dorso.position + Vector2(-24, -3))
 	var caja_traje := _caja_item(n + 1)
@@ -398,9 +428,11 @@ func _dibujar_contrato() -> void:
 		texto_traje = Idioma.t("TRAJE DE GALA: GANA CON CALOR %d") % Progreso.UMBRAL_TRAJE
 	_centrado(Juego.fuente, 8, texto_traje, caja_traje.position.x, caja_traje.size.x, caja_traje.position.y + 11,
 			COLOR_CREMA if Progreso.traje_libre(id) else COLOR_GRIS)
-	draw_texture_rect_region(_texturas[id], Rect2(caja_traje.position + Vector2(-24, 0), Vector2(16, 16)), Rect2(0, 0, 16, 16))
+	draw_texture_rect_region(_texturas[id], Rect2(caja_traje.position + Vector2(-24, 0), Vector2(16, 16)),
+			Rect2(0, 0, 16, 16))
 	var caja_listo := _caja_item(n + 2)
-	_centrado(Juego.fuente, 8, Idioma.t("FIRMAR"), caja_listo.position.x, caja_listo.size.x, caja_listo.position.y + 12, COLOR_CREMA)
+	_centrado(Juego.fuente, 8, Idioma.t("FIRMAR"), caja_listo.position.x, caja_listo.size.x, caja_listo.position.y + 12,
+			COLOR_CREMA)
 	var ayuda: String
 	if Mando.activo:
 		ayuda = Idioma.t("%s: MARCAR   %s: FIRMAR Y VOLVER") % [Mando.nombre("aceptar"), Mando.nombre("volver")]
@@ -409,7 +441,8 @@ func _dibujar_contrato() -> void:
 	else:
 		ayuda = Idioma.t("ENTER: MARCAR   ESC: FIRMAR Y VOLVER")
 	_centrado(Juego.fuente, 8, ayuda, 0, 640, 314, COLOR_GRIS)
-	_centrado(Juego.fuente, 8, Idioma.t("NO VALE EN EL RETO DIARIO, EL EXTREMO NI EL IMPOSIBLE."), 0, 640, 328, COLOR_GRIS)
+	_centrado(Juego.fuente, 8, Idioma.t("NO VALE EN EL RETO DIARIO, EL EXTREMO NI EL IMPOSIBLE."), 0, 640, 328,
+			COLOR_GRIS)
 
 
 func _dibujar_clausula(caja: Rect2, clave: String) -> void:
@@ -420,8 +453,10 @@ func _dibujar_clausula(caja: Rect2, clave: String) -> void:
 	draw_rect(casilla, COLOR_CALOR if firmada else COLOR_GRIS, false, 1.0)
 	if firmada:
 		draw_rect(casilla.grow(-2.0), COLOR_CALOR)
-	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t(datos.nombre), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO if firmada else COLOR_CREMA)
-	draw_string(Juego.fuente, caja.position + Vector2(22, 17), Idioma.t(datos.desc), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t(datos.nombre), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_ORO if firmada else COLOR_CREMA)
+	draw_string(Juego.fuente, caja.position + Vector2(22, 17), Idioma.t(datos.desc), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_GRIS)
 	for k in int(datos.calor):
 		Hud.dibujar_llama(self, caja.end - Vector2(10.0 + k * 9.0, 6.0))
 
@@ -431,26 +466,9 @@ func _dibujar_requisito(id: String, x: float, ancho: float, y: float) -> void:
 	var p := Progreso.progreso_personaje(id)
 	var barra := Rect2(x + 6, y, ancho - 12, 5)
 	draw_rect(barra, Color8(20, 16, 30))
-	draw_rect(Rect2(barra.position, Vector2(barra.size.x * clampf(float(p.x) / maxi(p.y, 1), 0.0, 1.0), barra.size.y)), COLOR_ORO)
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * clampf(float(p.x) / maxi(p.y, 1), 0.0, 1.0), barra.size.y)),
+			COLOR_ORO)
 	_centrado(Juego.fuente, 8, "%d/%d" % [p.x, p.y], x, ancho, y + 16, COLOR_GRIS)
-
-
-# ---------------------------------------------------------------- cooperativo local
-## Un segundo jugador se une pulsando en OTRO dispositivo: START en otro mando, o Ctrl derecho
-## en el teclado (si el J1 va con mando, el J2 se queda el teclado entero; si no, se lo reparten:
-## J1 WASD y J2 flechas). Cualquier otra tecla o botón de otro dispositivo es el J1 que cambia
-## de mando a teclado o al revés: así nadie se une sin querer.
-## Cada uno elige su personaje; la mesa, el modo y el contrato los elige el J1.
-const COLOR_J2 := Color8(111, 195, 232)
-const TINTE_J2 := Color(0.72, 0.9, 1.3)
-
-var entrada_j1 := Mando.TECLADO
-var _j2: Dictionary = {}  # {} o {"entrada": de Mando, "indice": su personaje}
-
-
-# Cooperativo online: el J2 es el invitado, que elige su personaje desde su ordenador.
-var _online := false
-var _nombre_j2 := ""
 
 
 ## La selección para el anfitrión de una sala online. "sigue": ya estaba abierta y solo
@@ -593,9 +611,12 @@ func _mirar_union(evento: InputEvent) -> bool:
 func _dibujar_coop() -> void:
 	if _online:
 		var quien := _nombre_j2 if _nombre_j2 != "" else Idioma.t("J2")
-		_centrado(Juego.fuente, 8, "%s: %s  (%s)" % [quien, PersonajesDB.nombre(_ids[int(_j2.indice)]).to_upper(), Idioma.t("ONLINE")], 0, 640, 10, COLOR_J2)
+		_centrado(Juego.fuente, 8,
+				"%s: %s  (%s)" % [quien, PersonajesDB.nombre(_ids[int(_j2.indice)]).to_upper(), Idioma.t("ONLINE")], 0,
+				640, 10, COLOR_J2)
 		var c := _caja(int(_j2.indice))
-		draw_string(Juego.fuente, c.position + Vector2(3, 18 if c == _caja(_indice) else 9), Idioma.t("J2"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_J2)
+		draw_string(Juego.fuente, c.position + Vector2(3, 18 if c == _caja(_indice) else 9), Idioma.t("J2"),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_J2)
 		return
 	if not hay_coop():
 		return
@@ -617,6 +638,8 @@ func _dibujar_coop() -> void:
 	var c1 := _caja(_indice)
 	var c2 := _caja(int(_j2.indice))
 	draw_string(Juego.fuente, c1.position + Vector2(3, 9), Idioma.t("J1"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
-	draw_string(Juego.fuente, c2.position + Vector2(3, 18 if c1 == c2 else 9), Idioma.t("J2"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_J2)
+	draw_string(Juego.fuente, c2.position + Vector2(3, 18 if c1 == c2 else 9), Idioma.t("J2"),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_J2)
 	if e2 == Mando.TECLADO_DER:
-		_centrado(Juego.fuente, 8, Idioma.t("J1: WASD, ESPACIO, Q, E   J2: FLECHAS, INTRO, MAYÚS DCHA., FIN"), 0, 640, 236, COLOR_GRIS)
+		_centrado(Juego.fuente, 8, Idioma.t("J1: WASD, ESPACIO, Q, E   J2: FLECHAS, INTRO, MAYÚS DCHA., FIN"), 0, 640,
+				236, COLOR_GRIS)

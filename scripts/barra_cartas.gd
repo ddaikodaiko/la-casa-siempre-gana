@@ -13,59 +13,6 @@ const ORIGEN := Vector2(6, 6)
 const ANCHO_RANURA_COMPACTA := 34
 const ORIGEN_COMPACTA := Vector2(4, 6)
 
-var en_combate := false
-var modo_sustituir := false
-var info_externa: Dictionary = {}  # lo que señalas fuera de la fila: objetos, artículos
-var modo_cartas := false  # ordenando la fila con el mando
-
-var _cartas_tex := {}
-var _hueco_tex: Texture2D = load("res://assets/cartas/_hueco.png")
-var _cerrada_tex: Texture2D = load("res://assets/cartas/_cerrada.png")
-var _rebote: Array = []
-var _sin_efecto: Array = []
-var _mult_ahora: Array = []  # lo que multiplica ahora mismo cada carta ("x1.75"), o "" si no multiplica
-var _mult_cambio: Array = []  # 1 justo cuando su multiplicador cambia; se apaga solo
-var _arrastrando := -1
-var _destino := -1
-var _raton := Vector2.ZERO
-var _sobre := -1
-var _total_visible := 0.0
-var _total_pulso := 0.0
-var _etiqueta := ""
-var _etiqueta_t := 0.0
-var _etiqueta_color := Color.WHITE
-var _anim_activa := false
-var _paso_n := 0
-var _refresco_t := 0.0
-var _etiqueta_dur := 0.45
-var _t := 0.0
-var _cursor := 0  # la ranura señalada con el mando (modo cartas y fila llena)
-## Cooperativo: ¿es este evento del que tiene el panel abierto? (lo pone main; sin él, de todos).
-## La fila lee el mando antes que main, así que mira ella misma de quién es lo que llega.
-var es_del_dueno: Callable
-var _disp_cartas := -1  # en cooperativo, el mando que está ordenando (-1: cualquiera)
-var _con_teclas := false  # qué carta cambiar se está eligiendo con el teclado (cooperativo)
-## De quién es esta fila: 0 (J1) o 1 (J2). Cooperativo: main crea una segunda barra con 1.
-var indice := 0
-## Cooperativo: ¿este evento de mando es de quien maneja esta fila? Sin él, de cualquiera.
-var acepta_mando: Callable
-## La segunda fila de cooperativo va callada: los sonidos los hace una sola.
-var con_sonido := true
-## Media barra (320 de ancho; a la izquierda el J1, a la derecha el J2): cooperativo.
-var compacta := false:
-	set(v):
-		compacta = v
-		_origen = ORIGEN_COMPACTA if v else ORIGEN
-		_ancho = ANCHO_RANURA_COMPACTA if v else ANCHO_RANURA
-		position = Vector2(320 * indice if v else 0, 304)
-		size = Vector2(320 if v else 640, 56)
-		queue_redraw()
-## Quién ordena ahora mismo (para que dos barras no entren a la vez en el modo cartas).
-static var _ordenando: BarraCartas = null
-
-var _origen := ORIGEN
-var _ancho := ANCHO_RANURA
-
 const COLOR_FONDO := Color8(20, 16, 30)
 const COLOR_CREMA := Color8(247, 236, 210)
 const COLOR_ORO := Color8(247, 198, 74)
@@ -90,7 +37,61 @@ const DESGLOSE_MIN := 0.6
 const RECORD_SONIDO := 2.0
 const POP_SEG := 0.35
 
+## Quién ordena ahora mismo (para que dos barras no entren a la vez en el modo cartas).
+static var _ordenando: BarraCartas = null
+
+var en_combate := false
+var modo_sustituir := false
+var info_externa: Dictionary = {}  # lo que señalas fuera de la fila: objetos, artículos
+var modo_cartas := false  # ordenando la fila con el mando
+## Cooperativo: ¿es este evento del que tiene el panel abierto? (lo pone main; sin él, de todos).
+## La fila lee el mando antes que main, así que mira ella misma de quién es lo que llega.
+var es_del_dueno: Callable
+## De quién es esta fila: 0 (J1) o 1 (J2). Cooperativo: main crea una segunda barra con 1.
+var indice := 0
+## Cooperativo: ¿este evento de mando es de quien maneja esta fila? Sin él, de cualquiera.
+var acepta_mando: Callable
+## La segunda fila de cooperativo va callada: los sonidos los hace una sola.
+var con_sonido := true
+## Media barra (320 de ancho; a la izquierda el J1, a la derecha el J2): cooperativo.
+var compacta := false:
+	set(v):
+		compacta = v
+		_origen = ORIGEN_COMPACTA if v else ORIGEN
+		_ancho = ANCHO_RANURA_COMPACTA if v else ANCHO_RANURA
+		position = Vector2(320 * indice if v else 0, 304)
+		size = Vector2(320 if v else 640, 56)
+		queue_redraw()
+
 var desgloses := 0  # cuántos ciclos se han desglosado (lo miran las pruebas)
+
+var _cartas_tex := {}
+var _hueco_tex: Texture2D = load("res://assets/cartas/_hueco.png")
+var _cerrada_tex: Texture2D = load("res://assets/cartas/_cerrada.png")
+var _rebote: Array = []
+var _sin_efecto: Array = []
+var _mult_ahora: Array = []  # lo que multiplica ahora mismo cada carta ("x1.75"), o "" si no multiplica
+var _mult_cambio: Array = []  # 1 justo cuando su multiplicador cambia; se apaga solo
+var _arrastrando := -1
+var _destino := -1
+var _raton := Vector2.ZERO
+var _sobre := -1
+var _total_visible := 0.0
+var _total_pulso := 0.0
+var _etiqueta := ""
+var _etiqueta_t := 0.0
+var _etiqueta_color := Color.WHITE
+var _anim_activa := false
+var _paso_n := 0
+var _refresco_t := 0.0
+var _etiqueta_dur := 0.45
+var _t := 0.0
+var _cursor := 0  # la ranura señalada con el mando (modo cartas y fila llena)
+var _disp_cartas := -1  # en cooperativo, el mando que está ordenando (-1: cualquiera)
+var _con_teclas := false  # qué carta cambiar se está eligiendo con el teclado (cooperativo)
+
+var _origen := ORIGEN
+var _ancho := ANCHO_RANURA
 var _aporte_texto: Array = []
 var _aporte_t: Array = []
 var _aporte_mult: Array = []
@@ -125,11 +126,6 @@ func _ready() -> void:
 
 func _fila() -> Array:
 	return Juego.cartas_de(indice)
-
-
-## El centro de una ranura, en coordenadas globales (para las pruebas).
-func centro_ranura(r: int) -> Vector2:
-	return global_position + _origen + Vector2(r * _ancho + 16.0, ALTO_CARTA * 0.5)
 
 
 func _notification(que: int) -> void:
@@ -313,7 +309,8 @@ func _input(evento: InputEvent) -> void:
 		if _disp_cartas < 0 or evento.device == _disp_cartas:
 			_mando_cartas(evento)
 	elif Mando.accion(evento) == "cartas" and not get_tree().paused:  # en los menús, Select es "volver"
-		if puede_ordenar() and (_ordenando == null or not is_instance_valid(_ordenando) or not _ordenando.modo_cartas or _ordenando == self):
+		if puede_ordenar() and (_ordenando == null or not is_instance_valid(_ordenando) or not _ordenando.modo_cartas
+				or _ordenando == self):
 			entrar_modo_cartas(evento.device if Juego.coop else -1)
 		else:
 			_tocar("perder")
@@ -322,7 +319,8 @@ func _input(evento: InputEvent) -> void:
 
 ## Ni en plena pelea ni con una carta cogida con el ratón (en cooperativo, la del otro).
 func puede_ordenar() -> bool:
-	return not en_combate and not modo_sustituir and not get_tree().paused and not _fila().is_empty() and _arrastrando == -1
+	return (not en_combate and not modo_sustituir and not get_tree().paused and not _fila().is_empty()
+			and _arrastrando == -1)
 
 
 ## "disp": en cooperativo, el mando que ordena (los demás no tocan la fila ni se quedan quietos).
@@ -532,7 +530,8 @@ func _dibujar_multiplicador(ranura: int, carta: Rect2) -> void:
 	if cambio > 0.0:
 		color = color.lerp(COLOR_CREMA, cambio)
 	var ancho: float = Juego.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var placa := Rect2(carta.position.x + 16.0 - roundf(ancho * 0.5) - 2.0, carta.position.y + 34.0 - roundf(cambio * 2.0), ancho + 4.0, 10.0)
+	var placa := Rect2(carta.position.x + 16.0 - roundf(ancho * 0.5) - 2.0,
+			carta.position.y + 34.0 - roundf(cambio * 2.0), ancho + 4.0, 10.0)
 	draw_rect(placa.grow(1.0), color if cambio > 0.3 else COLOR_MARCO)
 	draw_rect(placa, COLOR_FONDO)
 	draw_string(Juego.fuente, placa.position + Vector2(2.0, 8.0), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
@@ -554,7 +553,8 @@ func _dibujar_aporte(ranura: int) -> void:
 	draw_set_transform(centro, 0.0, Vector2(escala, escala))
 	draw_rect(placa.grow(1.0), Color(COLOR_FONDO, alfa))
 	draw_rect(placa, Color(COLOR_ROJO if _aporte_mult[ranura] else COLOR_SUMA, alfa))
-	draw_string(Juego.fuente, Vector2(placa.position.x + 2.0, 3.0), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(COLOR_CREMA, alfa))
+	draw_string(Juego.fuente, Vector2(placa.position.x + 2.0, 3.0), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			Color(COLOR_CREMA, alfa))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -571,7 +571,8 @@ func _dibujar_disparo(carta: Rect2, rebote: float) -> void:
 		var y := carta.position.y - 3.0 - sube - (2.0 if k % 2 == 0 else 0.0)
 		draw_rect(Rect2(x, y, 1, 2), Color(COLOR_ORO if k % 2 == 0 else COLOR_CREMA, rebote))
 	var c := Vector2(carta.get_center().x, _origen.y + ALTO_CARTA + 3.0).round()
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(3, 1), c + Vector2(-3, 1)]), Color(COLOR_ORO, rebote))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(3, 1), c + Vector2(-3, 1)]),
+			Color(COLOR_ORO, rebote))
 
 
 ## La raya de arriba de la fila se calienta con la Fiebre y arde desatada.
@@ -591,7 +592,8 @@ func _dibujar_cursor() -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-3, -3), c + Vector2(3, -3), c + Vector2(0, 0)]), COLOR_ORO)
 	if not modo_cartas:
 		return
-	var ayuda := Idioma.t("CRUCETA: ELEGIR   %s: COGER Y SOLTAR   %s: SALIR") % [Mando.nombre("aceptar"), Mando.nombre("volver")]
+	var ayuda := (Idioma.t("CRUCETA: ELEGIR   %s: COGER Y SOLTAR   %s: SALIR")
+			% [Mando.nombre("aceptar"), Mando.nombre("volver")])
 	var ancho: float = Juego.fuente.get_string_size(ayuda, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	draw_rect(Rect2(2, -15, ancho + 8, 11), Color(COLOR_FONDO, 0.85))
 	draw_string(Juego.fuente, Vector2(6, -7), ayuda, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
@@ -624,7 +626,8 @@ func _dibujar_combo() -> void:
 		if _pop_record:
 			color = COLOR_ORO
 			if not compacta:
-				draw_string(fuente, Vector2(x + 76.0, 15), Idioma.t("¡RÉCORD!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
+				draw_string(fuente, Vector2(x + 76.0, 15), Idioma.t("¡RÉCORD!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+						COLOR_ORO)
 		draw_set_transform(Vector2(x, 42.0), 0.0, Vector2(escala, escala))
 		draw_string(Juego.fuente_grande, Vector2(0.0, y - 42.0), numero, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
 		draw_set_transform(Vector2.ZERO)
@@ -652,8 +655,10 @@ func _dibujar_info() -> void:
 	var x := 412.0
 	var ancho := 222.0
 	if modo_sustituir:
-		var aviso_fila := "FILA LLENA. TOCA LA CARTA QUE QUIERAS CAMBIAR O TOCA AQUÍ PARA CANCELAR." if Juego.tactil else "FILA LLENA. HAZ CLIC EN LA CARTA QUE QUIERAS CAMBIAR. CLIC DERECHO: CANCELAR."
+		var aviso_fila := ("FILA LLENA. TOCA LA CARTA QUE QUIERAS CAMBIAR O TOCA AQUÍ PARA CANCELAR." if Juego.tactil
+				else "FILA LLENA. HAZ CLIC EN LA CARTA QUE QUIERAS CAMBIAR. CLIC DERECHO: CANCELAR.")
 		if Mando.activo:
+			# gdlint: ignore=max-line-length
 			_parrafo(Idioma.t("FILA LLENA. ELIGE CON LA CRUCETA LA CARTA QUE QUIERAS CAMBIAR. %s: CAMBIAR. %s: CANCELAR.") % [
 					Mando.nombre("aceptar"), Mando.nombre("volver")], x, ancho, COLOR_ORO)
 			return
@@ -677,9 +682,11 @@ func _dibujar_info() -> void:
 	elif en_combate:
 		_parrafo(Idioma.t("LAS CARTAS SE COLOCAN CUANDO LA SALA ESTÉ LIMPIA."), x, ancho, COLOR_GRIS)
 	elif Mando.activo:
-		_parrafo(Idioma.t("%s: ORDENAR LAS CARTAS. SE EJECUTAN DE IZQUIERDA A DERECHA.") % Mando.nombre("cartas"), x, ancho, COLOR_GRIS)
+		_parrafo(Idioma.t("%s: ORDENAR LAS CARTAS. SE EJECUTAN DE IZQUIERDA A DERECHA.") % Mando.nombre("cartas"), x,
+				ancho, COLOR_GRIS)
 	else:
-		_parrafo(Idioma.t("ARRASTRA LAS CARTAS PARA CAMBIAR EL ORDEN. SE EJECUTAN DE IZQUIERDA A DERECHA."), x, ancho, COLOR_GRIS)
+		_parrafo(Idioma.t("ARRASTRA LAS CARTAS PARA CAMBIAR EL ORDEN. SE EJECUTAN DE IZQUIERDA A DERECHA."), x, ancho,
+				COLOR_GRIS)
 
 
 func _parrafo(texto: String, x: float, ancho: float, color: Color, y := 15) -> void:
@@ -702,6 +709,7 @@ func _dibujar_info_compacta() -> void:
 	if modo_sustituir:
 		desc = Idioma.t("FILA LLENA. HAZ CLIC EN LA CARTA QUE QUIERAS CAMBIAR. CLIC DERECHO: CANCELAR.")
 		if Mando.activo:
+			# gdlint: ignore=max-line-length
 			desc = Idioma.t("FILA LLENA. ELIGE CON LA CRUCETA LA CARTA QUE QUIERAS CAMBIAR. %s: CAMBIAR. %s: CANCELAR.") % [
 					Mando.nombre("aceptar"), Mando.nombre("volver")]
 		elif Juego.tactil:
@@ -728,4 +736,5 @@ func _dibujar_info_compacta() -> void:
 	if nombre != "":
 		draw_string(fuente, Vector2(4, y), nombre, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, color_nombre)
 		y += 11.0
-	draw_multiline_string(fuente, Vector2(4, y), desc, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, lineas, COLOR_CREMA if nombre != "" else COLOR_ORO)
+	draw_multiline_string(fuente, Vector2(4, y), desc, HORIZONTAL_ALIGNMENT_LEFT, ancho, 8, lineas,
+			COLOR_CREMA if nombre != "" else COLOR_ORO)

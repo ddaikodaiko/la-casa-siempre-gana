@@ -28,6 +28,14 @@ const PORRAZO_DANO := 8.0
 const PORRAZO_POR_PISO := 6.0
 const CENTRO_CUERPO := Vector2(0, 2)  # donde está la caja de choque, respecto al dibujo
 
+# ------------------------------------------------------------ cooperativo
+const COLORES_JUGADOR := [Color8(247, 198, 74), Color8(111, 195, 232)]  # J1 oro, J2 celeste
+const TINTE_J2 := Color(0.72, 0.9, 1.3)  # si los dos llevan el mismo personaje
+const ETIQUETA_SEG := 1.8
+const RADIO_REANIMAR := 24.0  # el aro que marca hasta dónde llega el compañero para levantarlo
+const RESPIRO_LEVANTAR := 1.8
+const REMOTO_SALTO := 70.0  # más lejos que esto no se desliza: aparece allí
+
 # Mucho más ágil (antes 138 y 1700): arranca y frena en seco.
 @export var velocidad := 210.0  # antes 168: se sentía lento
 @export var aceleracion := 4600.0
@@ -39,6 +47,29 @@ var arrastre := Vector2.ZERO  # lo que tira de ti: la Caja Registradora, por eje
 var sala: Sala
 var horda: Horda
 var ataques: Ataques
+## 0 el J1, 1 el J2. Con un solo jugador, 0 y entrada TODO: todo como siempre.
+var indice := 0
+## Lo que le mueve (ver Mando: TODO, TECLADO, TECLADO_IZQ, TECLADO_DER o el número del mando).
+var entrada := Mando.TODO
+## El J1 con mando también usa el teclado si nadie más lo tiene.
+var tambien_teclado := false
+var en_coop := false  # se dibuja su marca de color y su etiqueta
+## Fuera de juego: tumbado, ni se mueve ni dispara ni le pegan. Lo levanta el otro o el final de la sala.
+var caido := false
+var reanimar := 0.0  # de 0 a 1: la barra de reanimación (la lleva main)
+var nombre_online := ""  # cooperativo online: el nombre que sale encima en vez de "J1"/"J2"
+
+# ------------------------------------------------------------ cooperativo online
+## A este jugador lo mueve otro ordenador: aquí solo se pone donde dice y se anima igual.
+var remoto := false
+var remoto_pos := Vector2.ZERO
+var remoto_dir := Vector2.ZERO
+## En el anfitrión, lo que le pasa al muñeco cuenta (roces, atropellos, por los pelos);
+## en el invitado, el muñeco del anfitrión es solo un dibujo.
+var remoto_manda := false
+## Hacia dónde anda ahora mismo (lo que se le cuenta al otro ordenador).
+var direccion_vista := Vector2.ZERO
+var arrastre_visto := Vector2.ZERO
 
 var _invulnerable_t := 0.0
 var _anim_t := 0.0
@@ -53,24 +84,6 @@ var _pelos_hecho := false
 var _rodados := {}  # enemigos ya atropellados en esta voltereta
 var _aterrizaje := 0.0
 var _patada := Vector2.ZERO  # el dibujo retrocede un poco al disparar
-
-# ------------------------------------------------------------ cooperativo
-const COLORES_JUGADOR := [Color8(247, 198, 74), Color8(111, 195, 232)]  # J1 oro, J2 celeste
-const TINTE_J2 := Color(0.72, 0.9, 1.3)  # si los dos llevan el mismo personaje
-const ETIQUETA_SEG := 1.8
-const RADIO_REANIMAR := 24.0  # el aro que marca hasta dónde llega el compañero para levantarlo
-const RESPIRO_LEVANTAR := 1.8
-## 0 el J1, 1 el J2. Con un solo jugador, 0 y entrada TODO: todo como siempre.
-var indice := 0
-## Lo que le mueve (ver Mando: TODO, TECLADO, TECLADO_IZQ, TECLADO_DER o el número del mando).
-var entrada := Mando.TODO
-## El J1 con mando también usa el teclado si nadie más lo tiene.
-var tambien_teclado := false
-var en_coop := false  # se dibuja su marca de color y su etiqueta
-## Fuera de juego: tumbado, ni se mueve ni dispara ni le pegan. Lo levanta el otro o el final de la sala.
-var caido := false
-var reanimar := 0.0  # de 0 a 1: la barra de reanimación (la lleva main)
-var nombre_online := ""  # cooperativo online: el nombre que sale encima en vez de "J1"/"J2"
 var _etiqueta_t := 0.0
 var _tinte := Color.WHITE
 
@@ -99,7 +112,8 @@ func _physics_process(delta: float) -> void:
 	if rodando():
 		_rodar(delta)
 	else:
-		var tope := velocidad * (1.0 + Juego.stat("velocidad", indice)) * Juego.factor_velocidad(indice if en_coop else -1)
+		var tope := velocidad * (1.0 + Juego.stat("velocidad", indice)) * Juego.factor_velocidad(indice if en_coop
+				else -1)
 		if Juego.rodo_hace_poco(indice):
 			tope *= 1.0 + Juego.stat("espuelas", indice)
 		velocity = velocity.move_toward(direccion * tope, aceleracion * delta)
@@ -161,7 +175,8 @@ func recibir_golpe(cantidad := 1, causa: Dictionary = {}) -> void:
 	# En el modo infinito, cada cuatro pisos extra los golpes quitan un corazón más.
 	# Hardcore: desde el piso 3 cada golpe se lleva un corazón entero.
 	Juego.ultima_causa = causa.duplicate()
-	Juego.herir(cantidad + Juego.pisos_extra() / 4 + (1 if Juego.piso >= GOLPE_DOBLE_PISO and Juego.stat("chaleco", indice) <= 0.0 else 0), indice)
+	Juego.herir(cantidad + Juego.pisos_extra() / 4
+			+ (1 if Juego.piso >= GOLPE_DOBLE_PISO and Juego.stat("chaleco", indice) <= 0.0 else 0), indice)
 	# El Espejo de Mano: el golpe te lo llevas, pero la sala se queda sin balas.
 	if Juego.stat("espejo", indice) > 0.0 and ataques != null:
 		ataques.borrar_balas_enemigas()
@@ -181,7 +196,7 @@ func aplicar_personaje() -> void:
 	_sprite.modulate = _tinte
 
 
-func teñir(color: Color) -> void:
+func tintar(color: Color) -> void:
 	_sprite.modulate = color * _tinte
 
 
@@ -219,7 +234,9 @@ func _rodar(delta: float) -> void:
 	_rodar_t -= delta
 	var avance := 1.0 - _rodar_t / VOLTERETA_SEG
 	# Sale disparado y frena al final: así se nota el impulso.
-	velocity = _rodar_dir * VOLTERETA_VEL * lerpf(1.2, 0.65, avance) * (1.0 + Juego.stat("velocidad", indice) * 0.5) * (Juego.DESATADO_VELOCIDAD if Juego.desatado else 1.0)
+	velocity = _rodar_dir * VOLTERETA_VEL * lerpf(1.2, 0.65,
+			avance) * (1.0 + Juego.stat("velocidad", indice) * 0.5) * (Juego.DESATADO_VELOCIDAD if Juego.desatado
+			else 1.0)
 	_mirar_pelos()
 	_atropellar()
 	if sala != null:
@@ -233,7 +250,8 @@ func _rodar(delta: float) -> void:
 
 
 func _enfriamiento_tras_rodar() -> float:
-	return VOLTERETA_ENFRIAMIENTO * (1.0 + Juego.stat("voltereta_lenta", indice)) * (1.0 - clampf(Juego.stat("voltereta_rapida", indice), 0.0, 0.8))
+	return VOLTERETA_ENFRIAMIENTO * (1.0 + Juego.stat("voltereta_lenta", indice)) * (1.0
+			- clampf(Juego.stat("voltereta_rapida", indice), 0.0, 0.8))
 
 
 ## El Gorila: al caer de la voltereta, todo lo que tiene cerca se lleva el golpe.
@@ -244,7 +262,8 @@ func _dar_porrazo() -> void:
 	var centro := position + CENTRO_CUERPO
 	for e in horda.en_radio(centro, PORRAZO_RADIO):
 		var d: Vector2 = e.position - centro
-		horda.danar(e, (PORRAZO_DANO + (Juego.piso - 1) * PORRAZO_POR_PISO) * fuerza, d.normalized() * PORRAZO_EMPUJE, Color8(247, 236, 210), indice)
+		horda.danar(e, (PORRAZO_DANO + (Juego.piso - 1) * PORRAZO_POR_PISO) * fuerza, d.normalized() * PORRAZO_EMPUJE,
+				Color8(247, 236, 210), indice)
 		e.aturdir(0.3)
 	porrazo.emit(position)
 
@@ -390,10 +409,14 @@ func _direccion_coop() -> Vector2:
 	if teclado:
 		var izq := entrada != Mando.TECLADO_DER
 		var der := entrada != Mando.TECLADO_IZQ
-		var x := float((der and Input.is_physical_key_pressed(KEY_RIGHT)) or (izq and Input.is_physical_key_pressed(KEY_D))) \
-				- float((der and Input.is_physical_key_pressed(KEY_LEFT)) or (izq and Input.is_physical_key_pressed(KEY_A)))
-		var y := float((der and Input.is_physical_key_pressed(KEY_DOWN)) or (izq and Input.is_physical_key_pressed(KEY_S))) \
-				- float((der and Input.is_physical_key_pressed(KEY_UP)) or (izq and Input.is_physical_key_pressed(KEY_W)))
+		var x := float((der and Input.is_physical_key_pressed(KEY_RIGHT))
+				or (izq and Input.is_physical_key_pressed(KEY_D))) \
+				- float((der and Input.is_physical_key_pressed(KEY_LEFT))
+						or (izq and Input.is_physical_key_pressed(KEY_A)))
+		var y := float((der and Input.is_physical_key_pressed(KEY_DOWN))
+				or (izq and Input.is_physical_key_pressed(KEY_S))) \
+				- float((der and Input.is_physical_key_pressed(KEY_UP))
+						or (izq and Input.is_physical_key_pressed(KEY_W)))
 		direccion = Vector2(x, y).normalized()
 	if direccion == Vector2.ZERO and entrada >= 0 and not Mando.bloquea(entrada):
 		direccion = Mando.direccion(entrada)
@@ -406,32 +429,20 @@ func _direccion_coop() -> Vector2:
 func _pide_voltereta_coop(evento: InputEvent) -> bool:
 	if Mando.es_mando(evento):
 		return evento.device == entrada and Mando.accion(evento) == "voltereta"
-	if not (Mando.es_teclado(entrada) or tambien_teclado) or not Mando.es_de(Mando.TECLADO if tambien_teclado else entrada, evento):
+	if (not (Mando.es_teclado(entrada) or tambien_teclado)
+			or not Mando.es_de(Mando.TECLADO if tambien_teclado else entrada, evento)):
 		return false
 	if evento is InputEventMouseButton:
 		return evento.pressed and evento.button_index == MOUSE_BUTTON_RIGHT and entrada != Mando.TECLADO_DER
 	if not (evento is InputEventKey) or not evento.pressed or evento.echo:
 		return false
 	var k: Key = evento.physical_keycode
+	var pide := k == KEY_SPACE or k == KEY_SHIFT
 	if entrada == Mando.TECLADO_DER:
-		return Mando.J2_VOLTERETA.has(k) or (k == KEY_CTRL and evento.location == KEY_LOCATION_RIGHT)
-	if entrada == Mando.TECLADO_IZQ:
-		return k == KEY_SPACE or (k == KEY_SHIFT and evento.location != KEY_LOCATION_RIGHT)
-	return k == KEY_SPACE or k == KEY_SHIFT
-
-
-# ------------------------------------------------------------ cooperativo online
-## A este jugador lo mueve otro ordenador: aquí solo se pone donde dice y se anima igual.
-var remoto := false
-var remoto_pos := Vector2.ZERO
-var remoto_dir := Vector2.ZERO
-## En el anfitrión, lo que le pasa al muñeco cuenta (roces, atropellos, por los pelos);
-## en el invitado, el muñeco del anfitrión es solo un dibujo.
-var remoto_manda := false
-## Hacia dónde anda ahora mismo (lo que se le cuenta al otro ordenador).
-var direccion_vista := Vector2.ZERO
-var arrastre_visto := Vector2.ZERO
-const REMOTO_SALTO := 70.0  # más lejos que esto no se desliza: aparece allí
+		pide = Mando.J2_VOLTERETA.has(k) or (k == KEY_CTRL and evento.location == KEY_LOCATION_RIGHT)
+	elif entrada == Mando.TECLADO_IZQ:
+		pide = k == KEY_SPACE or (k == KEY_SHIFT and evento.location != KEY_LOCATION_RIGHT)
+	return pide
 
 
 func _mover_remoto(delta: float) -> void:
@@ -552,12 +563,14 @@ func _draw() -> void:
 		# La barra de reanimación: se llena mientras el otro está al lado.
 		var barra := Rect2(-12, -12, 24, 4)
 		draw_rect(barra, Color8(20, 16, 30))
-		draw_rect(Rect2(barra.position + Vector2(1, 1), Vector2(22.0 * clampf(reanimar, 0.0, 1.0), 2)), Color8(108, 207, 148))
+		draw_rect(Rect2(barra.position + Vector2(1, 1), Vector2(22.0 * clampf(reanimar, 0.0, 1.0), 2)),
+				Color8(108, 207, 148))
 	elif _etiqueta_t > 0.0:
 		_texto_centrado(nombre, Vector2(0, -12), Color(color, clampf(_etiqueta_t / 0.4, 0.0, 1.0)))
 
 
 func _texto_centrado(texto: String, p: Vector2, color: Color) -> void:
 	var ancho := Juego.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	draw_string(Juego.fuente, (p - Vector2(ancho * 0.5, 0)).round() + Vector2(1, 1), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(20, 16, 30))
+	draw_string(Juego.fuente, (p - Vector2(ancho * 0.5, 0)).round() + Vector2(1, 1), texto, HORIZONTAL_ALIGNMENT_LEFT,
+			-1, 8, Color8(20, 16, 30))
 	draw_string(Juego.fuente, (p - Vector2(ancho * 0.5, 0)).round(), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)

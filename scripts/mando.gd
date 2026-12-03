@@ -8,6 +8,7 @@ extends RefCounted
 ## Los botones van por POSICIÓN (numeración de SDL, la que usa Godot): JOY_BUTTON_A es el de
 ## abajo (A en Xbox, Cruz en PlayStation, B en Switch), JOY_BUTTON_B el de la derecha, etc.
 
+
 # ------------------------------------------------------------ mapeo de la partida
 const VOLTERETA := [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]
 const ORDAGO := [JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER]
@@ -45,6 +46,19 @@ const UMBRAL_GATILLO := 0.5
 const VIBRAR_GOLPE := [0.35, 0.55, 0.2]  # débil, fuerte, segundos
 const VIBRAR_ORDAGO := [0.5, 0.3, 0.25]
 
+# ------------------------------------------------------------ cooperativo: de quién es cada evento
+# Lo que maneja cada jugador ("entrada"): un mando (su número, 0 o más) o un trozo del teclado.
+const TODO := -10  # un solo jugador: teclado, ratón, cualquier mando y la pantalla táctil
+const TECLADO := -1  # el teclado entero y el ratón
+const TECLADO_IZQ := -2  # teclado compartido, J1: WASD, Espacio, Mayús izq., Q, E (y el ratón)
+const TECLADO_DER := -3  # teclado compartido, J2: flechas, Ctrl dcho./Intro, Mayús dcha., Fin
+const REMOTO := -20  # cooperativo online: lo mueve el otro ordenador, aquí no le llega ningún evento
+## Las teclas de la mitad derecha (J2 con el teclado compartido). Las demás son de la izquierda.
+const TECLAS_DERECHA := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_END,
+	KEY_DELETE, KEY_KP_0, KEY_BACKSPACE, KEY_5, KEY_KP_5]
+const J2_VOLTERETA := [KEY_ENTER, KEY_KP_ENTER]  # y Ctrl derecho
+const J2_INTERACTUAR := [KEY_END, KEY_DELETE, KEY_KP_0]
+
 ## Lo último que se ha tocado es el mando: las ayudas enseñan sus botones.
 static var activo := false
 static var dispositivo := 0
@@ -62,6 +76,7 @@ static var _botones := {}  # Vector2i(dispositivo, botón) -> true mientras est�
 static var _inclinado := {}  # Vector2i(dispositivo, eje) -> -1, 0 o 1 (stick como cruceta, gatillos)
 static var _ultimo: InputEvent
 static var _resultado := {"tecla": KEY_NONE, "accion": ""}
+static var ultimo_vibrado := -1  # el mando de la última vibración (lo miran las pruebas)
 
 
 ## Lo llama main con cada evento. Lo demás también pasa por aquí (y no se procesa dos veces).
@@ -175,15 +190,19 @@ static func nombre_boton(boton: int) -> String:
 	var nombres: Dictionary
 	match familia:
 		"playstation":
-			nombres = {JOY_BUTTON_A: "CRUZ", JOY_BUTTON_B: "CÍRCULO", JOY_BUTTON_X: "CUADRADO", JOY_BUTTON_Y: "TRIÁNGULO",
-				JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_START: "OPTIONS", JOY_BUTTON_BACK: "SHARE"}
+			nombres = {JOY_BUTTON_A: "CRUZ", JOY_BUTTON_B: "CÍRCULO", JOY_BUTTON_X: "CUADRADO",
+					JOY_BUTTON_Y: "TRIÁNGULO",
+				JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_START: "OPTIONS",
+				JOY_BUTTON_BACK: "SHARE"}
 		"nintendo":
 			# Mismas posiciones, otras letras: el de abajo en Switch es la B.
 			nombres = {JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X",
-				JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", JOY_BUTTON_START: "+", JOY_BUTTON_BACK: "-"}
+				JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", JOY_BUTTON_START: "+",
+				JOY_BUTTON_BACK: "-"}
 		_:
 			nombres = {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
-				JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_START: "START", JOY_BUTTON_BACK: "SELECT"}
+				JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_START: "START",
+				JOY_BUTTON_BACK: "SELECT"}
 	return Idioma.t(String(nombres.get(boton, "?")))
 
 
@@ -197,21 +216,6 @@ static func familia_de(nombre_mando: String) -> String:
 		if pista in n:
 			return "nintendo"
 	return "xbox"
-
-
-# ------------------------------------------------------------ cooperativo: de quién es cada evento
-# Lo que maneja cada jugador ("entrada"): un mando (su número, 0 o más) o un trozo del teclado.
-const TODO := -10  # un solo jugador: teclado, ratón, cualquier mando y la pantalla táctil
-const TECLADO := -1  # el teclado entero y el ratón
-const TECLADO_IZQ := -2  # teclado compartido, J1: WASD, Espacio, Mayús izq., Q, E (y el ratón)
-const TECLADO_DER := -3  # teclado compartido, J2: flechas, Ctrl dcho./Intro, Mayús dcha., Fin
-const REMOTO := -20  # cooperativo online: lo mueve el otro ordenador, aquí no le llega ningún evento
-## Las teclas de la mitad derecha (J2 con el teclado compartido). Las demás son de la izquierda.
-const TECLAS_DERECHA := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_END,
-	KEY_DELETE, KEY_KP_0, KEY_BACKSPACE, KEY_5, KEY_KP_5]
-const J2_VOLTERETA := [KEY_ENTER, KEY_KP_ENTER]  # y Ctrl derecho
-const J2_INTERACTUAR := [KEY_END, KEY_DELETE, KEY_KP_0]
-static var ultimo_vibrado := -1  # el mando de la última vibración (lo miran las pruebas)
 
 
 ## La entrada de la que viene un evento: el número del mando, o el trozo de teclado.

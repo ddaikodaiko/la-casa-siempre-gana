@@ -1,3 +1,6 @@
+# gdlint: disable=max-file-lines
+# Excepción de gdlint: el protocolo del cooperativo online entero (anfitrión e invitado) en un sitio.
+# Partirlo es deuda técnica anotada en docs/tecnico/arquitectura.md.
 class_name Pareja
 extends Node
 ## El cooperativo online de punta a punta: qué le cuenta el anfitrión al invitado y qué le
@@ -80,7 +83,8 @@ const ZONA := Rect2(-24, -24, 688, 352)  # donde puede estar un jugador (con mar
 const CAMPOS_JUEGO := ["vida", "vida_max", "oro", "piso", "enemigos_eliminados", "racha", "personaje", "mesa",
 	"extremo", "diario", "imposible", "infinito", "deuda", "orden_jefes", "cartas", "objetos", "stats",
 	"transformaciones", "mejor_combo", "oro_total", "ordagos", "contrato", "coop", "personaje2", "vida2",
-	"vida_max2", "titular", "en_combate", "progreso_sala", "balas_sala", "desatado", "cartas2", "objetos2", "stats2", "oro2",
+	"vida_max2", "titular", "en_combate", "progreso_sala", "balas_sala", "desatado", "cartas2", "objetos2", "stats2",
+	"oro2",
 	"transformaciones2", "deudor", "bote", "bajas_limpias", "desfile", "ronda"]
 
 var red: Red
@@ -485,14 +489,12 @@ func _del_invitado(tipo: int, m: Array) -> void:
 	var j2 = p.jugador2
 	match tipo:
 		I_YO:
-			if m.size() < 5 or not (m[1] is int) or not (m[2] is Vector2) or not (m[3] is Vector2):
-				return
-			if m[1] != n_sala or not _finito(m[2]) or not _finito(m[3]):
-				return
-			j2.remoto_pos = m[2].clamp(ZONA.position, ZONA.end)
-			j2.remoto_dir = m[3].limit_length(1.0)
-			if m[4] is Vector2 and _finito(m[4]):
-				_raton_remoto(m[4], 0, MOUSE_BUTTON_NONE)
+			if (m.size() >= 5 and m[1] is int and m[2] is Vector2 and m[3] is Vector2
+					and m[1] == n_sala and _finito(m[2]) and _finito(m[3])):
+				j2.remoto_pos = m[2].clamp(ZONA.position, ZONA.end)
+				j2.remoto_dir = m[3].limit_length(1.0)
+				if m[4] is Vector2 and _finito(m[4]):
+					_raton_remoto(m[4], 0, MOUSE_BUTTON_NONE)
 		I_RODAR:
 			# Como en local: ni rodando ni antes de que acabe el enfriamiento (con un margen por la red).
 			if m.size() >= 2 and m[1] is Vector2 and _finito(m[1]) and not get_tree().paused \
@@ -501,27 +503,24 @@ func _del_invitado(tipo: int, m: Array) -> void:
 				j2.rodar_remoto(m[1], true)
 				Red.eco = true
 		I_ACCION:
-			if m.size() < 2 or not (m[1] is String) or get_tree().paused:
-				return
-			if m[1] == "interactuar":
-				p._interactuar(j2)
-			elif m[1] == "ordago":
-				p.lanzar_ordago(j2)
+			if m.size() >= 2 and m[1] is String and not get_tree().paused:
+				if m[1] == "interactuar":
+					p._interactuar(j2)
+				elif m[1] == "ordago":
+					p.lanzar_ordago(j2)
 		I_ELEGIR:
-			if m.size() < 2 or not (m[1] is String) or p._dueno_panel != j2 or not p._selector.visible:
-				return
-			if m[1] == "":
-				p._cerrar_selector()
-			elif (p._selector.get("_ids") as Array).has(m[1]):
-				p._al_elegir_carta(m[1])
+			if m.size() >= 2 and m[1] is String and p._dueno_panel == j2 and p._selector.visible:
+				if m[1] == "":
+					p._cerrar_selector()
+				elif (p._selector.get("_ids") as Array).has(m[1]):
+					p._al_elegir_carta(m[1])
 		I_SUSTITUIR:
-			if m.size() < 2 or not (m[1] is int) or p._sustituyendo != 1:
-				return
-			var fila := Juego.cartas_de(1)
-			if m[1] < 0:
-				p._cerrar_selector()
-			elif m[1] < fila.size() and fila[m[1]] != "":
-				p._al_sustituir(m[1])
+			if m.size() >= 2 and m[1] is int and p._sustituyendo == 1:
+				var fila := Juego.cartas_de(1)
+				if m[1] < 0:
+					p._cerrar_selector()
+				elif m[1] < fila.size() and fila[m[1]] != "":
+					p._al_sustituir(m[1])
 		I_TECLA:
 			if m.size() >= 2 and m[1] is int and TECLAS_PANEL.has(m[1]):
 				_tecla_remota(m[1])
@@ -532,13 +531,12 @@ func _del_invitado(tipo: int, m: Array) -> void:
 			if m.size() >= 2 and m[1] is bool:
 				pausa_remota = m[1]
 		I_VOLCAR:
-			if m.size() < 3 or not (m[1] is int) or not (m[2] is Vector2) or m[1] < 0 or m[1] >= p._sala.mesas.size():
-				return
-			var mesa: Mesa = p._sala.mesas[m[1]]
-			if mesa.estado == Mesa.Estado.DE_PIE and mesa.centro.distance_to(j2.position) < 90.0:
-				Red.eco = false  # el polvo y el golpe ya los ha tenido él
-				mesa.volcar(Sala.cardinal(m[2]), p._horda, p._sala.dano_mesas, p._sala.refuerzo_mesas)
-				Red.eco = true
+			if m.size() >= 3 and m[1] is int and m[2] is Vector2 and m[1] >= 0 and m[1] < p._sala.mesas.size():
+				var mesa: Mesa = p._sala.mesas[m[1]]
+				if mesa.estado == Mesa.Estado.DE_PIE and mesa.centro.distance_to(j2.position) < 90.0:
+					Red.eco = false  # el polvo y el golpe ya los ha tenido él
+					mesa.volcar(Sala.cardinal(m[2]), p._horda, p._sala.dano_mesas, p._sala.refuerzo_mesas)
+					Red.eco = true
 		I_COLA:
 			if m.size() >= 2 and m[1] is Array:
 				for ev in m[1]:
@@ -704,7 +702,8 @@ func _del_anfitrion(tipo: int, m: Array) -> void:
 				_empezar_invitado(m[1])
 		A_SALA:
 			if en_partida and m.size() >= 8 and m[1] is int and m[2] is Vector2i and m[3] is Dictionary \
-					and m[4] is Vector2i and m[5] is Vector2 and m[6] is Vector2 and m[7] is int and _sala_valida(m[3], m[2]):
+					and m[4] is Vector2i and m[5] is Vector2 and m[6] is Vector2 and m[7] is int and _sala_valida(m[3],
+							m[2]):
 				n_sala = m[1]
 				espejo.vaciar()
 				_arrastre = Vector2.ZERO
@@ -735,8 +734,8 @@ static func _sala_valida(salas: Dictionary, pos: Vector2i) -> bool:
 		return false
 	for c in salas:
 		var s = salas[c]
-		if not (c is Vector2i) or not (s is Dictionary) or not (s.get("pos") is Vector2i) or not (s.get("tipo") is int) \
-				or not (s.get("semilla") is int):
+		if not (c is Vector2i) or not (s is Dictionary) or not (s.get("pos") is Vector2i) \
+				or not (s.get("tipo") is int) or not (s.get("semilla") is int):
 			return false
 	return true
 
@@ -745,7 +744,8 @@ func _empezar_invitado(datos: Dictionary) -> void:
 	var completo := true
 	for campo in ["azar_seed", "azar_state", "cartas", "stats", "personaje", "personaje2"]:
 		completo = completo and datos.has(campo)
-	if not completo or not PersonajesDB.PERSONAJES.has(datos.personaje) or not PersonajesDB.PERSONAJES.has(datos.personaje2):
+	if (not completo or not PersonajesDB.PERSONAJES.has(datos.personaje)
+			or not PersonajesDB.PERSONAJES.has(datos.personaje2)):
 		return
 	var seguia := en_partida  # un "empezar" con la partida en marcha: vuelta tras un corte
 	if not seguia:
@@ -765,7 +765,8 @@ func _empezar_invitado(datos: Dictionary) -> void:
 func _solo_conocido(datos: Dictionary) -> Dictionary:
 	var d := {"azar_seed": int(datos.azar_seed), "azar_state": int(datos.azar_state)}
 	for campo in Juego.CAMPOS_PARTIDA:
-		if datos.has(campo) and typeof(datos[campo]) == typeof(Juego.get(campo)) and _vale_para_juego(campo, datos[campo]):
+		if (datos.has(campo) and typeof(datos[campo]) == typeof(Juego.get(campo))
+				and _vale_para_juego(campo, datos[campo])):
 			d[campo] = datos[campo]
 	return d
 
@@ -981,7 +982,8 @@ func _aplicar_evento(ev: Variant) -> void:
 				p._rotulo.decir(ev[1])
 		VIBRAR:
 			if ev.size() >= 2 and ev[1] is Array and ev[1].size() >= 3:
-				Mando.vibrar([clampf(float(ev[1][0]), 0.0, 1.0), clampf(float(ev[1][1]), 0.0, 1.0), clampf(float(ev[1][2]), 0.0, 1.0)])
+				Mando.vibrar([clampf(float(ev[1][0]), 0.0, 1.0), clampf(float(ev[1][1]), 0.0, 1.0),
+						clampf(float(ev[1][2]), 0.0, 1.0)])
 		CICLO:
 			if ev.size() >= 3 and ev[1] is Dictionary and ev[1].has("pasos") and ev[2] == p._barra.indice:
 				p._motor.ciclo_empezado.emit(ev[1])
@@ -1027,7 +1029,8 @@ func _contarlo_todo() -> void:
 	_empezar_a_contar()
 	n_sala += 1
 	p.jugador2.remoto_pos = p.jugador2.position
-	red.enviar([A_SALA, n_sala, p.actual.pos, p.salas, Vector2i.ZERO, p.jugador.position, p.jugador2.position, Juego.piso])
+	red.enviar([A_SALA, n_sala, p.actual.pos, p.salas, Vector2i.ZERO, p.jugador.position, p.jugador2.position,
+			Juego.piso])
 	if p._pantalla.visible:
 		red.enviar([A_FIN, _gano])
 

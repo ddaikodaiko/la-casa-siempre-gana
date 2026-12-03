@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Enemigos raros y élites: probabilidades, modificadores, botín, logros y determinismo.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_rangos.gd
 
@@ -7,18 +7,6 @@ const RARO := 1
 const ELITE := 2
 const CORAZON := 1  # Recogible.Clase
 const CARTA := 2
-
-var _fallos := 0
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -345,5 +333,4 @@ func _correr() -> void:
 	print("  fotograma medio con 70 enemigos (23 con rango): %.2f ms" % ms)
 	_ok(ms < 16.0, "la horda con rangos cabe de sobra en un fotograma")
 
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

@@ -290,7 +290,8 @@ func _abrir_caja() -> void:
 # ---------------------------------------------------------------- barra
 func _menu_barra() -> void:
 	_ir_a(Fase.MENU, Idioma.t("¿QUÉ TE PONGO?"))
-	_boton(Idioma.t("COPA DE LA CASA (8): CURA UN CORAZÓN"), _copa, Juego.oro_de() >= 8 and Juego.vida_titular() < Juego.vida_max_titular() and _usos < 2)
+	_boton(Idioma.t("COPA DE LA CASA (8): CURA UN CORAZÓN"), _copa,
+			Juego.oro_de() >= 8 and Juego.vida_titular() < Juego.vida_max_titular() and _usos < 2)
 	_boton(Idioma.t("CHUPITO MISTERIOSO (5)"), _chupito, Juego.oro_de() >= 5 and _usos < 2)
 	_salir()
 
@@ -348,7 +349,9 @@ func _process(delta: float) -> void:
 			if _mezclas > 0:
 				_siguiente_cruce()
 			else:
-				_ir_a(Fase.ELEGIR, Idioma.t("¿DÓNDE ESTÁ? ELIGE UNA COPA.") if Mando.activo else Idioma.t("¿DÓNDE ESTÁ? HAZ CLIC EN UNA COPA."))
+				_ir_a(Fase.ELEGIR,
+						Idioma.t("¿DÓNDE ESTÁ? ELIGE UNA COPA.") if Mando.activo
+						else Idioma.t("¿DÓNDE ESTÁ? HAZ CLIC EN UNA COPA."))
 				if Mando.activo:
 					_copa_mando = 1
 		Fase.LANZANDO:
@@ -424,7 +427,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 	match tecla:
 		KEY_UP, KEY_DOWN:
 			var k := activos.find(_sobre)
-			k = (0 if tecla == KEY_DOWN else activos.size() - 1) if k == -1 else wrapi(k + (1 if tecla == KEY_DOWN else -1), 0, activos.size())
+			k = ((0 if tecla == KEY_DOWN else activos.size() - 1) if k == -1
+					else wrapi(k + (1 if tecla == KEY_DOWN else -1), 0, activos.size()))
 			_sobre = activos[k]
 			Sonido.tocar("mover")
 		KEY_ESCAPE:
@@ -485,7 +489,8 @@ func _dibujar_trileros() -> void:
 	for i in 3:
 		var subir := -26.0 if i == _revelar or (_fase == Fase.RESULTADO and i == _bola) else 0.0
 		var y := 124.0 + subir + _y_arco(i)
-		var resaltar := _fase == Fase.ELEGIR and (_caja_copa(i).has_point(get_local_mouse_position()) or int(_copas[i]) == _copa_mando)
+		var resaltar := (_fase == Fase.ELEGIR
+				and (_caja_copa(i).has_point(get_local_mouse_position()) or int(_copas[i]) == _copa_mando))
 		draw_texture(_tex_copa, Vector2(_x_copa(i) - 16.0, y), Color(1.25, 1.25, 1.25) if resaltar else Color.WHITE)
 
 

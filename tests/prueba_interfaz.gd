@@ -1,12 +1,8 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Arrastra una carta con eventos de ratón y cruza una puerta andando.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_interfaz.gd
 
 const TECLAS := {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _boton(barra, p: Vector2, pulsado: bool) -> void:
@@ -72,4 +68,5 @@ func _correr() -> void:
 		ok_puertas = ok_puertas and cruzo
 		break
 	print("RESULTADO ", ok_drag and ok_bloqueo and ok_puertas)
-	quit()
+	await _soltar_audio()
+	quit(0 if ok_drag and ok_bloqueo and ok_puertas else 1)

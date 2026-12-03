@@ -48,5 +48,6 @@ func _cantar_bola(horda: Horda) -> void:
 	# En cooperativo las bolas van a uno y a otro por turnos.
 	var jugador: Vector2 = horda.objetivo_por_turno(_bolas / 2).global_position
 	# Una de cada dos va a por ti; las otras te cierran el paso.
-	var punto := jugador if _bolas % 2 == 0 else jugador + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(50.0, 110.0)
+	var punto := (jugador if _bolas % 2 == 0 else jugador
+			+ Vector2.RIGHT.rotated(randf() * TAU) * randf_range(50.0, 110.0))
 	horda.ataques.zona_peligro(punto.clamp(zona.position, zona.end), 34.0, 1.0)

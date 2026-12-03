@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Monta situaciones concretas y guarda una imagen de cada una.
 ##   godot --path . -s res://tests/capturas.gd -- DIRECTORIO
 
@@ -133,4 +133,5 @@ func _correr() -> void:
 		m._horda.limpiar()
 		m._ataques.limpiar()
 		i += 1
+	await _soltar_audio()
 	quit()

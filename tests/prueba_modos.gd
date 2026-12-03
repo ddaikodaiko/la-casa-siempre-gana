@@ -1,18 +1,6 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Modo imposible, modo infinito y refuerzo de vida de los jefes.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_modos.gd
-
-var _fallos := 0
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _correr() -> void:
@@ -118,5 +106,4 @@ func _correr() -> void:
 	var P = load("res://scripts/progreso.gd")
 	_ok(P.partidas == partidas and P.mejor_infinito >= 9, "morir en infinito: guarda el récord y no suma otra partida")
 	_ok(not m._pantalla._hay_oferta(), "morir en infinito: no se ofrece seguir")
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

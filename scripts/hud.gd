@@ -2,41 +2,7 @@ class_name Hud
 extends Control
 ## Vidas, oro, mapa y barra del jefe, pintados sobre el muro de arriba.
 
-var salas: Dictionary = {}
-var posicion_actual := Vector2i.ZERO
-var horda: Horda
-var barra: BarraCartas
-## Cooperativo: la barra de cada jugador (j -> BarraCartas). Sin ella, todo sale en `barra`.
-var barra_de: Callable
-
-var _texturas_objetos := {}
-var _cola_logros: Array = []
-var _logro_t := 0.0
-@onready var _trofeo: Texture2D = load("res://assets/objetos/trofeo.png")
-
-var _corazon: Texture2D = load("res://assets/objetos/corazon.png")
-var _moneda: Texture2D = load("res://assets/objetos/moneda.png")
-var _ordago: Texture2D = Jugo.textura("res://assets/objetos/ordago.png")
-var _fiebre_vista := 0.0  # el medidor sube y baja suave, no a saltos
-var _pulso := 0.0
-var _vida_antes := -1
-var _golpe_t := 0.0  # el corazón que acabas de perder tiembla y parpadea
-var _golpe_i := -1
-var _nivel_antes := 0
-var _subida_t := 0.0  # la casilla de Fiebre que se acaba de llenar destella
-var _bote_antes := 0
-var _bote_t := 0.0  # el peldaño del Bote que acaba de cambiar destella
-var _bote_i := -1
-var _bote_gana := false
 const COLOR_ORO_BOTE := Color8(247, 198, 74)
-var _chispas: Array = []  # [posición, velocidad, t, vida, color]: pocas y por lotes
-var _chispa_espera := 0.0
-## Cooperativo online, en el invitado: [nombre, vida de 0 a 1] del jefe que hay en el anfitrión.
-var jefe_espejo: Array = []
-var _jefe_ref: Object = null
-var _jefe_antes := 1.0
-var _jefe_rastro := 1.0  # lo que ha perdido el jefe se queda un momento en crema
-var _jefe_golpe_t := 0.0
 
 const Ambiente := preload("res://scripts/ambiente.gd")
 const COLORES_FIEBRE := [Color8(247, 198, 74), Color8(240, 129, 60), Color8(214, 61, 79)]
@@ -57,6 +23,45 @@ const COLOR_MAPA := {
 	GeneradorMazmorra.Tipo.EVENTO: Color8(111, 195, 232),
 	GeneradorMazmorra.Tipo.APUESTAS: Color8(232, 110, 200),
 }
+
+# ------------------------------------------------------------ cooperativo
+const COLORES_JUGADOR := [Color8(247, 198, 74), Color8(111, 195, 232)]  # como la marca bajo los pies
+
+var salas: Dictionary = {}
+var posicion_actual := Vector2i.ZERO
+var horda: Horda
+var barra: BarraCartas
+## Cooperativo: la barra de cada jugador (j -> BarraCartas). Sin ella, todo sale en `barra`.
+var barra_de: Callable
+## Cooperativo online, en el invitado: [nombre, vida de 0 a 1] del jefe que hay en el anfitrión.
+var jefe_espejo: Array = []
+
+var _texturas_objetos := {}
+var _cola_logros: Array = []
+var _logro_t := 0.0
+
+var _corazon: Texture2D = load("res://assets/objetos/corazon.png")
+var _moneda: Texture2D = load("res://assets/objetos/moneda.png")
+var _ordago: Texture2D = Jugo.textura("res://assets/objetos/ordago.png")
+var _fiebre_vista := 0.0  # el medidor sube y baja suave, no a saltos
+var _pulso := 0.0
+var _vida_antes := -1
+var _golpe_t := 0.0  # el corazón que acabas de perder tiembla y parpadea
+var _golpe_i := -1
+var _nivel_antes := 0
+var _subida_t := 0.0  # la casilla de Fiebre que se acaba de llenar destella
+var _bote_antes := 0
+var _bote_t := 0.0  # el peldaño del Bote que acaba de cambiar destella
+var _bote_i := -1
+var _bote_gana := false
+var _chispas: Array = []  # [posición, velocidad, t, vida, color]: pocas y por lotes
+var _chispa_espera := 0.0
+var _jefe_ref: Object = null
+var _jefe_antes := 1.0
+var _jefe_rastro := 1.0  # lo que ha perdido el jefe se queda un momento en crema
+var _jefe_golpe_t := 0.0
+
+@onready var _trofeo: Texture2D = load("res://assets/objetos/trofeo.png")
 
 
 func _ready() -> void:
@@ -109,14 +114,19 @@ func _dibujar_logro() -> void:
 		var color := Color.html(datos.color)
 		_marco(caja, color)
 		draw_rect(Rect2(caja.position + Vector2(6, 6), Vector2(10, 10)), color)
-		draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("A UN PASO DE:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
-		draw_string(Juego.fuente, caja.position + Vector2(22, 18), Idioma.t(datos.nombre).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
+		draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("A UN PASO DE:"), HORIZONTAL_ALIGNMENT_LEFT,
+				-1, 8, Color8(168, 154, 142))
+		draw_string(Juego.fuente, caja.position + Vector2(22, 18), Idioma.t(datos.nombre).to_upper(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
 		return
 	var secreto: bool = LogrosDB.LOGROS.has(actual) and LogrosDB.secreto(actual)
 	_marco(caja, PantallaLogros.COLOR_SECRETO if secreto else Color8(247, 198, 74))
 	draw_texture(_trofeo, caja.position + Vector2(5, 5), PantallaLogros.COLOR_SECRETO if secreto else Color.WHITE)
-	draw_string(Juego.fuente, caja.position + Vector2(22, 9), Idioma.t("LOGRO SECRETO") if secreto else Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
-	draw_string(Juego.fuente, caja.position + Vector2(22, 18), LogrosDB.nombre(_cola_logros[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 198, 74))
+	draw_string(Juego.fuente, caja.position + Vector2(22, 9),
+			Idioma.t("LOGRO SECRETO") if secreto else Idioma.t("LOGRO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			Color8(168, 154, 142))
+	draw_string(Juego.fuente, caja.position + Vector2(22, 18), LogrosDB.nombre(_cola_logros[0]).to_upper(),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 198, 74))
 
 
 func _caja_transformacion(i: int, j := 0) -> Rect2:
@@ -149,13 +159,15 @@ func _mirar_raton() -> void:
 		for i in trans.size():
 			if _caja_transformacion(i, j).has_point(raton):
 				var t: String = trans[i]
-				destino.info_externa = {"nombre": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].nombre), "desc": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].desc), "origen": "hud"}
+				destino.info_externa = {"nombre": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].nombre),
+						"desc": Idioma.t(ObjetosDB.TRANSFORMACIONES[t].desc), "origen": "hud"}
 				return
 		var objs := Juego.objetos_de(j)
 		for i in objs.size():
 			if _caja_objeto(i, j).has_point(raton):
 				var id: String = objs[i]
-				destino.info_externa = {"nombre": ObjetosDB.nombre(id), "desc": ObjetosDB.descripcion(id), "origen": "hud"}
+				destino.info_externa = {"nombre": ObjetosDB.nombre(id), "desc": ObjetosDB.descripcion(id),
+						"origen": "hud"}
 				return
 	for j in Juego.jugadores_n():
 		var b := _barra_de(j)
@@ -173,20 +185,29 @@ func _draw() -> void:
 		y_extra = 26.0
 		_dibujar_corazones_j2()
 	draw_texture_rect_region(_moneda, Rect2(6, 15, 8, 8), Rect2(0, 0, 8, 8))
-	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro_de(0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
-	draw_string(Juego.fuente, Vector2(50, 23), (Idioma.t("JEFE %d/%d") % [maxi(Juego.ronda, 1), Juego.orden_jefes.size()]) if Juego.desfile else (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(168, 154, 142))
+	draw_string(Juego.fuente, Vector2(17, 23), str(Juego.oro_de(0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			Color8(247, 236, 210))
+	draw_string(Juego.fuente, Vector2(50, 23),
+			(Idioma.t("JEFE %d/%d") % [maxi(Juego.ronda, 1), Juego.orden_jefes.size()]) if Juego.desfile
+			else (Idioma.t("PISO %d INF") % Juego.piso) if Juego.infinito
+			else (Idioma.t("PISO %d/%d") % [Juego.piso, Juego.PISOS_TOTALES]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			Color8(168, 154, 142))
 	_dibujar_objetos()
 	_dibujar_logro()
 	_dibujar_transformaciones()
 	if Juego.diario:
 		draw_rect(Rect2(2, 28 + y_extra, 76, 11), Color(0.08, 0.06, 0.12, 0.8))
-		draw_string(Juego.fuente, Vector2(6, 37 + y_extra), Idioma.t("RETO DIARIO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(108, 207, 148))
+		draw_string(Juego.fuente, Vector2(6, 37 + y_extra), Idioma.t("RETO DIARIO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+				Color8(108, 207, 148))
 	if Juego.extremo:
 		draw_rect(Rect2(2, 28 + y_extra, 72 if Juego.imposible else 58, 11), Color(0.08, 0.06, 0.12, 0.8))
-		draw_string(Juego.fuente, Vector2(6, 37 + y_extra), Idioma.t("IMPOSIBLE") if Juego.imposible else Idioma.t("EXTREMO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(214, 61, 79))
+		draw_string(Juego.fuente, Vector2(6, 37 + y_extra),
+				Idioma.t("IMPOSIBLE") if Juego.imposible else Idioma.t("EXTREMO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+				Color8(214, 61, 79))
 	if Juego.deuda > 0:
 		draw_rect(Rect2(2, 28 + y_extra, 70, 11), Color(0.08, 0.06, 0.12, 0.8))
-		draw_string(Juego.fuente, Vector2(6, 37 + y_extra), Idioma.t("DEUDA %d") % Juego.deuda, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(214, 61, 79))
+		draw_string(Juego.fuente, Vector2(6, 37 + y_extra), Idioma.t("DEUDA %d") % Juego.deuda,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(214, 61, 79))
 	if Juego.calor() > 0:
 		_dibujar_calor((40.0 if Juego.deuda > 0 else 28.0) + y_extra)
 	_dibujar_mapa()
@@ -223,7 +244,8 @@ func _dibujar_sala() -> void:
 	# La presión de la casa: una muesca por cada décima por encima de lo normal.
 	for i in clampi(roundi((Juego.presion - 1.0) * 10.0), 0, 7):
 		draw_rect(Rect2(270 + i * 4, 10, 3, 2), Color8(214, 61, 79))
-	draw_string(Juego.fuente, Vector2(376, 10), Idioma.t("SALA %d%%") % roundi(parte * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
+	draw_string(Juego.fuente, Vector2(376, 10), Idioma.t("SALA %d%%") % roundi(parte * 100.0),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(247, 236, 210))
 
 
 # ------------------------------------------------------------ lo que se mira cada fotograma
@@ -248,7 +270,8 @@ func _mirar_vida(delta: float) -> void:
 		_golpe_t = 0.45
 		var centro := Vector2(10.5 + _golpe_i * 11, 7.5)
 		for k in 6:
-			_chispa(centro, Vector2.RIGHT.rotated(TAU * k / 6.0 + randf() * 0.5) * randf_range(25.0, 50.0), 0.35, COLOR_ROJO if k % 2 == 0 else COLOR_CREMA)
+			_chispa(centro, Vector2.RIGHT.rotated(TAU * k / 6.0 + randf() * 0.5) * randf_range(25.0, 50.0), 0.35,
+					COLOR_ROJO if k % 2 == 0 else COLOR_CREMA)
 	_vida_antes = Juego.vida
 
 
@@ -505,7 +528,8 @@ func _dibujar_mapa() -> void:
 			color = color.darkened(0.55)
 		draw_rect(caja, color)
 		if s.tipo == GeneradorMazmorra.Tipo.APUESTAS:
-			draw_rect(Rect2(caja.position + Vector2(2, 1), Vector2(2, 2)), Color8(247, 198, 74))  # la ficha: se distingue del evento
+			# la ficha: se distingue del evento
+			draw_rect(Rect2(caja.position + Vector2(2, 1), Vector2(2, 2)), Color8(247, 198, 74))
 		if c == posicion_actual:
 			_marco(caja.grow(1.0), Color8(247, 236, 210))
 
@@ -545,11 +569,6 @@ func _dibujar_jefe() -> void:
 	_marco(marco, borde)
 
 
-
-# ------------------------------------------------------------ cooperativo
-const COLORES_JUGADOR := [Color8(247, 198, 74), Color8(111, 195, 232)]  # como la marca bajo los pies
-
-
 ## Los corazones del J2, en una placa debajo de la del J1 (no tapa ni el mapa ni los rótulos).
 ## A la izquierda de cada placa, una franja del color de su jugador.
 func _dibujar_corazones_j2() -> void:
@@ -561,7 +580,8 @@ func _dibujar_corazones_j2() -> void:
 	draw_string(Juego.fuente, Vector2(17, 49), str(Juego.oro_de(1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_CREMA)
 	var caido := Juego.vida2 <= 0
 	if caido:
-		draw_string(Juego.fuente, Vector2(7, 37), Idioma.t("J2 FUERA DE JUEGO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ROJO)
+		draw_string(Juego.fuente, Vector2(7, 37), Idioma.t("J2 FUERA DE JUEGO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+				COLOR_ROJO)
 		return
 	var limite: bool = Juego.al_limite(1)
 	var golpe := Ambiente.latido() if limite else 0.0

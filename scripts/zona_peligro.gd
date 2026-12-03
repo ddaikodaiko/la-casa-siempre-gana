@@ -2,12 +2,13 @@ class_name ZonaPeligro
 extends Node2D
 ## Un círculo rojo que avisa y, al llenarse, hace daño a quien siga dentro.
 
+var causa: Dictionary = {}  # quién la soltó, ver Ataques.causa_en
+
 var _radio := 30.0
 var _retardo := 1.0
 var _t := 0.0
 var _dueno: Ataques
 var _duracion := 0.0
-var causa: Dictionary = {}  # quién la soltó, ver Ataques.causa_en
 
 
 func iniciar(centro: Vector2, radio: float, retardo: float, dueno: Ataques, duracion := 0.0) -> void:

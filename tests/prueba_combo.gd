@@ -1,11 +1,9 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Comprueba las reglas sin abrir el juego:
 ##   godot --headless --path . -s res://tests/prueba_combo.gd
 
-var _fallos := 0
 
-
-func _initialize() -> void:
+func _correr() -> void:
 	_cartas_validas()
 	_datos_coherentes()
 	_reglas_del_combo()
@@ -13,8 +11,7 @@ func _initialize() -> void:
 	_desglose()
 	_mazmorras()
 	_traducciones()
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _igual(obtenido, esperado, que: String) -> void:

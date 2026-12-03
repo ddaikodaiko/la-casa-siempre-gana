@@ -8,6 +8,8 @@ const RARAS_INICIALES := ["cuchilla", "explosion", "nova", "doble", "rebote", "e
 	"tommy", "dinamita", "trucada", "pelos", "fiebre"]
 const OBJETOS_INICIALES := ["herradura", "zapatos", "gafas", "whisky", "tarjeta", "saco", "iman", "seguro",
 	"tirantes", "petaca", "gatillo", "naipe_manga", "chaleco", "espuelas", "cronometro", "campana"]
+const UMBRALES_DORSO := [3, 7, 12]  # calor (con cualquiera) que abre cada dorso nuevo
+const UMBRAL_TRAJE := 5  # calor con ese personaje que abre su traje de gala
 
 static var partidas := 0
 static var victorias := 0
@@ -45,8 +47,6 @@ static var calor_pj: Dictionary = {}  # personaje -> calor más alto con el que 
 static var desfile_pj: Dictionary = {}  # personaje -> su mejor desfile de jefes (Juego.resumen_desfile)
 static var dorso := 0  # el dorso elegido (0: el de siempre)
 static var traje_pj: Dictionary = {}  # personaje -> true si lleva el traje de gala
-const UMBRALES_DORSO := [3, 7, 12]  # calor (con cualquiera) que abre cada dorso nuevo
-const UMBRAL_TRAJE := 5  # calor con ese personaje que abre su traje de gala
 
 
 static func cargar() -> void:
@@ -168,7 +168,9 @@ static func siguiente_objetivo() -> Dictionary:
 		if personajes.has(id) or not PersonajesDB.PERSONAJES.has(id):
 			continue
 		var p := progreso_personaje(id)
-		pendientes.append({"texto": "%s: %s" % [PersonajesDB.nombre(id).to_upper(), Idioma.t(PersonajesDB.PERSONAJES[id].requisito).to_upper().trim_suffix(".")],
+		pendientes.append({"texto": "%s: %s"
+				% [PersonajesDB.nombre(id).to_upper(),
+				Idioma.t(PersonajesDB.PERSONAJES[id].requisito).to_upper().trim_suffix(".")],
 			"actual": p.x, "meta": p.y})
 	for p in pendientes:
 		if int(p.meta) > 1 and float(p.actual) >= float(p.meta) * 0.75:

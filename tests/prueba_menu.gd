@@ -1,18 +1,6 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Recorre el menú con ratón y teclado.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_menu.gd
-
-var _fallos := 0
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(condicion: bool, que: String) -> void:
-	print("ok  " if condicion else "MAL ", que)
-	if not condicion:
-		_fallos += 1
 
 
 func _tecla(codigo: Key) -> void:
@@ -117,5 +105,4 @@ func _correr() -> void:
 	await _tecla(KEY_ESCAPE)
 	_ok(menu.visible and menu._items[0] == "jugar" and not m._pantalla.visible, "Esc vuelve al menú")
 
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

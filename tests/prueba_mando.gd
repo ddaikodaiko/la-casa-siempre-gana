@@ -1,20 +1,9 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## El mando, con eventos inventados (en headless no hay mando de verdad): se meten con
 ## Input.parse_input_event como los mandaría el sistema y se mira lo que pasa.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_mando.gd
 
-var _fallos := 0
 var Mando: GDScript = load("res://scripts/mando.gd")
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(condicion: bool, que: String) -> void:
-	print("bien: " if condicion else "MAL:  ", que)
-	if not condicion:
-		_fallos += 1
 
 
 func _boton(boton: int, pulsado: bool) -> void:
@@ -67,6 +56,7 @@ func _ir_a_boton(menu, id: String) -> void:
 func _correr() -> void:
 	var juego: Node = root.get_node("Juego")
 	DirAccess.remove_absolute("user://partida.sav")
+	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]  # sin tabla mundial
 	var m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame
@@ -380,5 +370,4 @@ func _correr() -> void:
 	Mando.vibracion = true
 	juego.guardar_ajustes()
 	DirAccess.remove_absolute("user://partida.sav")
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

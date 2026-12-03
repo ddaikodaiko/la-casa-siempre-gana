@@ -56,7 +56,8 @@ func abrir() -> void:
 
 
 func _caja_carta(i: int) -> Rect2:
-	return Rect2(INICIO + Vector2((i % _cartas_por_fila) * _paso_cartas, (i / _cartas_por_fila) * 47.0), Vector2(32, 44))
+	return Rect2(INICIO + Vector2((i % _cartas_por_fila) * _paso_cartas, (i / _cartas_por_fila) * 47.0),
+			Vector2(32, 44))
 
 
 func _caja_objeto(i: int) -> Rect2:
@@ -182,12 +183,14 @@ func _mirar(p: Vector2) -> void:
 		if _caja_objeto(i).has_point(p):
 			_info(Progreso.objeto_libre(_objetos[i]), ObjetosDB.nombre(_objetos[i]), ObjetosDB.descripcion(_objetos[i]))
 			if not Progreso.objeto_libre(_objetos[i]):
-				_texto_info = Idioma.t("LO ABRE UN JEFE: CADA JEFE QUE VENCES ABRE 2 OBJETOS AL AZAR.") + "\n" + _recuento()
+				_texto_info = (Idioma.t("LO ABRE UN JEFE: CADA JEFE QUE VENCES ABRE 2 OBJETOS AL AZAR.") + "\n"
+						+ _recuento())
 	var ids: Array = ObjetosDB.TRANSFORMACIONES.keys() if _pagina == 1 else []
 	for i in ids.size():
 		if _caja_transformacion(i).has_point(p):
 			var datos: Dictionary = ObjetosDB.TRANSFORMACIONES[ids[i]]
-			_info(Progreso.transformaciones.has(ids[i]), Idioma.t(datos.nombre), ObjetosDB.descripcion_transformacion(ids[i]))
+			_info(Progreso.transformaciones.has(ids[i]), Idioma.t(datos.nombre),
+					ObjetosDB.descripcion_transformacion(ids[i]))
 			if not Progreso.transformaciones.has(ids[i]):
 				_info_transformacion_oculta(ids[i])
 
@@ -199,8 +202,9 @@ func _info_cerrada_carta(id: String) -> void:
 
 
 func _recuento() -> String:
-	return Idioma.t("CARTAS: %d/%d   OBJETOS: %d/%d   JEFES VENCIDOS: %d/%d") % [Progreso.cartas_libres(), _cartas.size(),
-		Progreso.objetos_libres(), _objetos.size(), Progreso.jefes_vencidos.size(), Jefe.NOMBRES.size()]
+	return Idioma.t("CARTAS: %d/%d   OBJETOS: %d/%d   JEFES VENCIDOS: %d/%d") % [
+			Progreso.cartas_libres(), _cartas.size(), Progreso.objetos_libres(), _objetos.size(),
+			Progreso.jefes_vencidos.size(), Jefe.NOMBRES.size()]
 
 
 ## Una transformación sin descubrir: solo se nombran las piezas que ya has visto.
@@ -221,14 +225,16 @@ func _info(libre: bool, titulo: String, texto: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color8(20, 16, 30))
-	draw_string(Juego.fuente_grande, Vector2(44, 28), Idioma.t("COLECCIÓN"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLOR_ORO)
+	draw_string(Juego.fuente_grande, Vector2(44, 28), Idioma.t("COLECCIÓN"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			COLOR_ORO)
 	var resumen := Idioma.t("CARTAS %d/%d   OBJETOS %d/%d   JEFES %d/%d   VICTORIAS %d") % [
 		Progreso.cartas_libres(), _cartas.size(), Progreso.objetos_libres(), _objetos.size(),
 		Progreso.jefes_vencidos.size(), Jefe.NOMBRES.size(), Progreso.victorias]
 	draw_string(Juego.fuente, Vector2(0, 28), resumen, HORIZONTAL_ALIGNMENT_RIGHT, 596, 8, COLOR_GRIS)
 	for i in PESTANAS.size():
 		draw_rect(PESTANAS[i], Color8(74, 52, 102) if i == _pagina else Color8(42, 31, 61))
-		draw_string(Juego.fuente, PESTANAS[i].position + Vector2(0, 11), Idioma.t(["CARTAS", "OBJETOS"][i]), HORIZONTAL_ALIGNMENT_CENTER,
+		draw_string(Juego.fuente, PESTANAS[i].position + Vector2(0, 11), Idioma.t(["CARTAS", "OBJETOS"][i]),
+				HORIZONTAL_ALIGNMENT_CENTER,
 				PESTANAS[i].size.x, 8, COLOR_ORO if i == _pagina else COLOR_GRIS)
 	for i in (_cartas.size() if _pagina == 0 else 0):
 		draw_texture(_tex_cartas[_cartas[i]] if Progreso.carta_libre(_cartas[i]) else _cerrada, _caja_carta(i).position)
@@ -250,13 +256,15 @@ func _draw() -> void:
 	var derecha := 596.0
 	if Progreso.victorias_extremo > 0:
 		var extremo := Idioma.t("EXTREMO SUPERADO: %d") % Progreso.victorias_extremo
-		draw_string(Juego.fuente, Vector2(0, Y_INFO), extremo, HORIZONTAL_ALIGNMENT_RIGHT, derecha, 8, Color8(214, 61, 79))
+		draw_string(Juego.fuente, Vector2(0, Y_INFO), extremo, HORIZONTAL_ALIGNMENT_RIGHT, derecha, 8,
+				Color8(214, 61, 79))
 		derecha -= Juego.fuente.get_string_size(extremo, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
 	if Progreso.mejor_infinito > 0:
 		draw_string(Juego.fuente, Vector2(0, Y_INFO), Idioma.t("RÉCORD INFINITO: PISO %d") % Progreso.mejor_infinito,
 				HORIZONTAL_ALIGNMENT_RIGHT, derecha, 8, Color8(247, 198, 74))
 	draw_string(Juego.fuente, Vector2(44, Y_INFO), _titulo_info, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_ORO)
-	draw_multiline_string(Juego.fuente, Vector2(44, Y_INFO + 13.0), _texto_info, HORIZONTAL_ALIGNMENT_LEFT, 552, 8, 3, COLOR_CREMA)
+	draw_multiline_string(Juego.fuente, Vector2(44, Y_INFO + 13.0), _texto_info, HORIZONTAL_ALIGNMENT_LEFT, 552, 8, 3,
+			COLOR_CREMA)
 	draw_rect(CAJA_VOLVER, Color8(42, 31, 61))
 	draw_string(Juego.fuente, Vector2(CAJA_VOLVER.position.x, 350), Idioma.t("VOLVER"), HORIZONTAL_ALIGNMENT_CENTER,
 			CAJA_VOLVER.size.x, 8, COLOR_CREMA)

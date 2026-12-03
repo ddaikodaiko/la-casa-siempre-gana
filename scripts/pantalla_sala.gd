@@ -253,7 +253,8 @@ func _process(delta: float) -> void:
 
 
 func _caja(i: int) -> Rect2:
-	return Rect2(320.0 - ANCHO_BOTON * 0.5, Y_BOTONES + i * SEPARACION - (SEPARACION if _items.size() > 2 else 0.0), ANCHO_BOTON, ALTO_BOTON)
+	return Rect2(320.0 - ANCHO_BOTON * 0.5, Y_BOTONES + i * SEPARACION - (SEPARACION if _items.size() > 2 else 0.0),
+			ANCHO_BOTON, ALTO_BOTON)
 
 
 func _boton_en(pos: Vector2) -> int:
@@ -279,7 +280,8 @@ func _gui_input(evento: InputEvent) -> void:
 
 func _input(evento: InputEvent) -> void:
 	# Con el campo del código abierto, Esc vuelve (antes de que se lo quede el campo).
-	if visible and _vista == Vista.CODIGO and evento is InputEventKey and evento.pressed and evento.keycode == KEY_ESCAPE:
+	if (visible and _vista == Vista.CODIGO and evento is InputEventKey and evento.pressed
+			and evento.keycode == KEY_ESCAPE):
 		_volver()
 		get_viewport().set_input_as_handled()
 	elif visible and _vista == Vista.CODIGO and Mando.es_mando(evento):
@@ -297,7 +299,8 @@ func _mando_codigo(tecla: Key) -> bool:
 				texto = LETRAS_CODIGO[0]
 			else:
 				var i := LETRAS_CODIGO.find(texto[-1])
-				texto = texto.left(-1) + LETRAS_CODIGO[wrapi(i + (1 if tecla == KEY_DOWN else -1), 0, LETRAS_CODIGO.length())]
+				texto = (texto.left(-1)
+						+ LETRAS_CODIGO[wrapi(i + (1 if tecla == KEY_DOWN else -1), 0, LETRAS_CODIGO.length())])
 			Sonido.tocar("mover")
 		KEY_RIGHT:
 			if texto.length() < LARGO_CODIGO:
@@ -351,15 +354,16 @@ func _centrado(texto: String, y: float, color: Color, grande := false, x := 0.0,
 
 
 func _texto_boton(id: String) -> String:
+	var texto := Idioma.t("VOLVER")
 	match id:
-		"crear": return Idioma.t("CREAR UNA SALA")
-		"unirse": return Idioma.t("UNIRSE CON UN CÓDIGO")
-		"entrar": return Idioma.t("ENTRAR")
-		"empezar": return Idioma.t("ELEGIR PERSONAJE Y EMPEZAR")
-		"personaje": return "<  %s  >" % PersonajesDB.nombre(pareja.personaje_invitado).to_upper()
-		"cancelar": return Idioma.t("CANCELAR")
-		"salir": return Idioma.t("SALIR DE LA SALA")
-	return Idioma.t("VOLVER")
+		"crear": texto = Idioma.t("CREAR UNA SALA")
+		"unirse": texto = Idioma.t("UNIRSE CON UN CÓDIGO")
+		"entrar": texto = Idioma.t("ENTRAR")
+		"empezar": texto = Idioma.t("ELEGIR PERSONAJE Y EMPEZAR")
+		"personaje": texto = "<  %s  >" % PersonajesDB.nombre(pareja.personaje_invitado).to_upper()
+		"cancelar": texto = Idioma.t("CANCELAR")
+		"salir": texto = Idioma.t("SALIR DE LA SALA")
+	return texto
 
 
 func _draw() -> void:
@@ -421,16 +425,19 @@ func _dibujar_sala() -> void:
 	if _mensaje == "":
 		_centrado(estado, 236, COLOR_CREMA)
 	if red.retraso_ms >= 0:
-		draw_string(Juego.fuente, Vector2(540, 352), Idioma.t("RETRASO: %d MS") % red.retraso_ms, HORIZONTAL_ALIGNMENT_RIGHT, 92, 8,
+		draw_string(Juego.fuente, Vector2(540, 352), Idioma.t("RETRASO: %d MS") % red.retraso_ms,
+				HORIZONTAL_ALIGNMENT_RIGHT, 92, 8,
 				COLOR_GRIS if red.retraso_ms < 150 else COLOR_ROJO)
 
 
-func _dibujar_jugador(caja: Rect2, nombre: String, presente: bool, personaje: String, color: Color, soy_yo: bool) -> void:
+func _dibujar_jugador(caja: Rect2, nombre: String, presente: bool, personaje: String, color: Color,
+		soy_yo: bool) -> void:
 	draw_rect(caja, COLOR_BOTON)
 	draw_rect(caja, color if presente else Color8(74, 52, 102), false, 1.0)
 	var x := caja.position.x
 	if not presente:
-		_centrado(Idioma.t("ESPERANDO") + ".".repeat(1 + int(_t * 3.0) % 3), caja.position.y + 64, COLOR_GRIS, false, x, caja.size.x)
+		_centrado(Idioma.t("ESPERANDO") + ".".repeat(1 + int(_t * 3.0) % 3), caja.position.y + 64, COLOR_GRIS, false, x,
+				caja.size.x)
 		return
 	_centrado(nombre, caja.position.y + 16, color, false, x, caja.size.x)
 	if soy_yo:
@@ -440,6 +447,7 @@ func _dibujar_jugador(caja: Rect2, nombre: String, presente: bool, personaje: St
 		_centrado(Idioma.t("ELIGE AL EMPEZAR"), caja.position.y + 86, COLOR_GRIS, false, x, caja.size.x)
 		return
 	var columna := 2 + int(_t * 8.0) % 4
-	draw_texture_rect_region(PersonajesDB.textura(personaje), Rect2(x + caja.size.x * 0.5 - 24, caja.position.y + 36, 48, 48),
+	draw_texture_rect_region(PersonajesDB.textura(personaje),
+			Rect2(x + caja.size.x * 0.5 - 24, caja.position.y + 36, 48, 48),
 			Rect2(columna * 16, 0, 16, 16))
 	_centrado(PersonajesDB.nombre(personaje).to_upper(), caja.position.y + 102, COLOR_CREMA, false, x, caja.size.x)

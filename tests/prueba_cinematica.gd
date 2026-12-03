@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La presentación del jefe estilo cómic: cuándo sale, cuánto dura, cómo se salta,
 ## que respeta el ajuste y que después siempre sale el cartel del nombre.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_cinematica.gd
@@ -6,15 +6,8 @@ extends SceneTree
 const JEFES := ["pez", "tragaperras", "ruleta", "baccarat", "blackjack", "dados",
 	"revolver", "bingo", "trilero", "cajero", "coctelero", "poker", "dueno"]
 
-var _fallos := 0
 var J: Node
 var m
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
 
 
 func _esperar(n: int) -> void:
@@ -25,10 +18,6 @@ func _esperar(n: int) -> void:
 func _tiempo_de(seg: float) -> int:
 	# A 60 Hz y con --fixed-fps 60, cada physics_frame avanza 1/60 s. Un poco de holgura.
 	return int(seg * 60.0) + 2
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _empezar(pj := "tahur") -> void:
@@ -46,17 +35,10 @@ func _correr() -> void:
 	# Las pruebas sueltas apagan la cinemática por defecto (ver Juego._ready):
 	# aquí la queremos ENCENDIDA para comprobarla.
 	J.cinematica_jefe = true
-	for parte in [_todos_los_jefes, _duracion, _desactivada, _desfile_corto, _saltos, _cartel_despues, _jefe_desconocido]:
+	for parte in [_todos_los_jefes, _duracion, _desactivada, _desfile_corto, _saltos, _cartel_despues, _jefe_desconocido,
+			_salir_a_medias, _camara_lenta, _sin_presentacion, _puerta_en_pausa]:
 		await parte.call()
-	print("FALLOS: %d" % _fallos)
-	# Antes de cerrar, silenciamos el audio y esperamos un par de frames para que el
-	# servidor de audio suelte los AudioStreamPlayback: así Godot no avisa de
-	# "ObjectDB instances were leaked at exit".
-	if m._sonido != null:
-		m._sonido.silenciar()
-		for _i in 5:
-			await physics_frame
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 ## La cinemática se dispara para cada uno de los 13 jefes.
@@ -180,3 +162,72 @@ func _jefe_desconocido() -> void:
 	m._cinematica.lanzar("inventado_xyz", null, 1, 1.5)
 	await _esperar(2)
 	_ok(not m._cinematica.en_curso(), "sin textura, la cinemática ni empieza")
+
+
+## Salir de la partida (el final, el menú) con la presentación a medias la cierra: no se queda
+## tapando la pantalla ni comiéndose la primera tecla, y la pelea ya no arranca después.
+func _salir_a_medias() -> void:
+	_empezar("tahur")
+	await _esperar(2)
+	J.cinematica_jefe = true
+	m._horda.limpiar()
+	J.orden_jefes = ["pez"]
+	J.poner_ronda(1)
+	m._empezar_jefe()
+	await _esperar(3)
+	_ok(m._cinematica.en_curso(), "en curso antes de salir")
+	m._ir_al_menu()
+	await _esperar(2)
+	_ok(not m._cinematica.en_curso() and not m._cinematica.visible, "al ir al menú se cierra la presentación")
+	_ok(not m._motor.activo and not m.en_combate, "y la pelea de ese jefe ya no arranca")
+	m._menu.cerrar()
+
+
+## La cámara lenta del juego no alarga la presentación: va con su propio reloj.
+func _camara_lenta() -> void:
+	_empezar("tahur")
+	await _esperar(2)
+	J.cinematica_jefe = true
+	m._horda.limpiar()
+	J.orden_jefes = ["pez"]
+	J.poner_ronda(1)
+	m._empezar_jefe()
+	m._jugo.camara_lenta(10.0, 0.05)
+	await _esperar(3)
+	_ok(m._cinematica.en_curso() and Engine.time_scale < 0.5, "en curso, con el juego a cámara lenta")
+	await _esperar(_tiempo_de(1.6))
+	_ok(not m._cinematica.en_curso(), "y acaba a su hora igual")
+	m._jugo.limpiar()
+
+
+## Sin presentación (ajuste apagado), la pelea del jefe arranca en el mismo fotograma.
+func _sin_presentacion() -> void:
+	_empezar("tahur")
+	await _esperar(2)
+	J.cinematica_jefe = false
+	m._horda.limpiar()
+	J.orden_jefes = ["pez"]
+	J.poner_ronda(1)
+	m._empezar_jefe()
+	_ok(m._motor.activo and m.en_combate, "sin presentación, las cartas disparan ya")
+	J.cinematica_jefe = true
+
+
+## Cruzar una puerta y pausar en el mismo instante: el cambio de sala no espera a ninguna
+## animación (lo marca un temporizador que corre también en pausa).
+func _puerta_en_pausa() -> void:
+	_empezar("tahur")
+	await _esperar(2)
+	m._horda.limpiar()
+	m._oleadas = []
+	m._por_nacer.clear()
+	await _esperar(2)
+	var d: Vector2i = m._sala._vecinas.keys()[0]
+	var antes: Vector2i = m.actual.pos
+	m._sala.poner_puertas(true)
+	m._cruzar_puerta(d)
+	paused = true
+	await _esperar(_tiempo_de(0.2))
+	_ok(m.actual.pos == antes + d and not m._cambiando_sala, "con el juego en pausa también se entra en la sala")
+	paused = false
+

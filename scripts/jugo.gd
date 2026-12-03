@@ -1,3 +1,6 @@
+# gdlint: ignore=max-public-methods
+# Excepción de gdlint: cada método público es un efecto que se puede pedir desde fuera (y reenviar al
+# invitado online, ver Jugo.REENVIABLES); agruparlos en uno con un parámetro no aclararía nada.
 class_name Jugo
 extends Node2D
 ## El "jugo": lo que hace que cada golpe se note. Paradas de un instante, sacudidas con
@@ -26,46 +29,13 @@ const COLOR_HUMO := Color(0.32, 0.27, 0.4, 0.5)  # se ve, pero no ensucia la sal
 const FANTASMA_DESATADO := 0.05  # cada cuánto deja una copia el jugador desatado
 const CASQUILLO_CADA_MS := 40  # como mucho 25 casquillos por segundo
 
-
-## Una capa de dibujo: pinta todas sus partículas en un solo _draw.
-class Capa extends Node2D:
-	var particulas: Array = []
-	var habia := false
-
-	func _draw() -> void:
-		for p in particulas:
-			_pintar(p)
-		draw_set_transform(Vector2.ZERO)
-
-	func _pintar(p: Dictionary) -> void:
-		var k: float = p.t / p.vida
-		var color: Color = p.color
-		if k > p.desvanece:
-			color.a *= 1.0 - (k - p.desvanece) / (1.0 - p.desvanece)
-		if p.has("queda"):
-			# Lo que se queda en el suelo se va apagando al caer, hasta el tono de los restos:
-			# así no pega un salto al pasar a la capa del ambiente.
-			var asienta := clampf((k - 0.5) * 2.0, 0.0, 1.0)
-			color = color.lerp(Color(color.darkened(0.55), color.a * 0.7), asienta)
-		var escala: float = lerpf(p.escala, p.escala_fin, minf(p.t / p.crece, 1.0))
-		var donde: Vector2 = p.pos + Vector2(0.0, -p.z)
-		if p.has("texto"):
-			draw_set_transform(donde, 0.0, Vector2(escala, escala))
-			var base := Vector2(-p.ancho * 0.5, 0.0)
-			draw_string(p.fuente, base + Vector2(1, 1), p.texto, HORIZONTAL_ALIGNMENT_LEFT, -1, p.tam, Color(0.08, 0.06, 0.12, color.a))
-			draw_string(p.fuente, base, p.texto, HORIZONTAL_ALIGNMENT_LEFT, -1, p.tam, color)
-			return
-		if p.has("arco"):
-			# Un trozo de aro que crece: el roce de una bala, el anillo de una muerte.
-			draw_set_transform(donde, p.rot, Vector2(1.0, p.arco_aplaste))
-			draw_arc(Vector2.ZERO, p.arco * escala, -p.arco_abre, p.arco_abre, 12, color, p.arco_ancho)
-			return
-		var region: Rect2 = p.region
-		if p.anim > 1:
-			region.position.x += mini(int(k * p.anim), p.anim - 1) * region.size.x
-		draw_set_transform(donde, p.rot, Vector2(-escala if p.espejo else escala, escala * p.get("aplaste", 1.0)))
-		draw_texture_rect_region(p.tex, Rect2(-region.size * 0.5, region.size), region, color)
-
+# ------------------------------------------------------------ cooperativo online
+## Lo que se llama desde fuera pasa por aquí: se hace y, si este ordenador es el anfitrión de
+## una partida online, se apunta para que el invitado lo vea también (Red.fx). Por dentro el
+## jugo llama a las versiones con guion bajo, que no apuntan nada: así no sale nada dos veces.
+const REENVIABLES := [&"parar", &"sacudir", &"chispas", &"trozos", &"polvo", &"humo", &"cine", &"golpe_jugador",
+	&"camara_lenta", &"destello", &"al_disparar", &"al_impactar", &"al_explotar", &"aviso_nacimiento", &"roce",
+	&"remate", &"oleada", &"onda", &"numero_dano", &"texto"]
 
 var _mundo: Node2D
 var _jugador  # el de player.gd (sin tipo: no tiene class_name)
@@ -104,6 +74,47 @@ var _otro_rodaba := false
 var _critico_fotograma := -1
 var _critico_pos := Vector2.ZERO
 var _ultimo_casquillo := 0
+
+
+## Una capa de dibujo: pinta todas sus partículas en un solo _draw.
+class Capa extends Node2D:
+	var particulas: Array = []
+	var habia := false
+
+	func _draw() -> void:
+		for p in particulas:
+			_pintar(p)
+		draw_set_transform(Vector2.ZERO)
+
+	func _pintar(p: Dictionary) -> void:
+		var k: float = p.t / p.vida
+		var color: Color = p.color
+		if k > p.desvanece:
+			color.a *= 1.0 - (k - p.desvanece) / (1.0 - p.desvanece)
+		if p.has("queda"):
+			# Lo que se queda en el suelo se va apagando al caer, hasta el tono de los restos:
+			# así no pega un salto al pasar a la capa del ambiente.
+			var asienta := clampf((k - 0.5) * 2.0, 0.0, 1.0)
+			color = color.lerp(Color(color.darkened(0.55), color.a * 0.7), asienta)
+		var escala: float = lerpf(p.escala, p.escala_fin, minf(p.t / p.crece, 1.0))
+		var donde: Vector2 = p.pos + Vector2(0.0, -p.z)
+		if p.has("texto"):
+			draw_set_transform(donde, 0.0, Vector2(escala, escala))
+			var base := Vector2(-p.ancho * 0.5, 0.0)
+			draw_string(p.fuente, base + Vector2(1, 1), p.texto, HORIZONTAL_ALIGNMENT_LEFT, -1, p.tam,
+					Color(0.08, 0.06, 0.12, color.a))
+			draw_string(p.fuente, base, p.texto, HORIZONTAL_ALIGNMENT_LEFT, -1, p.tam, color)
+			return
+		if p.has("arco"):
+			# Un trozo de aro que crece: el roce de una bala, el anillo de una muerte.
+			draw_set_transform(donde, p.rot, Vector2(1.0, p.arco_aplaste))
+			draw_arc(Vector2.ZERO, p.arco * escala, -p.arco_abre, p.arco_abre, 12, color, p.arco_ancho)
+			return
+		var region: Rect2 = p.region
+		if p.anim > 1:
+			region.position.x += mini(int(k * p.anim), p.anim - 1) * region.size.x
+		draw_set_transform(donde, p.rot, Vector2(-escala if p.espejo else escala, escala * p.get("aplaste", 1.0)))
+		draw_texture_rect_region(p.tex, Rect2(-region.size * 0.5, region.size), region, color)
 
 
 ## Un recurso que quizá aún no exista: null en vez de un error.
@@ -267,6 +278,7 @@ func _aplicar_tiempo(real: float) -> void:
 func _sacudir(fuerza: float, direccion := Vector2.ZERO) -> void:
 	if not Juego.sacudida:
 		return
+	fuerza *= Juego.escala_sacudida()
 	_temblor = maxf(_temblor, fuerza)
 	if direccion != Vector2.ZERO:
 		_patada = (_patada + direccion.normalized() * fuerza * 0.6).limit_length(PATADA_MAX)
@@ -276,7 +288,7 @@ func _sacudir(fuerza: float, direccion := Vector2.ZERO) -> void:
 func empujar_camara(direccion: Vector2, fuerza: float) -> void:
 	if not Juego.sacudida or direccion == Vector2.ZERO:
 		return
-	_patada = (_patada - direccion.normalized() * fuerza).limit_length(PATADA_MAX)
+	_patada = (_patada - direccion.normalized() * fuerza * Juego.escala_sacudida()).limit_length(PATADA_MAX)
 
 
 func _aplicar_sacudida(real: float) -> void:
@@ -303,6 +315,8 @@ func destello(color: Color, seg := 0.18) -> void:
 	_destello_color = color
 	if not Juego.sacudida:
 		_destello_color.a *= 0.5
+	elif Juego.sacudida_suave:
+		_destello_color.a *= 0.75
 	_destello_dur = maxf(seg, 0.01)
 	_destello_t = _destello_dur
 
@@ -326,14 +340,16 @@ func al_disparar(origen: Vector2, direccion: Vector2, fuerza: float) -> void:
 	fogonazo(origen, dir, fuerza)
 	casquillo(origen, dir)
 	if _amb != null:
-		_amb.luz(origen + dir * 6.0, 26.0 + 10.0 * fuerza, Color(1.0, 0.8, 0.45, 0.35 + 0.1 * fuerza), 0.08 + 0.03 * fuerza)
+		_amb.luz(origen + dir * 6.0, 26.0 + 10.0 * fuerza, Color(1.0, 0.8, 0.45, 0.35 + 0.1 * fuerza),
+				0.08 + 0.03 * fuerza)
 	if fuerza >= 2.0:
 		casquillo(origen, dir)
 		_sacudir(1.5 * fuerza, -dir)
 	empujar_camara(dir, 0.8 * fuerza)
 	if _jugador != null:
 		var quien = _jugador
-		if _otro != null and is_instance_valid(_otro) and _otro.position.distance_squared_to(origen) < _jugador.position.distance_squared_to(origen):
+		if (_otro != null and is_instance_valid(_otro)
+				and _otro.position.distance_squared_to(origen) < _jugador.position.distance_squared_to(origen)):
 			quien = _otro
 		quien.patada(dir, 1.0 + fuerza * 0.5)
 	if fuerza >= 3.0:
@@ -362,7 +378,8 @@ func al_explotar(centro: Vector2, radio: float) -> void:
 		dir = _jugador.position - centro
 	_sacudir(clampf(radio / 10.0, 2.0, 6.0), dir)
 	for i in 3:
-		_chispas(centro + Vector2.RIGHT.rotated(randf() * TAU) * radio * 0.5, Vector2.RIGHT.rotated(randf() * TAU), false)
+		_chispas(centro + Vector2.RIGHT.rotated(randf() * TAU) * radio * 0.5, Vector2.RIGHT.rotated(randf() * TAU),
+				false)
 	_polvo(centro, 2)
 	_anillo(centro, radio, 0.24, Color(1.0, 0.8, 0.5, 0.8))
 	_disco(centro, radio / 26.0, 0.06, Color(1.0, 0.95, 0.8, 0.6))
@@ -417,7 +434,8 @@ func _seguir_voltereta(delta: float) -> void:
 		_otro_fantasma_t -= delta
 		if _otro_fantasma_t <= 0.0:
 			_otro_fantasma_t = 0.035 if rueda2 else FANTASMA_DESATADO
-			fantasma(_otro.get_node("Sprite"), Color(0.75, 0.85, 1.0, 0.45) if rueda2 else Color(1.0, 0.7, 0.35, 0.5), _otro)
+			fantasma(_otro.get_node("Sprite"), Color(0.75, 0.85, 1.0, 0.45) if rueda2 else Color(1.0, 0.7, 0.35, 0.5),
+					_otro)
 	if not rueda2 and _otro_rodaba:
 		_polvo(_otro.position + Vector2(0, 6), 3)
 	_otro_rodaba = rueda2
@@ -644,7 +662,8 @@ func _humo(pos: Vector2, cuantos: int, dispersion := 6.0) -> void:
 	for i in cuantos:
 		if _aire.particulas.size() >= TOPE_AIRE:
 			return
-		var p := _nueva(_tex_polvo, 4, pos + Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * dispersion, randf_range(0.5, 0.8))
+		var p := _nueva(_tex_polvo, 4, pos + Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * dispersion,
+				randf_range(0.5, 0.8))
 		p.vel = Vector2(randf_range(-10, 10), randf_range(-26, -12))
 		p.friccion = 1.5
 		p.escala = 1.2
@@ -705,7 +724,8 @@ func fantasma(sprite: Sprite2D, color := Color(0.75, 0.85, 1.0, 0.45), quien = n
 	var tex := sprite.texture
 	var w := float(tex.get_width()) / sprite.hframes
 	var h := float(tex.get_height()) / sprite.vframes
-	var p := _nueva(tex, 1, (quien if quien != null else _jugador).position + sprite.position, 0.16 if color.a < 0.5 else 0.22)
+	var p := _nueva(tex, 1, (quien if quien != null else _jugador).position + sprite.position,
+			0.16 if color.a < 0.5 else 0.22)
 	p.region = Rect2(sprite.frame_coords.x * w, sprite.frame_coords.y * h, w, h)
 	p.rot = sprite.rotation
 	p.escala = sprite.scale.y
@@ -750,15 +770,6 @@ func _texto(pos: Vector2, contenido: String, color: Color, grande: bool, vida: f
 	p.crece = 0.12
 	p.desvanece = 0.35
 	_textos.particulas.append(p)
-
-
-# ------------------------------------------------------------ cooperativo online
-## Lo que se llama desde fuera pasa por aquí: se hace y, si este ordenador es el anfitrión de
-## una partida online, se apunta para que el invitado lo vea también (Red.fx). Por dentro el
-## jugo llama a las versiones con guion bajo, que no apuntan nada: así no sale nada dos veces.
-const REENVIABLES := [&"parar", &"sacudir", &"chispas", &"trozos", &"polvo", &"humo", &"cine", &"golpe_jugador",
-	&"camara_lenta", &"destello", &"al_disparar", &"al_impactar", &"al_explotar", &"aviso_nacimiento", &"roce",
-	&"remate", &"oleada", &"onda", &"numero_dano", &"texto"]
 
 
 func parar(seg: float, forzar := false) -> void:

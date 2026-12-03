@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Voltereta, órdago, mesas volcables, fiebre y los enemigos nuevos.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_mecanicas.gd
 
@@ -6,18 +6,6 @@ const NORMAL := 1  # GeneradorMazmorra.Tipo.NORMAL
 const DE_PIE := 0  # Mesa.Estado
 const VOLCADA := 1
 const ROTA := 2
-
-var _fallos := 0
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -396,5 +384,4 @@ func _correr() -> void:
 	_ok(J.vida_max == max1 - 1 and J.vida_max2 == max2 - 1 and J.vida <= J.vida_max and J.vida2 <= J.vida_max2, "la deuda cobra medio corazón a cada jugador")
 	J.quitar_coop()
 
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

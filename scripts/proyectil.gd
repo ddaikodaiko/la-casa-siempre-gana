@@ -11,6 +11,8 @@ var empuje := 60.0
 var escala := 1.0
 var fuerte := false  # deja estela y parpadea
 var giro := 0.0  # vueltas sobre sí misma (corcho, esquirlas); 0 = mira hacia donde va
+var causa: Dictionary = {}  # quién la disparó (solo las enemigas), ver Ataques.causa_en
+var casa: Node2D  # adonde vuelve un boomerang (el jugador que lo lanzó)
 
 var _vel := Vector2.ZERO
 var _vida := 1.0
@@ -30,8 +32,6 @@ var _paredes := 0
 var _metralla := false
 var _anulada := false
 var _t := 0.0
-var causa: Dictionary = {}  # quién la disparó (solo las enemigas), ver Ataques.causa_en
-var casa: Node2D  # adonde vuelve un boomerang (el jugador que lo lanzó)
 
 
 func iniciar_jugador(velocidad: Vector2, ataque: Dictionary, vida: float, dueno: Ataques) -> void:
@@ -108,6 +108,12 @@ func _physics_process(delta: float) -> void:
 		rotation = _vel.angle()
 	if fuerte:
 		self_modulate = Color(1.5, 1.3, 0.95) if int(_t * 25.0) % 2 == 0 else Color.WHITE
+	_golpear_horda()
+
+
+## Golpea a los enemigos que toca y decide qué hace después: saltar al siguiente, atravesar,
+## rebotar o desaparecer.
+func _golpear_horda() -> void:
 	for e in _dueno.horda.en_radio(position, radio_golpe):
 		if _golpeados.has(e):
 			continue
@@ -198,7 +204,8 @@ func _draw() -> void:
 		return
 	var largo := 13.0 if fuerte else 8.0
 	draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo, 0.0), Color(1.0, 0.75, 0.35, 0.5 if fuerte else 0.3), 2.0)
-	draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo * 0.55, 0.0), Color(1.0, 0.95, 0.8, 0.8 if fuerte else 0.55), 1.0)
+	draw_line(Vector2(-3.0, 0.0), Vector2(-3.0 - largo * 0.55, 0.0), Color(1.0, 0.95, 0.8, 0.8 if fuerte else 0.55),
+			1.0)
 
 
 func _mover_boomerang(delta: float) -> void:

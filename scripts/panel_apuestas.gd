@@ -133,7 +133,8 @@ func _menu() -> void:
 		return
 	if _maquina == "tragaperras":
 		var precio := Apuestas.precio_tragaperras(_sala, Juego.piso)
-		_boton(Idioma.t("TIRAR DE LA PALANCA (%d)") % precio, _tirar, Juego.oro_de() >= precio, Rect2(220, 222, 200, 18))
+		_boton(Idioma.t("TIRAR DE LA PALANCA (%d)") % precio, _tirar, Juego.oro_de() >= precio,
+				Rect2(220, 222, 200, 18))
 		_boton(Idioma.t("MARCHARSE"), _cerrar, true, Rect2(240, 246, 160, 18))
 		_sobre = _primer_activo()
 	else:
@@ -153,9 +154,11 @@ func _menu_ruleta() -> void:
 	for i in Apuestas.FICHAS.size():
 		var f: int = Apuestas.FICHAS[i]
 		var se_puede := abierta and Juego.oro_de() >= f
-		_boton(Idioma.t("FICHA %d") % f, _elegir_ficha.bind(f), se_puede, Rect2(150 + i * 86, 212, 80, 18), se_puede and _ficha == f)
+		_boton(Idioma.t("FICHA %d") % f, _elegir_ficha.bind(f), se_puede, Rect2(150 + i * 86, 212, 80, 18),
+				se_puede and _ficha == f)
 	var todo := abierta and Juego.oro_de() >= Apuestas.FICHAS[0]
-	_boton(Idioma.t("TODO (%d)") % Juego.oro_de(), _elegir_ficha.bind(0), todo, Rect2(150 + 3 * 86, 212, 80, 18), todo and _ficha == 0)
+	_boton(Idioma.t("TODO (%d)") % Juego.oro_de(), _elegir_ficha.bind(0), todo, Rect2(150 + 3 * 86, 212, 80, 18),
+			todo and _ficha == 0)
 	var cantidad := _cantidad()
 	if corazon:
 		_boton(Idioma.t("UN CORAZÓN AL ROJO"), _apostar.bind("rojo", true), abierta, Rect2(132, 236, 120, 18))
@@ -228,8 +231,10 @@ func _revelar() -> void:
 	_texto = String(_resultado.get("texto", ""))
 	var bueno: bool = _resultado.get("bueno", false)
 	var id := String(_resultado.get("id", ""))
-	_color_texto = COLOR_ORO if bueno else (COLOR_ROJO if Apuestas.MALOS.has(id) and not _resultado.get("salvado", false) else COLOR_CREMA)
-	if id == "777" or (_maquina == "ruleta" and _resultado.get("apuesta", "") == "cero" and _resultado.get("gana", false)):
+	_color_texto = (COLOR_ORO if bueno
+			else (COLOR_ROJO if Apuestas.MALOS.has(id) and not _resultado.get("salvado", false) else COLOR_CREMA))
+	if (id == "777"
+			or (_maquina == "ruleta" and _resultado.get("apuesta", "") == "cero" and _resultado.get("gana", false))):
 		Sonido.tocar("premio_gordo")
 		_destello = 1.0
 	elif bueno or _resultado.get("gana", false):
@@ -301,7 +306,8 @@ func _angulo_bola() -> float:
 func _radio_bola() -> float:
 	var k := _avance_ruleta()
 	var caida := clampf((k - 0.7) / 0.3, 0.0, 1.0)
-	return lerpf(RADIO_RUEDA - 6.0, RADIO_RUEDA - 17.0, caida) + (sin(_reloj * 40.0) * 1.5 if caida > 0.0 and caida < 1.0 else 0.0)
+	return (lerpf(RADIO_RUEDA - 6.0, RADIO_RUEDA - 17.0, caida)
+			+ (sin(_reloj * 40.0) * 1.5 if caida > 0.0 and caida < 1.0 else 0.0))
 
 
 # ---------------------------------------------------------------- tiempo y entrada
@@ -550,7 +556,8 @@ func _dibujar_tragaperras() -> void:
 	draw_rect(MUEBLE.grow(3.0), Color8(143, 35, 64))
 	draw_rect(MUEBLE, COLOR_ROJO.darkened(0.15))
 	draw_rect(Rect2(MUEBLE.position, Vector2(MUEBLE.size.x, 24)), COLOR_ORO.darkened(0.2))
-	draw_string(Juego.fuente_grande, MUEBLE.position + Vector2(0, 18), "7 7 7", HORIZONTAL_ALIGNMENT_CENTER, MUEBLE.size.x, 16, COLOR_ROJO)
+	draw_string(Juego.fuente_grande, MUEBLE.position + Vector2(0, 18), "7 7 7", HORIZONTAL_ALIGNMENT_CENTER,
+			MUEBLE.size.x, 16, COLOR_ROJO)
 	var girando := _fase == Fase.GIRANDO
 	for k in 12:
 		var encendida := (int(_t * (12.0 if girando else 3.0)) + k) % 3 == 0
@@ -597,7 +604,8 @@ func _dibujar_tragaperras() -> void:
 func _dibujar_premios() -> void:
 	var precio := Apuestas.precio_tragaperras(_sala, Juego.piso)
 	var buenos := [["siete", 3, Idioma.t("x10 Y UN OBJETO")], ["moneda", 3, Idioma.t("x3 LO PUESTO")],
-		["moneda", 2, Idioma.t("RECUPERAS LO PUESTO")], ["corazon", 3, Idioma.t("UN CORAZÓN")], ["carta", 3, Idioma.t("UNA CARTA")],
+		["moneda", 2, Idioma.t("RECUPERAS LO PUESTO")], ["corazon", 3, Idioma.t("UN CORAZÓN")],
+		["carta", 3, Idioma.t("UNA CARTA")],
 		["diamante", 3, Idioma.t("UN OBJETO")], ["ordago", 3, Idioma.t("UN ÓRDAGO")]]
 	var malos := [["calavera", 3, Idioma.t("PIERDES UN CORAZÓN")], ["gato", 3, Idioma.t("TE MALDICE UNA CARTA")],
 		["pistola", 3, Idioma.t("EMBOSCADA")], ["antifaz", 3, Idioma.t("TE ROBAN %d") % (precio * 2)]]
@@ -609,7 +617,8 @@ func _dibujar_premios() -> void:
 		_fila_premio(Vector2(430, 64 + i * 18), malos[i], COLOR_CREMA)
 	var suerte := Apuestas.prob_salvar(Juego.stat("suerte"))
 	if suerte > 0.0:
-		draw_multiline_string(Juego.fuente, Vector2(430, 150), Idioma.t("TU SUERTE ESQUIVA UN %d%% DE LOS CASTIGOS.") % roundi(suerte * 100.0),
+		draw_multiline_string(Juego.fuente, Vector2(430, 150),
+				Idioma.t("TU SUERTE ESQUIVA UN %d%% DE LOS CASTIGOS.") % roundi(suerte * 100.0),
 				HORIZONTAL_ALIGNMENT_LEFT, 190, 8, 2, Color8(108, 207, 148))
 	draw_string(Juego.fuente, Vector2(430, 186), Idioma.t("TIRADAS: %d") % Apuestas.tiradas(_sala, "tragaperras"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
@@ -623,7 +632,8 @@ func _fila_premio(p: Vector2, fila: Array, color: Color) -> void:
 		if nombre != "":
 			_simbolo(nombre, caja)
 		else:
-			draw_string(Juego.fuente, caja.position + Vector2(0, 12), "?", HORIZONTAL_ALIGNMENT_CENTER, 16, 8, COLOR_GRIS)
+			draw_string(Juego.fuente, caja.position + Vector2(0, 12), "?", HORIZONTAL_ALIGNMENT_CENTER, 16, 8,
+					COLOR_GRIS)
 	draw_string(Juego.fuente, p + Vector2(56, 12), fila[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
 
 
@@ -649,7 +659,8 @@ func _dibujar_ruleta() -> void:
 		for k in 4:
 			puntos.append(c + Vector2.RIGHT.rotated(a0 + paso * (3 - k) / 3.0) * (RADIO_RUEDA - 26.0))
 		draw_colored_polygon(puntos, _color_numero(Apuestas.RUEDA[i]))
-		draw_line(c + Vector2.RIGHT.rotated(a0) * (RADIO_RUEDA - 26.0), c + Vector2.RIGHT.rotated(a0) * (RADIO_RUEDA - 12.0), COLOR_ORO.darkened(0.3), 1.0)
+		draw_line(c + Vector2.RIGHT.rotated(a0) * (RADIO_RUEDA - 26.0),
+				c + Vector2.RIGHT.rotated(a0) * (RADIO_RUEDA - 12.0), COLOR_ORO.darkened(0.3), 1.0)
 	draw_arc(c, RADIO_RUEDA - 12.0, 0.0, TAU, 64, COLOR_ORO.darkened(0.3), 1.0)
 	draw_circle(c, RADIO_RUEDA - 26.0, Color8(84, 44, 34))
 	draw_circle(c, RADIO_RUEDA - 32.0, Color8(31, 92, 80))
@@ -668,7 +679,8 @@ func _dibujar_ruleta() -> void:
 		var numero := int(_resultado.numero)
 		draw_circle(c, 15.0, _color_numero(numero))
 		draw_arc(c, 15.0, 0.0, TAU, 32, COLOR_ORO, 1.5)
-		draw_string(Juego.fuente_grande, c + Vector2(-20, 6), str(numero), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, COLOR_CREMA)
+		draw_string(Juego.fuente_grande, c + Vector2(-20, 6), str(numero), HORIZONTAL_ALIGNMENT_CENTER, 40, 16,
+				COLOR_CREMA)
 	_dibujar_tapete()
 
 
@@ -690,21 +702,26 @@ func _dibujar_tapete() -> void:
 	draw_rect(Rect2(fondo.position, Vector2(mitad - 1, fondo.size.y)), COLOR_ROJO.darkened(0.2))
 	draw_rect(Rect2(fondo.position + Vector2(mitad + 1, 0), Vector2(mitad - 1, fondo.size.y)), COLOR_NEGRO)
 	draw_rect(fondo, COLOR_ORO.darkened(0.3), false, 1.0)
-	draw_string(Juego.fuente, fondo.position + Vector2(0, 12), Idioma.t("ROJO"), HORIZONTAL_ALIGNMENT_CENTER, mitad, 8, COLOR_CREMA)
-	draw_string(Juego.fuente, fondo.position + Vector2(mitad, 12), Idioma.t("NEGRO"), HORIZONTAL_ALIGNMENT_CENTER, mitad, 8, COLOR_CREMA)
+	draw_string(Juego.fuente, fondo.position + Vector2(0, 12), Idioma.t("ROJO"), HORIZONTAL_ALIGNMENT_CENTER, mitad, 8,
+			COLOR_CREMA)
+	draw_string(Juego.fuente, fondo.position + Vector2(mitad, 12), Idioma.t("NEGRO"), HORIZONTAL_ALIGNMENT_CENTER,
+			mitad, 8, COLOR_CREMA)
 	# Lo último que ha salido, de izquierda (lo más reciente) a derecha.
 	var historial: Array = _sala.get("historial_ruleta", [])
 	var desde := 0 if _fase == Fase.MENU else 1  # mientras gira no se enseña lo que va a salir
 	var y := fondo.end.y + 22
-	draw_string(Juego.fuente, Vector2(TAPETE.x, y - 4), Idioma.t("ÚLTIMOS:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS)
+	draw_string(Juego.fuente, Vector2(TAPETE.x, y - 4), Idioma.t("ÚLTIMOS:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_GRIS)
 	for i in range(desde, historial.size()):
 		var p := Vector2(TAPETE.x + 64 + (i - desde) * 22, y - 8)
 		var numero := int(historial[i])
 		draw_circle(p, 9.0, _color_numero(numero))
 		draw_string(Juego.fuente, p + Vector2(-10, 4), str(numero), HORIZONTAL_ALIGNMENT_CENTER, 20, 8, COLOR_CREMA)
 	var quedan := Apuestas.TIRADAS_RULETA - Apuestas.tiradas(_sala, "ruleta")
-	var aviso := Idioma.t("EL CRUPIER HA CERRADO LA MESA.") if quedan <= 0 else Idioma.t("QUEDAN %d TIRADAS EN ESTA MESA.") % quedan
-	draw_string(Juego.fuente, Vector2(TAPETE.x, y + 20), aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_GRIS if quedan > 0 else COLOR_ROJO)
+	var aviso := (Idioma.t("EL CRUPIER HA CERRADO LA MESA.") if quedan <= 0
+			else Idioma.t("QUEDAN %d TIRADAS EN ESTA MESA.") % quedan)
+	draw_string(Juego.fuente, Vector2(TAPETE.x, y + 20), aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			COLOR_GRIS if quedan > 0 else COLOR_ROJO)
 
 
 func _casilla_tapete(caja: Rect2, numero: int, ganador: int) -> void:
@@ -713,4 +730,5 @@ func _casilla_tapete(caja: Rect2, numero: int, ganador: int) -> void:
 		color = color.lightened(0.35 + 0.25 * sin(_t * 10.0))
 	draw_rect(caja, color)
 	draw_rect(caja, COLOR_ORO.darkened(0.3) if numero != ganador else COLOR_ORO, false, 1.0)
-	draw_string(Juego.fuente, caja.position + Vector2(0, caja.size.y * 0.5 + 4), str(numero), HORIZONTAL_ALIGNMENT_CENTER, caja.size.x, 8, COLOR_CREMA)
+	draw_string(Juego.fuente, caja.position + Vector2(0, caja.size.y * 0.5 + 4), str(numero),
+			HORIZONTAL_ALIGNMENT_CENTER, caja.size.x, 8, COLOR_CREMA)

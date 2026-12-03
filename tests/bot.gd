@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Juega partidas enteras cruzando las puertas de verdad.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=invencible partidas=1
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20
@@ -6,6 +6,11 @@ extends SceneTree
 ##   coop=1: cooperativo, con un J2 en el "mando 1" (eventos de stick inventados) que también
 ##   esquiva, rueda y lanza órdagos. desfile=1: el desfile de jefes. pisos=N para en cuanto llega al piso N+1.
 ## Con capturas=DIRECTORIO guarda imágenes (necesita pantalla).
+##   cinematica=1: con la presentación de los jefes, como en el juego (las pruebas la apagan).
+##   caos=1: pausa y reanuda a ratos, sobre todo al cruzar puertas y en plena presentación,
+##   para buscar estados de los que el juego no sale (el bot lo cuenta como sala interminable
+##   o puerta que no se cruza). semilla=N fija el azar del caos. mirar=1: sin tocar nada mientras
+##   sale la presentación (si no, la primera tecla la salta).
 
 # Mismos valores que Recogible.Clase: nombrar esa clase aquí la compilaría antes que los autoloads.
 const CARTA := 2
@@ -30,7 +35,11 @@ var _golpes := {"contacto": 0, "bala": 0, "otro": 0}  # qué te ha dado, en toda
 var _peligro := "otro"  # lo que tenía encima en el último fotograma (si el golpe mata, ya no está)
 var _coop := false
 var _stick := Vector2(9, 9)  # lo último que se mandó al stick del J2 (para no repetir eventos)
+var _caos := RandomNumberGenerator.new()
+var _caos_pausa := 0  # fotogramas que le quedan a la pausa que ha puesto el caos (0: ninguna)
+var _caos_veces := {"puerta": 0, "presentacion": 0, "otra": 0}
 const MANDO_J2 := 1
+const MENU_PAUSA := 2  # Menu.Vista.PAUSA (nombrar Menu aquí la compilaría antes que los autoloads)
 
 
 func _initialize() -> void:
@@ -38,6 +47,10 @@ func _initialize() -> void:
 		var t := a.split("=")
 		_args[t[0]] = t[1]
 	_capturas = _args.get("capturas", "")
+	if _args.get("caos", "0") == "1":
+		_caos.seed = int(_args.get("semilla", str(randi())))
+		print("caos con semilla ", _caos.seed)
+		physics_frame.connect(_hacer_caos)
 	Engine.max_physics_steps_per_frame = 64
 	Engine.time_scale = 1.0
 	_correr.call_deferred()
@@ -71,6 +84,10 @@ func _correr() -> void:
 	print("PISOS %s  BAJAS/SEG %.2f  SALA_MEDIANA %.1fs" % [", ".join(claves.map(func(k): return "%d:%d" % [k, pisos[k]])), bajas / maxf(tiempo, 1.0), mediana])
 	print("GOLPES contacto=%d bala=%d otro=%d" % [_golpes.contacto, _golpes.bala, _golpes.otro])
 	print("VICTORIAS %d/%d" % [victorias, partidas])
+	if _args.get("caos", "0") == "1":
+		print("CAOS pausas al cruzar puerta=%d en la presentación=%d otras=%d (fotogramas de presentación: %d)" % [
+				_caos_veces.puerta, _caos_veces.presentacion, _caos_veces.otra, _caos_veces.get("fotogramas_presentacion", 0)])
+	await _soltar_audio()
 	quit()
 
 
@@ -90,6 +107,8 @@ func _jugar(invencible: bool) -> Dictionary:
 	if _coop:
 		# El J1 con el teclado (WASD) y el J2 con el mando 1: así se prueba que cada uno mueve al suyo.
 		m._coop_cfg = {"personaje2": ids[(_partida + 1) % ids.size()], "entrada1": -1, "entrada2": MANDO_J2}
+	if _args.get("cinematica", "0") == "1":
+		J.cinematica_jefe = true  # Juego la apaga al ver "-s" en la línea de órdenes
 	m.empezar_partida(ids[_partida % ids.size()], int(_args.get("mesa", "0")), modo == "extremo", modo == "imposible", _args.get("desfile", "0") == "1")
 	_salas_t = []
 	var P = load("res://scripts/progreso.gd")
@@ -495,6 +514,8 @@ func _stick_j2(v: Vector2) -> void:
 
 
 func _boton_j2(boton: int) -> void:
+	if _mirando():
+		return
 	for pulsado in [true, false]:
 		var e := InputEventJoypadButton.new()
 		e.device = MANDO_J2
@@ -504,7 +525,7 @@ func _boton_j2(boton: int) -> void:
 
 
 func _pulsar(tecla: Key, si: bool) -> void:
-	if _pulsadas.get(tecla, false) == si:
+	if _pulsadas.get(tecla, false) == si or _mirando():
 		return
 	_pulsadas[tecla] = si
 	var e := InputEventKey.new()
@@ -533,3 +554,45 @@ func _captura(nombre: String) -> void:
 	await process_frame
 	root.get_texture().get_image().save_png("%s/%s.png" % [_capturas, nombre])
 	Engine.time_scale = escala
+
+
+## caos=1: en cada fotograma, a veces, la pausa del menú (la de Start o Esc) y al rato se
+## reanuda como con CONTINUAR. Donde más pausa es donde el juego espera algo: el fundido de
+## una puerta y la presentación del jefe.
+func _hacer_caos() -> void:
+	if m == null or not is_instance_valid(m) or not m.is_inside_tree():
+		return
+	if m._cinematica != null and m._cinematica.en_curso():
+		_caos_veces["fotogramas_presentacion"] = int(_caos_veces.get("fotogramas_presentacion", 0)) + 1
+	if _caos_pausa > 0:
+		_caos_pausa -= 1
+		# Se reanuda como CONTINUAR, y solo si lo que hay abierto es la pausa que ha puesto el caos.
+		if _caos_pausa == 0 and paused and m._menu.visible and m._menu._vista == MENU_PAUSA:
+			m._menu.cerrar()
+			m._reanudar()
+		return
+	if paused:
+		return  # una pausa del propio juego (selector, panel...): esa la lleva el bot
+	var momento := "otra"
+	var prob := 0.002
+	if m._cambiando_sala:
+		momento = "puerta"
+		prob = 0.5
+	elif m._cinematica != null and m._cinematica.en_curso():
+		momento = "presentacion"
+		prob = 0.05
+	if _caos.randf() < prob:
+		m.quizas_pausar()
+		if paused:
+			_caos_veces[momento] += 1
+			_caos_pausa = _caos.randi_range(1, 20)
+
+
+## mirar=1: mientras sale la presentación del jefe, el bot no toca nada (cualquier tecla la salta).
+## Tampoco mientras dura una pausa del caos: con el menú de pausa abierto, sus teclas y la A del J2
+## elegirían opciones del menú (PORTADA, por ejemplo), y eso ya no sería caos sino otra partida.
+func _mirando() -> bool:
+	if _caos_pausa > 0:
+		return true
+	return (_args.get("mirar", "0") == "1" and m != null and is_instance_valid(m)
+			and m._cinematica != null and m._cinematica.en_curso())

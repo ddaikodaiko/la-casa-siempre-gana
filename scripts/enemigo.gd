@@ -3,6 +3,9 @@ extends Sprite2D
 ## Un enemigo de la horda. Sin físicas: la horda los mueve a todos a mano,
 ## porque en el navegador cientos de cuerpos físicos irían a tirones.
 
+# Rangos, al estilo de los ARPG: normal, raro (un modificador) y élite (dos y nombre propio).
+enum Rango { NORMAL, RARO, ELITE }
+
 const TIPOS := {
 	"ficha": {"vida": 6.0, "vel": 44.0, "radio": 6.0, "oro": 0.35},
 	"dado": {"vida": 4.0, "vel": 86.0, "radio": 5.0, "oro": 0.45},
@@ -62,8 +65,6 @@ const PLACAJE_VEL := 300.0
 const VENGANZA_ELITE := 10  # balas que suelta un élite al morir
 const VENGANZA_BOMBA := 6  # y un dado bomba, si lo matas antes de que llegue
 const APLASTE := 0.32
-# Rangos, al estilo de los ARPG: normal, raro (un modificador) y élite (dos y nombre propio).
-enum Rango { NORMAL, RARO, ELITE }
 const VIDA_RARO := 1.6
 const ESCALA_RARO := 1.15
 const FURIA_RARO := 1.2  # los raros atacan un 20 % más a menudo: su "daño algo mayor"
@@ -113,6 +114,8 @@ const ETIQUETA_NOMBRE_SEG := 2.5  # lo que se ve el nombre del élite antes de p
 # Los camareros (el botones) salen con uno de estos uniformes.
 const VARIANTES := {"botones": ["botones", "botones_2", "botones_3"]}
 
+static var _materiales := {}
+
 var tipo := ""
 var vida := 1.0
 var vida_max := 1.0
@@ -126,6 +129,11 @@ var monedas_al_morir := 0
 var elite := false
 var hace_contacto := true
 var desesperado := false
+# Rango y modificadores (ver hacer_rango).
+var rango := 0
+var mods: Array = []
+var nombre_rango := ""
+var golpes_al_nacer := -1  # main lo apunta al nacer un élite: logro de matarlo sin recibir daño
 
 var _t := 0.0
 var _nacer := NACIMIENTO_SEG
@@ -147,11 +155,6 @@ var _escala_base := Vector2.ONE
 var _animo_t := 0.0
 var _aura_t := 0.0
 var _reventado := false
-# Rango y modificadores (ver hacer_rango).
-var rango := 0
-var mods: Array = []
-var nombre_rango := ""
-var golpes_al_nacer := -1  # main lo apunta al nacer un élite: logro de matarlo sin recibir daño
 var _blindaje := false
 var _furia := 1.0
 var _mirando := Vector2.RIGHT
@@ -159,8 +162,6 @@ var _vampiro_t := VAMPIRO_SEG
 var _salto_t := SALTO_SEG
 var _rastro_t := 0.0
 var _rastro_desde := Vector2.ZERO
-
-static var _materiales := {}
 
 
 func configurar(nombre: String, multiplicador_vida: float) -> void:
@@ -256,7 +257,8 @@ static func prob_rangos(piso: int, mesa: int, pisos_extra: int, mult := 1.0) -> 
 ## Decide el rango y los modificadores de uno que va a nacer. Todo sale de azar (el de la
 ## partida), y siempre con las mismas tiradas: una para el rango y una por modificador.
 ## Devuelve [rango, modificadores].
-static func tirar_rango(azar: RandomNumberGenerator, nombre: String, prob: Vector2, puede_raro := true, puede_elite := true) -> Array:
+static func tirar_rango(azar: RandomNumberGenerator, nombre: String, prob: Vector2, puede_raro := true,
+		puede_elite := true) -> Array:
 	if not (puede_raro or puede_elite):
 		return [Rango.NORMAL, []]
 	var t := azar.randf()
@@ -346,7 +348,8 @@ func _tick_mods(delta: float, horda: Horda, dist: float) -> void:
 		if _vampiro_t <= 0.0:
 			_vampiro_t = VAMPIRO_SEG
 			for otro in horda.en_radio(position, VAMPIRO_RADIO):
-				# Solo cura a la tropa normal: ni a sí mismo ni a otros raros o élites, o habría salas imposibles de limpiar.
+				# Solo cura a la tropa normal: ni a sí mismo ni a otros raros o élites, o habría salas imposibles de
+				# limpiar.
 				if otro != self and otro.rango == Rango.NORMAL and not (otro is Jefe) and otro.vida < otro.vida_max:
 					otro.vida = minf(otro.vida + otro.vida_max * VAMPIRO_CURA, otro.vida_max)
 	if mods.has("salto"):
@@ -376,7 +379,8 @@ func dano_golpe() -> int:
 
 static func ritmo_balas() -> float:
 	# Hardcore: cada piso las balas van un 5 % más rápidas.
-	return (VEL_BALAS_EXTREMO if Juego.extremo else VEL_BALAS) * (1.0 + 0.05 * (Juego.piso - 1)) * Juego.balas_sala * (PAREJA_BALAS if Juego.coop else 1.0)
+	return (VEL_BALAS_EXTREMO if Juego.extremo else VEL_BALAS) * (1.0
+			+ 0.05 * (Juego.piso - 1)) * Juego.balas_sala * (PAREJA_BALAS if Juego.coop else 1.0)
 
 
 func activo() -> bool:
@@ -422,47 +426,45 @@ func actualizar(delta: float, horda: Horda) -> void:
 ## Cada tipo decide aquí cómo se mueve. Devuelve su velocidad.
 func _decidir(direccion: Vector2, dist: float, delta: float, horda: Horda) -> Vector2:
 	frame = int(_t * 9.0) % 4
+	var mov := direccion * vel
 	match tipo:
 		"ficha":
-			return _cortar_paso(direccion, dist, horda)
+			mov = _cortar_paso(direccion, dist, horda)
 		"dado":
 			# Vuela en zigzag: más difícil de esquivar que de matar.
-			return direccion.rotated(sin(_t * 5.0 + _fase) * 0.9) * vel
+			mov = direccion.rotated(sin(_t * 5.0 + _fase) * 0.9) * vel
 		"sota":
-			return _sota(direccion, dist, delta, horda)
+			mov = _sota(direccion, dist, delta, horda)
 		"naipe":
-			return _naipe(direccion, delta)
+			mov = _naipe(direccion, delta)
 		"joker":
 			_joker(direccion, delta, horda)
-			return Vector2.ZERO
+			mov = Vector2.ZERO
 		"cubilete":
 			_cubilete(delta, horda)
-			return direccion * vel
 		"ficha_oro":
 			# Sale corriendo y suelta un buen premio si la pillas.
 			monedas_al_morir = 8
-			return -direccion.rotated(sin(_t * 2.0 + _fase) * 0.8) * vel
+			mov = -direccion.rotated(sin(_t * 2.0 + _fase) * 0.8) * vel
 		"camara":
 			_camara(direccion, delta, horda)
-			return Vector2.ZERO
+			mov = Vector2.ZERO
 		"ratero":
-			return _ratero(direccion, dist, horda)
+			mov = _ratero(direccion, dist, horda)
 		"dado_bomba":
 			if dist < 24.0:
 				_explotar(horda)
-			return direccion * vel
 		"reina":
 			_reina(delta, horda)
-			return direccion * vel
 		"portero":
-			return _portero(direccion, dist, delta)
+			mov = _portero(direccion, dist, delta)
 		"crupier":
-			return _crupier(direccion, dist, delta, horda)
+			mov = _crupier(direccion, dist, delta, horda)
 		"maton":
-			return _maton(direccion, delta, horda)
+			mov = _maton(direccion, delta, horda)
 		"botones":
-			return _botones(direccion, dist, delta, horda)
-	return direccion * vel
+			mov = _botones(direccion, dist, delta, horda)
+	return mov
 
 
 ## Para pintar el aviso: hacia dónde va a salir el ataque que prepara y hasta dónde llega
@@ -507,10 +509,12 @@ func _animar_vecinos(delta: float, horda: Horda) -> void:
 func al_morir(horda: Horda) -> void:
 	if horda.enemigos.is_empty() or tipo == "jefe":
 		return
-	var balas := (PAREJA_VENGANZA_ELITE if Juego.coop else VENGANZA_ELITE) if elite else VENGANZA_BOMBA if tipo == "dado_bomba" and not _reventado else 0
+	var balas := ((PAREJA_VENGANZA_ELITE if Juego.coop else VENGANZA_ELITE) if elite else VENGANZA_BOMBA
+			if tipo == "dado_bomba" and not _reventado else 0)
 	var giro := randf() * TAU
 	for i in balas:
-		horda.ataques.bala_enemiga(position, Vector2.RIGHT.rotated(giro + TAU * i / balas) * 95.0 * ritmo_balas(), "moneda")
+		horda.ataques.bala_enemiga(position, Vector2.RIGHT.rotated(giro + TAU * i / balas) * 95.0 * ritmo_balas(),
+				"moneda")
 	if balas > 0:
 		Sonido.tocar("explosion", 1.5, -8.0)
 	if mods.has("explosivo") and horda.ataques != null:
@@ -581,7 +585,8 @@ func _crupier(direccion: Vector2, dist: float, delta: float, horda: Horda) -> Ve
 			_modo = 0
 			_accion = randf_range(2.0, 2.8) * cadencia()
 			for i in 3:
-				horda.ataques.bala_enemiga(position, direccion.rotated((i - 1) * 0.28) * 105.0 * ritmo_balas(), "naipe_bala")
+				horda.ataques.bala_enemiga(position, direccion.rotated((i - 1) * 0.28) * 105.0 * ritmo_balas(),
+						"naipe_bala")
 		return Vector2.ZERO
 	frame = int(_t * 7.0) % 3
 	if _accion <= 0.0:
@@ -657,7 +662,8 @@ func _camara(direccion: Vector2, delta: float, horda: Horda) -> void:
 		# Hardcore: la cámara ya no dispara a donde estás, sino a donde vas.
 		var rapidez := 120.0 * ritmo_balas()
 		var hacia := _adelantar(horda, position.distance_to(_blanco(horda).global_position) / rapidez * 0.8) - position
-		horda.ataques.bala_enemiga(position, (hacia.normalized() if hacia.length() > 1.0 else direccion) * rapidez, "moneda")
+		horda.ataques.bala_enemiga(position, (hacia.normalized() if hacia.length() > 1.0 else direccion) * rapidez,
+				"moneda")
 
 
 ## Roba unas monedas y huye: si lo eliminas, las recuperas.

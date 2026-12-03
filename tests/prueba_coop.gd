@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Cooperativo local: dos jugadores en la misma sala, con eventos inventados de dos
 ## dispositivos (en headless no hay mandos de verdad).
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_coop.gd
@@ -7,23 +7,12 @@ const CARTA := 2  # Recogible.Clase
 const CORAZON := 1
 const EVENTO := 7
 
-var _fallos := 0
 var Mando: GDScript = load("res://scripts/mando.gd")
 var Combo: GDScript = load("res://scripts/combo.gd")
 var Guardado: GDScript = load("res://scripts/guardado.gd")
 var Progreso: GDScript = load("res://scripts/progreso.gd")
 var J: Node
 var m
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(condicion: bool, que: String) -> void:
-	print("bien: " if condicion else "MAL:  ", que)
-	if not condicion:
-		_fallos += 1
 
 
 func _esperar(fotogramas: int) -> void:
@@ -103,8 +92,7 @@ func _correr() -> void:
 	await _paneles_con_teclado()
 	await _fila_con_dos_mandos()
 	await _solitario()
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 # ------------------------------------------------ selección de personaje
@@ -950,7 +938,7 @@ func _inventarios_en_sala() -> void:
 	m._al_transformarse("mafioso")
 	_ok(j2._sprite.modulate != t2antes and j1._sprite.modulate == t1, "el tinte de la transformación es solo del J2 (su dueño)")
 	J.transformaciones2 = []
-	j2.teñir(Color.WHITE)
+	j2.tintar(Color.WHITE)
 	await _esperar(2)
 
 

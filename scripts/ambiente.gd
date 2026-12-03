@@ -15,7 +15,8 @@ const ZOOM_MAX := 1.1  # antes 1,06: los momentos de cine se acercan más
 const TOPE_LUCES_BALA := 110  # balas enemigas que iluminan el suelo
 const CINE_ALTO := 20.0  # píxeles de cada franja negra en los momentos de cine
 # Los focos del casino que barren la sala en plena pelea, un color por piso.
-const COLOR_FOCOS := [Color(1.0, 0.85, 0.55), Color(0.55, 0.8, 1.0), Color(0.55, 1.0, 0.7), Color(1.0, 0.65, 0.35), Color(1.0, 0.4, 0.5)]
+const COLOR_FOCOS := [Color(1.0, 0.85, 0.55), Color(0.55, 0.8, 1.0), Color(0.55, 1.0, 0.7), Color(1.0, 0.65, 0.35),
+		Color(1.0, 0.4, 0.5)]
 const OLEADA_DURA := 1.5  # lo que dura el rótulo de una oleada
 # Los que avisan antes de atacar con su fotograma 3.
 const AVISAN := {"crupier": true, "maton": true, "botones": true, "naipe": true, "sota": true}
@@ -29,18 +30,14 @@ const COLOR_FIEBRE := Color8(240, 129, 60)
 # (los élites primero) y sin solaparse. A los demás los distingue el aura.
 const ETIQUETAS_MAX := 4
 
+var otros: Array = []  # cooperativo: el J2 (lo pone Jugo.poner_segundo)
 
-## Una capa que se pinta llamando a una función del ambiente.
-class Lienzo extends Node2D:
-	var pintar: Callable
-
-	func _draw() -> void:
-		pintar.call(self)
-
+var tex_luz: Texture2D
+var tex_sombra: Texture2D
+var tex_disco: Texture2D
 
 var _mundo: Node2D
 var _jugador  # el de player.gd
-var otros: Array = []  # cooperativo: el J2 (lo pone Jugo.poner_segundo)
 var _con_etiqueta: Array = []  # los raros y élites que enseñan etiqueta este frame
 var _cand_e: Array = []  # candidatos a etiqueta, del más cercano al más lejano
 var _cand_d: Array = []
@@ -55,10 +52,6 @@ var _post_raiz: Node2D
 var _post: ColorRect
 var _mat: ShaderMaterial
 var _rotulos: Lienzo
-
-var tex_luz: Texture2D
-var tex_sombra: Texture2D
-var tex_disco: Texture2D
 var _tex_quemado: Texture2D
 var _tex_adornos: Texture2D
 
@@ -97,6 +90,14 @@ var _oleada_t := 0.0
 var _oleada_texto := ""
 var _oleada_ultima := false
 var _oleada_grande := false
+
+
+## Una capa que se pinta llamando a una función del ambiente.
+class Lienzo extends Node2D:
+	var pintar: Callable
+
+	func _draw() -> void:
+		pintar.call(self)
 
 
 func preparar(mundo: Node2D, _ui: Node, jugador, jugo) -> void:
@@ -380,7 +381,7 @@ func pieza(p: Dictionary) -> void:
 func golpe_zoom(cantidad: float, pos := CENTRO_PANTALLA) -> void:
 	if not Juego.sacudida:
 		return
-	var nuevo := minf(1.0 + cantidad, ZOOM_MAX)
+	var nuevo := minf(1.0 + cantidad * Juego.escala_sacudida(), ZOOM_MAX)
 	if nuevo <= _zoom:
 		return
 	_zoom = nuevo
@@ -435,7 +436,7 @@ func _actualizar_post(real: float) -> void:
 		lineas = 0.3
 	if _jugador != null and _jugador.rodando():
 		lineas = maxf(lineas, 0.25)
-	var suave := 1.0 if Juego.sacudida else 0.45  # sin sacudida, todo más tranquilo
+	var suave := (0.7 if Juego.sacudida_suave else 1.0) if Juego.sacudida else 0.45  # sin sacudida, todo más tranquilo
 	_fiebre_v = lerpf(_fiebre_v, maxf(fiebre, 1.0 if desatado else 0.0), k)
 	_lineas_v = lerpf(_lineas_v, lineas * suave, clampf(real * 10.0, 0.0, 1.0))
 	_desatado_v = lerpf(_desatado_v, 1.0 if desatado else 0.0, k)
@@ -472,20 +473,23 @@ func _pintar_restos(l: Node2D) -> void:
 		for q in _quemados:
 			l.draw_set_transform(q[0], q[2], Vector2(q[1], q[1]))
 			# Hollín más oscuro que cualquier suelo: vale igual en los pisos teñidos.
-			l.draw_texture_rect_region(_tex_quemado, Rect2(-lado * 0.5, -lado * 0.5, lado, lado), Rect2(q[3] * lado, 0, lado, lado), Color(0.45, 0.4, 0.5, 0.75))
+			l.draw_texture_rect_region(_tex_quemado, Rect2(-lado * 0.5, -lado * 0.5, lado, lado),
+					Rect2(q[3] * lado, 0, lado, lado), Color(0.45, 0.4, 0.5, 0.75))
 	for p in _piezas:
 		var region: Rect2 = p[1]
 		var escala: float = p[4]
 		l.draw_set_transform(p[2], p[3], Vector2(-escala if p[6] else escala, escala))
 		var color: Color = p[5]
 		# Apagados y medio transparentes: cuentan lo que pasó sin parecerse a una bala.
-		l.draw_texture_rect_region(p[0], Rect2(-region.size * 0.5, region.size), region, Color(color.darkened(0.55), 0.7))
+		l.draw_texture_rect_region(p[0], Rect2(-region.size * 0.5, region.size), region,
+				Color(color.darkened(0.55), 0.7))
 	l.draw_set_transform(Vector2.ZERO)
 
 
 func _pintar_penumbra(l: Node2D) -> void:
 	if _penumbra_v > 0.005:
-		l.draw_rect(Rect2(-MARGEN_POST, -MARGEN_POST, 640 + MARGEN_POST * 2.0, 360 + MARGEN_POST * 2.0), Color(0.02, 0.01, 0.07, _penumbra_v))
+		l.draw_rect(Rect2(-MARGEN_POST, -MARGEN_POST, 640 + MARGEN_POST * 2.0, 360 + MARGEN_POST * 2.0),
+				Color(0.02, 0.01, 0.07, _penumbra_v))
 
 
 ## Los focos del casino: barren la sala mientras dura la pelea y dan un latigazo con cada
@@ -497,7 +501,8 @@ func _pintar_focos(l: Node2D, horda) -> void:
 	var color: Color = COLOR_FOCOS[clampi(_piso - 1, 0, COLOR_FOCOS.size() - 1)]
 	for i in 3:
 		var fase := i * 2.1
-		var p := Vector2(320.0 + cos(_t * (0.5 + i * 0.13) + fase) * 250.0, 160.0 + sin(_t * (0.8 + i * 0.17) + fase * 1.7) * 85.0)
+		var p := Vector2(320.0 + cos(_t * (0.5 + i * 0.13) + fase) * 250.0,
+				160.0 + sin(_t * (0.8 + i * 0.17) + fase * 1.7) * 85.0)
 		var tam := Vector2(170, 118)
 		if i == 0 and horda != null and is_instance_valid(horda.jefe):
 			p = horda.jefe.position + Vector2(0, 8)
@@ -528,17 +533,21 @@ func _pintar_luces_horda(l: Node2D, horda) -> void:
 		elif e.rango == Enemigo.Rango.RARO:
 			var r: float = e.radio * 2.8
 			var a := 0.18 + 0.06 * sin(_t * 5.0 + e.position.x)
-			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false, Color(Enemigo.COLOR_RARO, a))
+			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false,
+					Color(Enemigo.COLOR_RARO, a))
 		elif e.elite:
 			var r: float = e.radio * 3.2
 			var a := 0.22 + 0.08 * sin(_t * 6.0 + e.position.x)
-			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false, Color(COLOR_ORO, a))
+			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false,
+					Color(COLOR_ORO, a))
 		elif e.desesperado:
 			var r: float = e.radio * 2.6
-			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false, Color(1.0, 0.25, 0.25, 0.26 + 0.1 * sin(_t * 14.0 + e.position.y)))
+			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), false,
+					Color(1.0, 0.25, 0.25, 0.26 + 0.1 * sin(_t * 14.0 + e.position.y)))
 		elif AVISAN.has(e.tipo) and e.frame == 3:
 			var r: float = e.radio * 3.0
-			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.85, 0.4, 0.4))
+			l.draw_texture_rect(tex_luz, Rect2(e.position - Vector2(r, r), Vector2(r, r) * 2.0), false,
+					Color(1.0, 0.85, 0.4, 0.4))
 
 
 func _pintar_luz(l: Node2D) -> void:
@@ -558,7 +567,8 @@ func _pintar_luz(l: Node2D) -> void:
 			var c: Color = sala.rotulo[2]
 			var k := _encendido_k(1.3) * (0.85 + 0.15 * sin(_t * 9.0))
 			l.draw_texture_rect(tex_luz, Rect2(p - Vector2(44, 34), Vector2(88, 68)), false, Color(c, 0.4 * k))
-			l.draw_texture_rect_region(_tex_adornos, Rect2(p - Vector2(8, 8), Vector2(16, 16)), Rect2(sala.rotulo[0] * 16, 0, 16, 16), Color(c, k))
+			l.draw_texture_rect_region(_tex_adornos, Rect2(p - Vector2(8, 8), Vector2(16, 16)),
+					Rect2(sala.rotulo[0] * 16, 0, 16, 16), Color(c, k))
 	if _jugador != null:
 		_luz_jugador(l, _jugador)
 	for o in otros:
@@ -575,8 +585,10 @@ func _pintar_luz(l: Node2D) -> void:
 		var ancho: float = col[3] * 3.0
 		var alto: float = 90.0 + col[3] * 3.0
 		var a := sin(avance * PI) * 0.55
-		l.draw_texture_rect(tex_luz, Rect2(col[0].x - ancho * 0.5, col[0].y - alto + col[3], ancho, alto), false, Color(0.75, 0.6, 1.0, a))
-		l.draw_texture_rect(tex_luz, Rect2(col[0] - Vector2(ancho, ancho * 0.5), Vector2(ancho * 2.0, ancho)), false, Color(0.8, 0.6, 1.0, a * 0.6))
+		l.draw_texture_rect(tex_luz, Rect2(col[0].x - ancho * 0.5, col[0].y - alto + col[3], ancho, alto), false,
+				Color(0.75, 0.6, 1.0, a))
+		l.draw_texture_rect(tex_luz, Rect2(col[0] - Vector2(ancho, ancho * 0.5), Vector2(ancho * 2.0, ancho)), false,
+				Color(0.8, 0.6, 1.0, a * 0.6))
 	var horda = _horda()
 	_pintar_focos(l, horda)
 	if horda != null:
@@ -638,9 +650,11 @@ func _pintar_sombras(l: Node2D) -> void:
 				var pulso := 0.5 + 0.5 * sin(_t * 6.0 + e.position.y)
 				var color_aro: Color = Enemigo.COLOR_ELITE if e.elite else Enemigo.COLOR_RARO
 				l.draw_set_transform(e.position + Vector2(0, pie), 0.0, Vector2(1.0, 0.36))
-				l.draw_arc(Vector2.ZERO, ancho * 0.65 + 2.0 + pulso, 0.0, TAU, 24, Color(color_aro, 0.5 + 0.3 * pulso), 1.0)
+				l.draw_arc(Vector2.ZERO, ancho * 0.65 + 2.0 + pulso, 0.0, TAU, 24, Color(color_aro, 0.5 + 0.3 * pulso),
+						1.0)
 				if e.elite:
-					l.draw_arc(Vector2.ZERO, ancho * 0.65 + 5.0 + pulso, 0.0, TAU, 24, Color(color_aro, 0.25 + 0.2 * pulso), 1.0)
+					l.draw_arc(Vector2.ZERO, ancho * 0.65 + 5.0 + pulso, 0.0, TAU, 24,
+							Color(color_aro, 0.25 + 0.2 * pulso), 1.0)
 				l.draw_set_transform(Vector2.ZERO)
 	# Donde va a aparecer alguien: un aro que se cierra y una cruz en el centro.
 	for m in _marcas:
@@ -659,12 +673,14 @@ func _pintar_sombras(l: Node2D) -> void:
 	for col in _columnas:
 		var avance: float = col[1] / col[2]
 		l.draw_set_transform(col[0] + Vector2(0, col[3] * 0.6), 0.0, Vector2(1.0, 0.4))
-		l.draw_arc(Vector2.ZERO, col[3] + 4.0 + avance * 10.0, 0.0, TAU, 20, Color(0.8, 0.65, 1.0, 0.6 * (1.0 - avance)), 1.0)
+		l.draw_arc(Vector2.ZERO, col[3] + 4.0 + avance * 10.0, 0.0, TAU, 20,
+				Color(0.8, 0.65, 1.0, 0.6 * (1.0 - avance)), 1.0)
 		l.draw_set_transform(Vector2.ZERO)
 
 
 func _sombra(l: Node2D, pie: Vector2, ancho: float, alto: float, color: Color) -> void:
-	l.draw_texture_rect(tex_sombra, Rect2((pie - Vector2(ancho, alto) * 0.5).round(), Vector2(ancho, alto).round()), false, color)
+	l.draw_texture_rect(tex_sombra, Rect2((pie - Vector2(ancho, alto) * 0.5).round(), Vector2(ancho, alto).round()),
+			false, color)
 
 
 ## El "!" sobre los enemigos que están a punto de atacar: se ve aunque haya mucho lío.
@@ -806,5 +822,6 @@ func _pintar_rotulos() -> void:
 		_rotulos.draw_colored_polygon(rombo, Color(acento, a))
 	var sombra := Color(0.08, 0.06, 0.12, a * 0.9)
 	var desliza := roundf((1.0 - entra) * 10.0)
-	_rotulos.draw_string(fuente, Vector2(x + 1, y + 1 - desliza), _oleada_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, sombra)
+	_rotulos.draw_string(fuente, Vector2(x + 1, y + 1 - desliza), _oleada_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam,
+			sombra)
 	_rotulos.draw_string(fuente, Vector2(x, y - desliza), _oleada_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)

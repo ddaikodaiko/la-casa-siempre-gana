@@ -40,6 +40,10 @@ const REGLA_BALAS := 1.2
 const ENJAMBRE_PRESUPUESTO := 1.7
 const ENJAMBRE_VIDA := 0.55
 
+## Las cláusulas del Contrato de la Casa que tocan el plan de la sala.
+## "oleadas": hay que matar menos de cada oleada para que entre la siguiente (se pisan).
+const CONTRATO_UMBRAL := 0.7
+
 
 ## El plan de una sala. Todo sale de azar (el de la sala, ver Juego.azar_para), así que el
 ## reto diario reparte las mismas tiradas a todo el mundo. La presión, que es lo único
@@ -67,11 +71,6 @@ static func plan_sala(azar: RandomNumberGenerator, salas_limpiadas: int, piso: i
 		"elites": REGLA_ELITES if regla == "elites" else 1.0,
 		"balas": REGLA_BALAS if regla == "balas" else 1.0,
 	}
-
-
-## Las cláusulas del Contrato de la Casa que tocan el plan de la sala.
-## "oleadas": hay que matar menos de cada oleada para que entre la siguiente (se pisan).
-const CONTRATO_UMBRAL := 0.7
 
 
 static func aplicar_contrato(plan: Dictionary, contrato: Array) -> Dictionary:

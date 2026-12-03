@@ -92,4 +92,5 @@ func _draw() -> void:
 	draw_multiline_string(Juego.fuente, CAJA.position + Vector2(50, 16), _texto, HORIZONTAL_ALIGNMENT_LEFT,
 			ANCHO_TEXTO, 8, 3, Color(COLOR_TEXTO, a))
 	var pie := Idioma.t("ENTER: SEGUIR") if not Juego.tactil else ""
-	draw_string(Juego.fuente, CAJA.position + Vector2(CAJA.size.x - 104, 46), pie, HORIZONTAL_ALIGNMENT_RIGHT, 100, 8, Color(COLOR_PIE, 0.6 * a))
+	draw_string(Juego.fuente, CAJA.position + Vector2(CAJA.size.x - 104, 46), pie, HORIZONTAL_ALIGNMENT_RIGHT, 100, 8,
+			Color(COLOR_PIE, 0.6 * a))

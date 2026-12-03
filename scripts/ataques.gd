@@ -17,6 +17,8 @@ const TOPE_ESQUIRLAS := 48
 const COLOR_CREMA := Color8(247, 236, 210)
 const COLOR_ORO := Color8(247, 198, 74)
 const COLOR_LASER := Color8(214, 61, 79)
+## Lo que hace cada copia de una carta en cooperativo (las dos juntas, el 120 %).
+const COOP_DANO := 0.6
 
 var horda: Horda
 var jugador: Node2D
@@ -25,8 +27,6 @@ var jugadores: Array = []
 ## De quién sale el ataque que se está lanzando: la navaja gira a su alrededor y el
 ## boomerang vuelve a él. Fuera del lanzamiento, el J1.
 var origen_nodo: Node2D
-## Lo que hace cada copia de una carta en cooperativo (las dos juntas, el 120 %).
-const COOP_DANO := 0.6
 
 var _tex_bala: Texture2D = load("res://assets/efectos/bala.png")
 var _tex_enemigas := {
@@ -326,7 +326,8 @@ func soltar_metralla(a: Dictionary, punto: Vector2, direccion: Vector2, excluir:
 		var dir := Vector2.RIGHT.rotated(randf() * TAU)
 		if direccion != Vector2.ZERO:
 			dir = direccion.rotated(randf_range(-1.1, 1.1))
-		var p := _preparar_bala(esquirla, punto, dir, 0.32 * ACORTA, _tex_esquirla, VEL_BALA * randf_range(0.8, 1.0), 40.0)
+		var p := _preparar_bala(esquirla, punto, dir, 0.32 * ACORTA, _tex_esquirla, VEL_BALA * randf_range(0.8, 1.0),
+				40.0)
 		p.giro = 22.0
 		if excluir != null:
 			p.ignorar(excluir)

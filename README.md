@@ -115,6 +115,7 @@ Godot 4 con GDScript. Lo que me parece más interesante:
 - En `tests/` hay pruebas de las reglas y un bot que juega partidas enteras:
 
 ```
+GODOT=godot tests/correr_pruebas.sh
 godot --headless --path . -s res://tests/prueba_combo.gd
 godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20
 ```

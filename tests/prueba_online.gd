@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La tabla mundial contra tests/servidor_falso.py en localhost (no hay Supabase en las pruebas),
 ## y el modo "sin configurar": nada visible y ni una petición.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_online.gd
@@ -7,21 +7,10 @@ const CUENTA_PRUEBA := "user://cuenta_prueba.cfg"
 const CLAVE := "clave-falsa"
 const SECRETO := "secreto-falso"
 
-var _fallos := 0
 var J: Node
 var _pid := -1
 var _puerto := 0
 var _avisos: Array = []  # lo que van emitiendo las señales del Online
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("ok  " if c else "MAL ", que)
-	if not c:
-		_fallos += 1
 
 
 func _correr() -> void:
@@ -40,8 +29,7 @@ func _correr() -> void:
 	if _pid > 0:
 		OS.kill(_pid)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _nuevo_online(url := "", clave := "", secreto := ""):
@@ -110,29 +98,27 @@ func comprobar_sin_configurar() -> void:
 	o.queue_free()
 
 	# El juego entero, tal cual, sin online.cfg: ni pestaña ni peticiones aunque juegues el reto.
-	var hay_cfg := FileAccess.file_exists("user://online.cfg") or FileAccess.file_exists("res://online.cfg")
+	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]  # sin tabla mundial
 	var m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame
 	m._menu.cerrar()
-	if hay_cfg:
-		print("aviso: hay un online.cfg de verdad; se salta la parte del juego sin configurar")
-	else:
-		var empezado: String = Progreso.reto_empezado
-		m._reto.abrir()
-		await process_frame
-		_ok(not m._reto.hay_mundial(), "el juego sin configurar no enseña la pestaña MUNDIAL")
-		m._reto.tocar(PantallaRetoCajas.MUNDIAL)
-		_ok(m._reto._pestana == 0, "tocar donde iría la pestaña no hace nada")
-		m._reto.visible = false
-		m.empezar_reto()
-		m._acabar(false)
-		m._pantalla.visible = false
-		_ok(m._online.peticiones_hechas == 0 and m._online.pendientes() == 0, "terminar un reto sin configurar no envía nada")
-		Progreso.reto_empezado = empezado
-		Progreso.guardar()
-		load("res://scripts/guardado.gd").borrar()
+	var empezado: String = Progreso.reto_empezado
+	m._reto.abrir()
+	await process_frame
+	_ok(not m._reto.hay_mundial(), "el juego sin configurar no enseña la pestaña MUNDIAL")
+	m._reto.tocar(PantallaRetoCajas.MUNDIAL)
+	_ok(m._reto._pestana == 0, "tocar donde iría la pestaña no hace nada")
+	m._reto.visible = false
+	m.empezar_reto()
+	m._acabar(false)
+	m._pantalla.visible = false
+	_ok(m._online.peticiones_hechas == 0 and m._online.pendientes() == 0, "terminar un reto sin configurar no envía nada")
+	Progreso.reto_empezado = empezado
+	Progreso.guardar()
+	load("res://scripts/guardado.gd").borrar()
 	m._ir_al_menu()
+	load("res://scripts/online.gd").rutas_al_crear = load("res://scripts/online.gd").RUTAS_CONFIG
 	m.queue_free()
 	await process_frame
 
