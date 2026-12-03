@@ -67,6 +67,7 @@ func _ir_a_boton(menu, id: String) -> void:
 func _correr() -> void:
 	var juego: Node = root.get_node("Juego")
 	DirAccess.remove_absolute("user://partida.sav")
+	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]  # sin tabla mundial
 	var m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame

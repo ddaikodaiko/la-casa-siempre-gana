@@ -72,4 +72,4 @@ func _correr() -> void:
 		ok_puertas = ok_puertas and cruzo
 		break
 	print("RESULTADO ", ok_drag and ok_bloqueo and ok_puertas)
-	quit()
+	quit(0 if ok_drag and ok_bloqueo and ok_puertas else 1)

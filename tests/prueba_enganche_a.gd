@@ -28,6 +28,7 @@ func _correr() -> void:
 	_habia_progreso = FileAccess.file_exists("user://progreso.cfg")
 	if _habia_progreso:
 		_copia_progreso = FileAccess.get_file_as_bytes("user://progreso.cfg")
+	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]  # sin tabla mundial
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame

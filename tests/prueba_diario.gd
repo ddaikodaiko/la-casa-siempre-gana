@@ -28,6 +28,7 @@ func _ok(c: bool, que: String) -> void:
 
 func _correr() -> void:
 	J = root.get_node("Juego")
+	load("res://scripts/online.gd").rutas_al_crear = ["user://no_existe_online.cfg"]  # sin tabla mundial
 	var m = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame

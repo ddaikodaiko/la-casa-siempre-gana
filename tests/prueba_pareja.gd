@@ -1,4 +1,5 @@
 extends SceneTree
+## batería: integración (necesita el relé; la lanza tests/prueba_pareja.sh, no la batería estándar)
 ## Cooperativo online de verdad: dos juegos (anfitrión e invitado) contra el relé.
 ## No se lanza suelto: lo lleva tests/prueba_pareja.sh, que arranca el relé y los dos juegos.
 ##   godot --headless --path . -s res://tests/prueba_pareja.gd -- anfitrion|invitado ws://... fichero_del_codigo
