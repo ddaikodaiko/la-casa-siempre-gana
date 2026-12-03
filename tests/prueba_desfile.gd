@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## El desfile de jefes: cuándo aparece, el orden, el respiro, la puntuación, el récord y la pareja.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_desfile.gd
 
@@ -7,20 +7,9 @@ const TRAMPILLA := 4
 const OBJETO := 6
 const BOTE := 9
 
-var _fallos := 0
 var J: Node
 var P
 var m
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -70,8 +59,7 @@ func _correr() -> void:
 	m._menu.cerrar()
 	for parte in [_desbloqueo, _partida, _jefes, _respiros, _puntos, _final, _guardado, _pareja, _red]:
 		await parte.call()
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _desbloqueo() -> void:

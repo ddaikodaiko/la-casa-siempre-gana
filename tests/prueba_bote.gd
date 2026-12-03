@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## El Bote: sube al limpiar, baja con los golpes, se cobra quedándose encima y se guarda.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_bote.gd
 
@@ -9,22 +9,11 @@ const CARTA := 2  # Recogible.Clase
 const OBJETO := 6
 const BOTE := 9
 
-var _fallos := 0
 var J: Node
 var m
 var B
 var P
 var _copia := {}
-
-
-func _ok(c: bool, que: String) -> void:
-	print("bien: " if c else "MAL: ", que)
-	if not c:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -76,8 +65,7 @@ func _correr() -> void:
 	await _en_pareja()
 
 	P.contadores = _copia
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _premios() -> void:

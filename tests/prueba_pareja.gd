@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## batería: integración (necesita el relé; la lanza tests/prueba_pareja.sh, no la batería estándar)
 ## Cooperativo online de verdad: dos juegos (anfitrión e invitado) contra el relé.
 ## No se lanza suelto: lo lleva tests/prueba_pareja.sh, que arranca el relé y los dos juegos.
@@ -8,23 +8,12 @@ const TIPO := preload("res://scripts/generador_mazmorra.gd").Tipo
 
 var Red: GDScript = load("res://scripts/red.gd")
 var Mando: GDScript = load("res://scripts/mando.gd")
-var _fallos := 0
 var J: Node
 var m
 var red
 var pareja
 var _papel := ""
 var _fichero := ""
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(condicion: bool, que: String) -> void:
-	print("[%s] %s%s" % [_papel, "bien: " if condicion else "MAL:  ", que])
-	if not condicion:
-		_fallos += 1
 
 
 func _esperar(fotogramas: int) -> void:
@@ -51,6 +40,7 @@ func _hasta(condicion: Callable, segundos := 12.0) -> bool:
 func _correr() -> void:
 	var args := OS.get_cmdline_user_args()
 	_papel = args[0]
+	_prefijo = "[%s] " % _papel
 	_fichero = args[2]
 	J = root.get_node("Juego")
 	DirAccess.remove_absolute("user://partida.sav")
@@ -65,8 +55,7 @@ func _correr() -> void:
 		await _anfitrion()
 	else:
 		await _invitado()
-	print("[%s] FALLOS: %d" % [_papel, _fallos])
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _sala_de_pelea() -> Vector2i:

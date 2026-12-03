@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La sala de apuestas: generación, tragaperras, ruleta, guardado y controles.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_apuestas.gd
 ## (Apuestas y PanelApuestas usan Juego: se cargan con load(), no por su nombre.)
@@ -8,20 +8,9 @@ const NORMAL := 1
 const EVENTO := 5
 const MAQUINA := 8  # Recogible.Clase.MAQUINA
 
-var _fallos := 0
 var A  # scripts/apuestas.gd
 var J: Node
 var m
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -68,8 +57,7 @@ func _correr() -> void:
 	_ruleta()
 	await _partida()
 	_restaurar_guardados(copia)
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 # ---------------------------------------------------------------- generación

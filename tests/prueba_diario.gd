@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## El reto diario es igual para todos: misma mazmorra, mismas oleadas, tiendas, tesoros,
 ## eventos y jefes, juegue como juegue cada uno. Y otro día, otra cosa.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_diario.gd
@@ -11,19 +11,8 @@ const JEFE := 4
 const EVENTO := 5
 const FECHA := "2026-03-14"  # una fecha fija que no es hoy: el reto no puede depender del reloj
 
-var _fallos := 0
 var J: Node
 var _guardado := {}
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("ok  " if c else "MAL ", que)
-	if not c:
-		_fallos += 1
 
 
 func _correr() -> void:
@@ -44,8 +33,7 @@ func _correr() -> void:
 	m._ir_al_menu()
 	_restaurar_progreso()
 	load("res://scripts/guardado.gd").borrar()
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 ## Las pruebas no pueden gastarte el reto de hoy ni tocar tus desbloqueos.

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La tabla mundial contra tests/servidor_falso.py en localhost (no hay Supabase en las pruebas),
 ## y el modo "sin configurar": nada visible y ni una petición.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_online.gd
@@ -7,21 +7,10 @@ const CUENTA_PRUEBA := "user://cuenta_prueba.cfg"
 const CLAVE := "clave-falsa"
 const SECRETO := "secreto-falso"
 
-var _fallos := 0
 var J: Node
 var _pid := -1
 var _puerto := 0
 var _avisos: Array = []  # lo que van emitiendo las señales del Online
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("ok  " if c else "MAL ", que)
-	if not c:
-		_fallos += 1
 
 
 func _correr() -> void:
@@ -40,8 +29,7 @@ func _correr() -> void:
 	if _pid > 0:
 		OS.kill(_pid)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CUENTA_PRUEBA))
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _nuevo_online(url := "", clave := "", secreto := ""):

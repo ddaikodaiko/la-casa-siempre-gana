@@ -128,11 +128,6 @@ func _fila() -> Array:
 	return Juego.cartas_de(indice)
 
 
-## El centro de una ranura, en coordenadas globales (para las pruebas).
-func centro_ranura(r: int) -> Vector2:
-	return global_position + _origen + Vector2(r * _ancho + 16.0, ALTO_CARTA * 0.5)
-
-
 func _notification(que: int) -> void:
 	if que == NOTIFICATION_MOUSE_EXIT and compacta:
 		_sobre = -1

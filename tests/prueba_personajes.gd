@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La regla propia de cada personaje: hace lo que dice, solo a quien la lleva y nada en los demás.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_personajes.gd
 
@@ -6,21 +6,10 @@ const MONEDA := 0  # Recogible.Clase
 const CARTA := 2
 const JEFE := 4  # GeneradorMazmorra.Tipo
 
-var _fallos := 0
 var J: Node
 var m
 var DB
 var C
-
-
-func _ok(c: bool, que: String) -> void:
-	print("bien: " if c else "MAL: ", que)
-	if not c:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -61,8 +50,7 @@ func _correr() -> void:
 	await _gorila()
 	_ilusionista()
 	await _guardado()
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _tahur() -> void:

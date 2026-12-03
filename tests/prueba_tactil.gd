@@ -1,18 +1,6 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Joystick y botones con toques simulados.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_tactil.gd
-
-var _fallos := 0
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("ok  " if c else "MAL ", que)
-	if not c:
-		_fallos += 1
 
 
 func _tocar(p: Vector2, si: bool, dedo := 0) -> void:
@@ -95,5 +83,4 @@ func _correr() -> void:
 	await process_frame
 	_ok(not m._pantalla.visible and m._menu.visible, "tocar SALIR AL MENÚ vuelve al menú")
 
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()

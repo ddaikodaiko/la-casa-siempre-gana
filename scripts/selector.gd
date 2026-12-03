@@ -5,7 +5,6 @@ extends Control
 signal elegida(id: String)
 signal saltada
 
-const ESCALA := 2
 const ANCHO := 64
 const ALTO := 88
 const SEPARACION := 44

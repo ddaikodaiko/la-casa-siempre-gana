@@ -1,19 +1,8 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Personajes, desbloqueos, transformaciones, deudas y eventos.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_progreso.gd
 
-var _fallos := 0
 var J: Node
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
-
-
-func _ok(c: bool, que: String) -> void:
-	print("ok  " if c else "MAL ", que)
-	if not c:
-		_fallos += 1
 
 
 func _correr() -> void:
@@ -136,8 +125,7 @@ func _correr() -> void:
 	comprobar_objetos_nuevos(m)
 	await comprobar_armas(m)
 	await process_frame
-	print("FALLOS: ", _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func comprobar_extremo(m) -> void:

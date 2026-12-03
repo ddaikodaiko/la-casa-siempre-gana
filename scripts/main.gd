@@ -336,16 +336,21 @@ func _ir_al_menu() -> void:
 	Sonido.musica("menu")
 
 
-## Lo que deja una partida al salir de ella: nada en la sala, nada en marcha y todo parado.
-func _recoger_partida() -> void:
-	_jugo.limpiar()
-	_pantalla.visible = false
+## Nada luchando: ni enemigos, ni balas, ni filas de cartas disparando, ni crono.
+func _parar_combate() -> void:
 	en_combate = false
 	_por_nacer.clear()
 	_crono.visible = false
 	_parar_filas()
 	_horda.limpiar()
 	_ataques.limpiar()
+
+
+## Lo que deja una partida al salir de ella: nada en la sala, nada en marcha y todo parado.
+func _recoger_partida() -> void:
+	_jugo.limpiar()
+	_pantalla.visible = false
+	_parar_combate()
 	_selector.cerrar()
 	_quitar_sustituir()
 	_carta_pendiente = ""
@@ -2364,12 +2369,7 @@ func _ganar() -> void:
 
 
 func _acabar(gano: bool) -> void:
-	en_combate = false
-	_por_nacer.clear()
-	_crono.visible = false
-	_parar_filas()
-	_horda.limpiar()
-	_ataques.limpiar()
+	_parar_combate()
 	_jugo.limpiar()
 	get_tree().paused = true
 	Sonido.musica("")

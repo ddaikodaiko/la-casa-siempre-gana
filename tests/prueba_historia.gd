@@ -1,22 +1,11 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La historia del Dueño: bienvenidas, comentarios tras cada jefe, pistas y final alternativo.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_historia.gd
 
-var _fallos := 0
 var J: Node
 var P
 var F
 var m
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -34,8 +23,7 @@ func _correr() -> void:
 	m._menu.cerrar()
 	for parte in [_textos, _caben, _elegir, _pistas, _rotulo, _partida, _final, _red]:
 		await parte.call()
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _todos() -> Array:

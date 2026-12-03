@@ -1,24 +1,13 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## Los logros secretos: cada uno se consigue cuando toca (y no antes) y la pantalla no los destripa.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_secretos.gd
 
 const JEFE := 4  # GeneradorMazmorra.Tipo
 
-var _fallos := 0
 var J: Node
 var m
 var P
 var L
-
-
-func _ok(c: bool, que: String) -> void:
-	print("bien: " if c else "MAL: ", que)
-	if not c:
-		_fallos += 1
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _esperar(n: int) -> void:
@@ -146,8 +135,7 @@ func _correr() -> void:
 	_ok(J.mesas_volcadas > 0 and J.golpes_piso == -1, "una partida de antes no regala ninguno")
 
 	P.contadores = copia
-	print("FALLOS: %d" % _fallos)
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 func _entrar_jefe(fila: Array) -> void:
