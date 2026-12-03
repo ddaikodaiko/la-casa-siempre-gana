@@ -10,7 +10,8 @@
 # Las pruebas de integración (las que necesitan algo más que Godot, como el relé del
 # cooperativo online) llevan en su cabecera la línea "## batería: integración" y no entran
 # en la estándar. prueba_pareja.gd se lanza con tests/prueba_pareja.sh (relé + dos juegos).
-# Sale con 1 si falla alguna. El log de cada una queda en la carpeta que se imprime al final.
+# Sale con 1 si falla alguna; entonces deja el log de cada una en la carpeta que imprime al final.
+# Si el proyecto tiene clases nuevas (class_name), importa antes: godot --headless --path . --import
 set -u
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
@@ -41,9 +42,11 @@ done
 una() {
 	local n="$1" ini fin codigo
 	ini=$(date +%s)
-	XDG_DATA_HOME="$LOGS/datos_$n" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . \
-		-s "res://tests/$n.gd" >"$LOGS/$n.log" 2>&1
-	codigo=$?
+	# Con tope de tiempo y de log: una prueba colgada que suelta un error por fotograma no
+	# llena el disco.
+	XDG_DATA_HOME="$LOGS/datos_$n" timeout 180 "$GODOT" --headless --fixed-fps 60 --path . \
+		-s "res://tests/$n.gd" 2>&1 | head -c 2000000 >"$LOGS/$n.log"
+	codigo=${PIPESTATUS[0]}
 	fin=$(date +%s)
 	echo "$codigo $((fin - ini)) $n" >"$LOGS/$n.resultado"
 }
@@ -75,5 +78,10 @@ if [ "$INTEGRACION" -eq 1 ]; then
 	fi
 fi
 
-echo "${#PRUEBAS[@]} pruebas en $(($(date +%s) - INICIO)) s, $FALLOS con fallos. Logs: $LOGS"
-[ "$FALLOS" -eq 0 ]
+if [ "$FALLOS" -eq 0 ]; then
+	rm -rf "$LOGS"
+	echo "${#PRUEBAS[@]} pruebas en $(($(date +%s) - INICIO)) s, todas bien."
+else
+	echo "${#PRUEBAS[@]} pruebas en $(($(date +%s) - INICIO)) s, $FALLOS con fallos. Logs: $LOGS"
+	exit 1
+fi

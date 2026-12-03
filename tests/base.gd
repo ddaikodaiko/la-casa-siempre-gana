@@ -26,4 +26,16 @@ func _ok(condicion: bool, que: String) -> void:
 
 func _terminar() -> void:
 	print(_prefijo + "FALLOS: %d" % _fallos)
+	await _soltar_audio()
 	quit(1 if _fallos > 0 else 0)
+
+
+## Para el sonido y deja que el servidor de audio suelte lo que estaba reproduciendo: si no,
+## Godot avisa al salir de "ObjectDB instances were leaked". Busca el nodo por su método
+## (Sonido usa Juego y este script no puede nombrarlo).
+func _soltar_audio() -> void:
+	for n in root.find_children("*", "", true, false):
+		if n.has_method("silenciar"):
+			n.silenciar()
+	for _i in 5:
+		await physics_frame

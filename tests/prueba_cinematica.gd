@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/base.gd"
 ## La presentación del jefe estilo cómic: cuándo sale, cuánto dura, cómo se salta,
 ## que respeta el ajuste y que después siempre sale el cartel del nombre.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_cinematica.gd
@@ -6,15 +6,8 @@ extends SceneTree
 const JEFES := ["pez", "tragaperras", "ruleta", "baccarat", "blackjack", "dados",
 	"revolver", "bingo", "trilero", "cajero", "coctelero", "poker", "dueno"]
 
-var _fallos := 0
 var J: Node
 var m
-
-
-func _ok(cond: bool, texto: String) -> void:
-	print(("bien: " if cond else "MAL: ") + texto)
-	if not cond:
-		_fallos += 1
 
 
 func _esperar(n: int) -> void:
@@ -25,10 +18,6 @@ func _esperar(n: int) -> void:
 func _tiempo_de(seg: float) -> int:
 	# A 60 Hz y con --fixed-fps 60, cada physics_frame avanza 1/60 s. Un poco de holgura.
 	return int(seg * 60.0) + 2
-
-
-func _initialize() -> void:
-	_correr.call_deferred()
 
 
 func _empezar(pj := "tahur") -> void:
@@ -48,15 +37,7 @@ func _correr() -> void:
 	J.cinematica_jefe = true
 	for parte in [_todos_los_jefes, _duracion, _desactivada, _desfile_corto, _saltos, _cartel_despues, _jefe_desconocido]:
 		await parte.call()
-	print("FALLOS: %d" % _fallos)
-	# Antes de cerrar, silenciamos el audio y esperamos un par de frames para que el
-	# servidor de audio suelte los AudioStreamPlayback: así Godot no avisa de
-	# "ObjectDB instances were leaked at exit".
-	if m._sonido != null:
-		m._sonido.silenciar()
-		for _i in 5:
-			await physics_frame
-	quit(1 if _fallos > 0 else 0)
+	_terminar()
 
 
 ## La cinemática se dispara para cada uno de los 13 jefes.
