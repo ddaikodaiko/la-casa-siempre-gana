@@ -45,7 +45,7 @@ las puntuaciones en cola (las del día se pierden si no se reactiva a tiempo).
    **no lo subas nunca al repositorio**.
 
 6. **Incluirlo al exportar.** Godot no mete archivos `.cfg` sueltos en el juego exportado
-   si no se lo pides: en *Proyecto → Exportar*, en cada preset (Web, Windows, Android),
+   si no se lo pides: en *Proyecto → Exportar*, en cada preset (Web, Windows, Linux, Android),
    pestaña *Recursos*, en *Filtros para exportar archivos que no son recursos* escribe
    `online.cfg`. (Para probar en tu ordenador sin exportar basta con el paso 5. También
    se lee `user://online.cfg`, por si quieres activarlo solo en tu máquina.)
@@ -233,8 +233,8 @@ cambiar de ordenador y se recuperan entrando con la misma cuenta.
 - Cambiar el correo o la contraseña, o borrar la cuenta de Auth, se hace en el panel de Supabase
   (no hay pantalla en el juego). Si se borra el usuario de Auth, su `jugadores.auth_id` queda
   huérfano: bórralo a mano en *Table Editor* si quieres retirar sus puntuaciones.
-- Nada de esto se ha probado contra Supabase Auth real, ni los proveedores reales, ni la versión
-  web en un navegador (ver "Pruebas sin Supabase": solo hay simulación local).
+- Supabase Auth (correo, proveedores OAuth) no se ha probado contra el proyecto real, ni la
+  versión web en un navegador (ver "Pruebas sin Supabase": solo hay simulación local).
 
 ## Pruebas sin Supabase
 
@@ -247,8 +247,10 @@ cambiar de ordenador y se recuperan entrando con la misma cuenta.
   de cuenta y ranking por mejor mano). `prueba_sql.py` imita `auth.uid()` para probar
   `vincular_cuenta` (primer login, fusión de dos dispositivos, recuperación, no robar cuentas).
 
-Nada de esto se ha probado contra un proyecto de Supabase real (PostgREST, su
-configuración de CORS y sus claves nuevas). Haz el paso 7 antes de anunciarlo.
+La cuenta anónima y los envíos ya se han probado contra el proyecto real (2026-12-03, con la
+clave `sb_publishable_...`): registro, envío firmado desde `Online` (GDScript), firma mala
+rechazada, tabla del día, CORS para itch.io y borrado de cuenta. Supabase Auth (correo y OAuth)
+sigue sin probar contra el proyecto real.
 
 
 # Cooperativo online (el relé)
