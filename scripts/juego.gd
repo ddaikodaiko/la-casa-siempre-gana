@@ -1221,23 +1221,3 @@ func curar_equipo(cantidad: int) -> void:
 		curar(cantidad, 0)
 	if coop and vida2 > 0:
 		curar(cantidad, 1)
-
-
-## Espera a la primera señal de una lista: útil como red de seguridad cuando una señal
-## puede no llegar nunca (un tween pausado, una espera a red caída, una cinemática que
-## se ha cortado) y queremos un timeout cronometrado al lado sin complicar el código.
-static func primero_de(a: Signal, b: Signal) -> void:
-	var t := SignalRace.new()
-	a.connect(t.disparar.bind("a"), CONNECT_ONE_SHOT)
-	b.connect(t.disparar.bind("b"), CONNECT_ONE_SHOT)
-	await t.lista
-
-
-class SignalRace extends RefCounted:
-	signal lista
-	var _disparada := false
-	func disparar(_cual: String) -> void:
-		if _disparada:
-			return
-		_disparada = true
-		lista.emit()

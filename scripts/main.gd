@@ -86,6 +86,7 @@ const CATALOGO := [
 	["botones", 4, 2, 0, 10.0],
 ]
 const PRECIO_CORAZON := 18
+const FUNDIDO_IDA := 0.05  # s: el fundido a negro al cruzar una puerta
 const PRECIO_RANURA := 25
 const MAX_ENEMIGOS := 105  # antes 90; los que esperan a nacer también cuentan
 # Cooperativo local: dos jugadores en la misma sala.
@@ -180,6 +181,7 @@ var _hint_mesa := ""
 var _panel_apuestas: PanelApuestas
 var _hint_maquina := ""
 var _cinematica: CinematicaJefe
+var _peleas_jefe := 0  # cuenta las peleas de jefe: la que espera a su presentación sabe si sigue siendo ella
 
 @onready var _mundo: Node2D = $Mundo
 @onready var _sala: Sala = $Mundo/Sala
@@ -339,6 +341,8 @@ func _ir_al_menu() -> void:
 ## Nada luchando: ni enemigos, ni balas, ni filas de cartas disparando, ni crono.
 func _parar_combate() -> void:
 	en_combate = false
+	if _cinematica != null:
+		_cinematica.saltar()  # si queda una presentación a medias, no se queda tapando el final o el menú
 	_por_nacer.clear()
 	_crono.visible = false
 	_parar_filas()
@@ -1059,6 +1063,7 @@ func _cobrar_bote(r: Recogible) -> void:
 
 func _empezar_jefe() -> void:
 	en_combate = true
+	_peleas_jefe += 1
 	_rotulo.callar()
 	_sala.poner_puertas(false)
 	_oleadas = []
@@ -1092,9 +1097,11 @@ func _empezar_jefe() -> void:
 	if Juego.cinematica_jefe and _cinematica != null and tex_jefe != null:
 		var dur: float = CinematicaJefe.DURACION_DESFILE if Juego.desfile else CinematicaJefe.DURACION
 		_cinematica.lanzar(id_jefe, tex_jefe, hf_jefe, dur)
-		await _cinematica.terminada
-		if not en_combate:
-			# Mientras tanto se salió de la sala (por ejemplo, el final del juego).
+		var esta := _peleas_jefe
+		if _cinematica.en_curso():
+			await _cinematica.terminada
+		if not en_combate or esta != _peleas_jefe:
+			# Mientras tanto se salió de la sala (el final del juego, el menú) o empezó otra pelea.
 			return
 	mostrar_cartel(Idioma.t(nombre_jefe),
 			Idioma.t("JEFE %d/%d") % [Juego.ronda, Juego.orden_jefes.size()] if Juego.desfile else "")
@@ -1543,12 +1550,12 @@ func _cruzar_puerta(d: Vector2i) -> void:
 	_cambiando_sala = true
 	var destino: Vector2i = actual.pos + d
 	# Fundido casi instantáneo (antes 0,09 + 0,12 s): de una pelea a la siguiente.
-	# Red de seguridad: si el tween se queda colgado (pausa justo al cruzar, foco perdido,
-	# lo que sea) un timer de medio segundo avisa igual y el juego no se queda clavado.
-	var ida := create_tween()
-	ida.tween_property(_fundido, "color:a", 1.0, 0.05)
-	var cerrojo := get_tree().create_timer(0.5, true, false, true)
-	await Juego.primero_de(ida.finished, cerrojo.timeout)
+	# El fundido es solo aspecto: el cambio de sala lo marca un temporizador del árbol, que corre
+	# siempre (en pausa y en cámara lenta). Nada de la partida espera a que acabe una animación.
+	var ida := create_tween().set_ignore_time_scale()
+	ida.tween_property(_fundido, "color:a", 1.0, FUNDIDO_IDA)
+	await get_tree().create_timer(FUNDIDO_IDA, true, false, true).timeout
+	ida.kill()
 	entrar_sala(destino, d)
 	var vuelta := create_tween()
 	vuelta.tween_property(_fundido, "color:a", 0.0, 0.07)
