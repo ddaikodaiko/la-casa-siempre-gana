@@ -38,16 +38,24 @@ func _al_jefe(pj: String, coop := "") -> void:
 	m._bajar_piso()
 
 
-## Mata al jefe de la sala y deja que la sala se dé por limpia.
+## Mata al jefe de la sala, y a lo que saque mientras cae (los Dados, con dobles, sueltan dados
+## pequeños), hasta que la sala se da por limpia. Mientras tanto nadie recibe golpes: las balas
+## que quedan en el aire no deben decidir la prueba (algunas empiezan con un corazón).
 func _matar_jefe() -> void:
-	for e in m._horda.enemigos:
-		e.vida = 0.1
-		e._nacer = 0.0
-		m._horda.golpear(e, 9999.0, Vector2.ZERO) if m._horda.has_method("golpear") else e.aplicar_golpe(9999.0, Vector2.ZERO)
-	for _i in 240:
+	for j in m.jugadores:
+		j.invulnerable = true
+	for _i in 600:
+		for e in m._horda.enemigos.duplicate():
+			if is_instance_valid(e) and e.vida > 0.0:
+				e.vida = 0.1
+				e._nacer = 0.0
+				m._horda.golpear(e, 9999.0, Vector2.ZERO) if m._horda.has_method("golpear") \
+						else e.aplicar_golpe(9999.0, Vector2.ZERO)
 		await physics_frame
 		if not m.en_combate:
-			return
+			break
+	for j in m.jugadores:
+		j.invulnerable = false
 
 
 func _correr() -> void:
@@ -201,8 +209,12 @@ func _respiros() -> void:
 	m._bajar_piso()
 	await _esperar(2)
 	_ok(J.ronda == 2 and m.en_combate and m.salas.size() == 1, "por la trampilla, al jefe siguiente")
+	var segundo: String = J.jefe_del_piso()
 	await _matar_jefe()
 	await _esperar(2)
+	_ok(not m.en_combate and _hay(CARTA).size() == 1, "ese también cae y deja su respiro (%s)" % segundo)
+	if _hay(CARTA).is_empty():
+		return
 	m.recogido(_hay(CARTA)[0])
 	_ok(m._selector.visible and m._selector.get("_ids").size() == 3, "la carta se elige de tres")
 	_ok(_respiro().is_empty(), "y los objetos se van")
