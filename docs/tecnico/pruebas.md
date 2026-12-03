@@ -96,7 +96,7 @@ ordenador de 12 hilos.
 
 | Prueba | Comprobaciones | Qué cubre |
 |--------|---------------:|-----------|
-| `prueba_accesibilidad` | 23 | La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre, se guardan y la suave mueve la pantalla menos. Las pantallas de controles y de QUÉ HAY NUEVO: se llega desde Opciones (también en pausa), se vuelve, todo está traducido y cabe en los seis idiomas |
+| `prueba_accesibilidad` | 33 | La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre, se guardan y la suave mueve la pantalla menos. Los subtítulos de los sonidos: se encienden en Opciones, solo salen los que avisan de algo, como mucho tres y se van solos. Las pantallas de controles y de QUÉ HAY NUEVO: se llega desde Opciones (también en pausa), se vuelve, todo está traducido y cabe en los seis idiomas |
 | `prueba_apuestas` | 112 | La sala de apuestas: generación, tragaperras, ruleta, emboscada, guardado y controles |
 | `prueba_bote` | 44 | El Bote: sube al limpiar, baja con los golpes, se cobra quedándose encima y se guarda |
 | `prueba_cinematica` | 40 | La presentación del jefe: cuándo sale, cuánto dura (también a cámara lenta), cómo se salta, que salir de la partida la cierra, que sin ella la pelea arranca en el acto y que cruzar una puerta en pausa entra igual en la sala |

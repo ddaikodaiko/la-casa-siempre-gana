@@ -168,6 +168,8 @@ var pantalla_completa := false
 var sacudida := true
 ## Sacudida suave (accesibilidad): temblores, empujones y zooms más pequeños, fogonazos más tenues.
 var sacudida_suave := false
+## Subtítulos de los sonidos que avisan de algo (accesibilidad).
+var subtitulos := false
 var numeros_dano := true
 var volumen_musica := 0.6
 var volumen_efectos := 0.8
@@ -231,6 +233,7 @@ func cargar_ajustes() -> void:
 	if hay:
 		sacudida = cfg.get_value("ajustes", "sacudida", true)
 		sacudida_suave = cfg.get_value("ajustes", "sacudida_suave", false)
+		subtitulos = cfg.get_value("ajustes", "subtitulos", false)
 		numeros_dano = cfg.get_value("ajustes", "numeros_dano", true)
 		pantalla_completa = cfg.get_value("ajustes", "pantalla_completa", false)
 		volumen_musica = cfg.get_value("ajustes", "volumen_musica", 0.6)
@@ -264,6 +267,7 @@ func guardar_ajustes() -> void:
 	cfg.set_value("ajustes", "idioma", Idioma.actual)
 	cfg.set_value("ajustes", "sacudida", sacudida)
 	cfg.set_value("ajustes", "sacudida_suave", sacudida_suave)
+	cfg.set_value("ajustes", "subtitulos", subtitulos)
 	cfg.set_value("ajustes", "numeros_dano", numeros_dano)
 	cfg.set_value("ajustes", "pantalla_completa", pantalla_completa)
 	cfg.set_value("ajustes", "volumen_musica", volumen_musica)

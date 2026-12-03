@@ -163,6 +163,7 @@ var _logros: PantallaLogros
 var _reto: PantallaReto
 var _online: Online  # la tabla mundial; sin online.cfg no hace nada ni se ve
 var _plataforma: Plataforma  # Steam, si está
+var _subtitulos: Subtitulos
 var _red: Red  # el cable del cooperativo online; sin relé configurado, apagado
 var _pareja: Pareja  # la partida online: qué se cuentan el anfitrión y el invitado
 var _sala_online: PantallaSala  # el vestíbulo
@@ -249,6 +250,9 @@ func _ready() -> void:
 func _crear_pantallas_extra() -> void:
 	_sonido = Sonido.new()
 	add_child(_sonido)
+	_subtitulos = Subtitulos.new()
+	$UI.add_child(_subtitulos)
+	$UI.move_child(_subtitulos, _pantalla.get_index())  # debajo de la pantalla final y del menú
 	_seleccion = Seleccion.new()
 	_coleccion = Coleccion.new()
 	_panel = PanelEvento.new()
@@ -357,6 +361,7 @@ func _parar_combate() -> void:
 ## Lo que deja una partida al salir de ella: nada en la sala, nada en marcha y todo parado.
 func _recoger_partida() -> void:
 	_jugo.limpiar()
+	_subtitulos.limpiar()
 	_pantalla.visible = false
 	_parar_combate()
 	_selector.cerrar()

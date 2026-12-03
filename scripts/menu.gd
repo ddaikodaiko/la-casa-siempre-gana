@@ -16,6 +16,7 @@ enum Vista { PRINCIPAL, OPCIONES, PAUSA, CONTROLES, CAMBIOS }
 const ANCHO_BOTON := 260.0
 const ALTO_BOTON := 18.0
 const SEPARACION := 22.0
+const SEPARACION_JUNTA := 20.0
 const COLOR_CREMA := Color8(247, 236, 210)
 const COLOR_ORO := Color8(247, 198, 74)
 const COLOR_FONDO := Color8(20, 16, 30)
@@ -76,8 +77,8 @@ func _ir_a(vista: Vista) -> void:
 		Vista.PAUSA:
 			_items = ["continuar", "opciones", "portada"]
 		Vista.OPCIONES:
-			_items = ["idioma", "musica", "efectos", "sacudida", "numeros", "desglose", "vibracion", "controles",
-				"cambios", "volver"]
+			_items = ["idioma", "musica", "efectos", "sacudida", "subtitulos", "numeros", "desglose", "vibracion",
+				"controles", "cambios", "volver"]
 			if not web:
 				_items.insert(3, "pantalla")
 		Vista.CONTROLES, Vista.CAMBIOS:
@@ -115,7 +116,9 @@ func _inicio_botones() -> float:
 
 
 func _caja(i: int) -> Rect2:
-	return Rect2(320.0 - ANCHO_BOTON * 0.5, _inicio_botones() + i * SEPARACION, ANCHO_BOTON, ALTO_BOTON)
+	# Con muchas opciones (Opciones fuera de la web) se juntan un poco para que quepan todas.
+	var paso := SEPARACION if _items.size() <= 10 else SEPARACION_JUNTA
+	return Rect2(320.0 - ANCHO_BOTON * 0.5, _inicio_botones() + i * paso, ANCHO_BOTON, ALTO_BOTON)
 
 
 func _boton_en(p: Vector2) -> int:
@@ -234,6 +237,9 @@ func _activar(id: String, sentido: int) -> void:
 			Juego.cambiar_pantalla_completa(not Juego.pantalla_completa)
 		"sacudida":
 			Juego.siguiente_sacudida()
+		"subtitulos":
+			Juego.subtitulos = not Juego.subtitulos
+			Juego.guardar_ajustes()
 		"numeros":
 			Juego.numeros_dano = not Juego.numeros_dano
 			Juego.guardar_ajustes()
@@ -283,6 +289,7 @@ func _texto(id: String) -> String:
 		"idioma": texto = Idioma.t("IDIOMA: %s") % Idioma.NOMBRES[Idioma.actual]
 		"pantalla": texto = Idioma.t("PANTALLA COMPLETA: %s") % _si_no(Juego.pantalla_completa)
 		"sacudida": texto = Idioma.t("SACUDIDA DE PANTALLA: %s") % _sacudida()
+		"subtitulos": texto = Idioma.t("SUBTÍTULOS: %s") % _si_no(Juego.subtitulos)
 		"numeros": texto = Idioma.t("NÚMEROS DE DAÑO: %s") % _si_no(Juego.numeros_dano)
 		"vibracion": texto = Idioma.t("VIBRACIÓN DEL MANDO: %s") % _si_no(Mando.vibracion)
 		"desglose": texto = Idioma.t("CUENTA DE LAS CARTAS: %s") % _si_no(Juego.desglose_ciclo)

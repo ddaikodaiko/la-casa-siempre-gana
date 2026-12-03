@@ -1,6 +1,7 @@
 extends "res://tests/base.gd"
 ## La sacudida de pantalla en tres niveles (SÍ, SUAVE, NO): el menú los recorre en orden, se
-## guardan, y la suave mueve la pantalla menos que la normal y más que nada. Y la pantalla de
+## guardan, y la suave mueve la pantalla menos que la normal y más que nada. Los subtítulos de los
+## sonidos que avisan de algo. Y la pantalla de
 ## controles y la de QUÉ HAY NUEVO: se llega desde Opciones (también en pausa), se vuelve, y caben
 ## en todos los idiomas.
 ##   godot --headless --fixed-fps 60 --path . -s res://tests/prueba_accesibilidad.gd
@@ -24,6 +25,7 @@ func _correr() -> void:
 	_temblor()
 	_controles()
 	_cambios()
+	await _subtitulos()
 	_terminar()
 
 
@@ -122,4 +124,41 @@ func _cambios() -> void:
 					mal.append([idioma, linea])
 	Idioma.actual = idioma_antes
 	_ok(mal.is_empty(), "cada novedad está traducida y cabe en una línea, en los seis idiomas %s" % [mal])
+
+
+func _subtitulos() -> void:
+	var sub = m._subtitulos
+	var menu = m._menu
+	J.subtitulos = false
+	_ok(menu._texto("subtitulos") == "SUBTÍTULOS: NO", "los subtítulos vienen apagados")
+	m._sonido.tocar("oleada")
+	_ok(sub.actuales().is_empty(), "apagados, una oleada no sale")
+	menu._activar("subtitulos", 1)
+	_ok(J.subtitulos and menu._texto("subtitulos") == "SUBTÍTULOS: SÍ", "Opciones los enciende")
+	J.subtitulos = false
+	J.cargar_ajustes()
+	_ok(J.subtitulos, "y se guardan en ajustes.cfg")
+	await _esperar(2)
+	m._sonido.tocar("puerta_cierra")
+	_ok(sub.actuales() == ["puerta_cierra"], "encendidos, cerrar las puertas sale %s" % [sub.actuales()])
+	m._sonido.tocar("disparo")
+	_ok(not sub.actuales().has("disparo"), "un disparo no: sería ruido")
+	for s in ["dano", "jefe_aparece", "ordago"]:
+		m._sonido.tocar(s)
+	_ok(sub.actuales() == ["dano", "jefe_aparece", "ordago"], "como mucho tres; se va el más viejo %s" % [sub.actuales()])
+	await _esperar(int(sub.DURA * 60.0) + 10)
+	_ok(sub.actuales().is_empty(), "y se van solos a los %.0f s" % sub.DURA)
+	var idioma_antes: String = Idioma.actual
+	var mal: Array = []
+	for idioma in Idioma.IDIOMAS:
+		Idioma.actual = idioma
+		for s in sub.TEXTOS:
+			var texto := Idioma.t(sub.TEXTOS[s])
+			if (idioma != "es" and texto == sub.TEXTOS[s]) or J.fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 300.0:
+				mal.append([idioma, s])
+	Idioma.actual = idioma_antes
+	_ok(mal.is_empty(), "cada subtítulo está traducido y es corto, en los seis idiomas %s" % [mal])
+	var desconocidos: Array = sub.TEXTOS.keys().filter(func(s): return not m._sonido.EFECTOS.has(s))
+	_ok(desconocidos.is_empty(), "y cada uno es de un sonido que existe %s" % [desconocidos])
+	J.subtitulos = false
 

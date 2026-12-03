@@ -4,6 +4,9 @@ extends Node
 ## La música aprieta sola: con Juego.intensidad() sube de tono y entra una capa de percusión,
 ## y al límite suena un latido a tempo. Sin buses propios: todo con volume_db y pitch_scale.
 
+## Ha sonado un efecto (después de quitar las repeticiones): lo usan los subtítulos.
+signal sonado(nombre: String)
+
 const EFECTOS := [
 	"disparo", "carta", "rayo", "explosion", "golpe", "muerte", "dano", "moneda", "puerta_cierra", "puerta_abre",
 	"comprar", "carta_coger", "objeto", "transformacion", "tick", "mult", "clic", "mover", "jefe_aparece",
@@ -122,6 +125,12 @@ var _combate := false
 var _limite := false
 var _desatado := false
 var _intensidad := 0.0
+
+
+## Que avisen a quien sea cada vez que suena un efecto (los subtítulos).
+static func al_sonar(quien: Callable) -> void:
+	if _yo != null:
+		_yo.sonado.connect(quien)
 
 
 static func tocar(nombre: String, tono := 1.0, ajuste_db := 0.0) -> void:
@@ -257,6 +266,7 @@ func _tocar(nombre: String, tono: float, ajuste_db: float) -> void:
 	if ahora - int(_ultimo.get(nombre, -100000)) < int(SEPARACION.get(nombre, SEPARACION_MS)):
 		return
 	_ultimo[nombre] = ahora
+	sonado.emit(nombre)
 	var prioridad: int = PRIORIDAD.get(nombre, 0)
 	var i := _elegir_voz(nombre, prioridad, ahora)
 	if i < 0:
