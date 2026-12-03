@@ -55,6 +55,7 @@ flowchart TB
         Pareja["<b>Pareja</b><br/>protocolo del cooperativo"]
         Red["<b>Red</b><br/>WebSocket al relé"]
         Espejo["<b>Espejo</b><br/>copia del mundo al invitado"]
+        Plataforma["<b>Plataforma</b><br/>Steam: logros, superposición, teclado de la Deck"]
     end
 
     Entrada["<b>Mando</b> · <b>Idioma</b><br/>entrada y traducciones (estáticos)"]
@@ -64,7 +65,7 @@ flowchart TB
     Main --> Horda & Ataques & Motor & Player
     Main --> Jugo & Sonido & Cine
     Main --> Hud & BarraCartas & Menu & Seleccion & Pantallas
-    Main --> Online & Pareja
+    Main --> Online & Pareja & Plataforma
     Motor --> Combo
     Motor --> Ataques
     Combo --> CartasDB
@@ -100,6 +101,7 @@ Las flechas son "usa a". Lo que no sale para no ensuciar el dibujo: casi todos l
 | Jugo, Ambiente | `jugo.gd`, `ambiente.gd` | Todo lo que hace que un golpe se note: paradas, sacudidas, partículas, luces, sombras, posproceso | Nunca cambia la partida: si se quita, el juego es el mismo |
 | Sonido | `sonido.gd` | Efectos con prioridades y techo de volumen, música con capas que se aceleran, salir sin dejar sonidos a medias | |
 | Online | `online.gd` | La tabla mundial y las cuentas contra Supabase, por RPC firmadas | Nunca bloquea el juego: todo por señales y con tiempo máximo |
+| Plataforma | `plataforma.gd` | Steam con GodotSteam: logros, pausa con la superposición y el teclado de la Deck ([steam.md](../steam.md)) | Sin el singleton `Steam` no hace nada |
 | Red, Pareja, Espejo | `red.gd`, `pareja.gd`, `espejo.gd` | El cooperativo online. Ver [red.md](red.md) | |
 | Mando | `mando.gd` | Qué botón del mando hace qué, la zona muerta, si se está usando el mando y la vibración | |
 | Idioma | `idioma.gd`, `idiomas/*.gd` | Las traducciones; el texto en español es la clave | |

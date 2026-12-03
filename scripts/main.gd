@@ -162,6 +162,7 @@ var _epilogo: Epilogo
 var _logros: PantallaLogros
 var _reto: PantallaReto
 var _online: Online  # la tabla mundial; sin online.cfg no hace nada ni se ve
+var _plataforma: Plataforma  # Steam, si está
 var _red: Red  # el cable del cooperativo online; sin relé configurado, apagado
 var _pareja: Pareja  # la partida online: qué se cuentan el anfitrión y el invitado
 var _sala_online: PantallaSala  # el vestíbulo
@@ -258,6 +259,9 @@ func _crear_pantallas_extra() -> void:
 	_reto = PantallaReto.new()
 	_online = Online.new()
 	add_child(_online)
+	_plataforma = Plataforma.new()
+	add_child(_plataforma)
+	_plataforma.superposicion.connect(_al_cambiar_superposicion)
 	_reto.online = _online
 	_crear_online()
 	_rotulo = RotuloDueno.new()
@@ -2074,6 +2078,12 @@ func quizas_pausar() -> void:
 	get_tree().paused = true
 	_menu.abrir_pausa()
 	_pareja.avisar_pausa(true)
+
+
+## La superposición de Steam tapa el juego: se pausa como con Esc (si ya estaba parado, nada).
+func _al_cambiar_superposicion(activa: bool) -> void:
+	if activa:
+		quizas_pausar()
 
 
 ## Algo de este ordenador tiene la partida parada: el menú, un panel, el final...

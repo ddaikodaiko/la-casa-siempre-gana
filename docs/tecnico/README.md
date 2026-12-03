@@ -11,6 +11,7 @@ haberlo visto (o para el que lo escribió, seis meses después).
 | [red.md](red.md) | El cooperativo online: cliente ↔ relé ↔ cliente, formato de los paquetes y reconexión |
 | [pruebas.md](pruebas.md) | Qué cubre cada una de las pruebas, cómo se aíslan y cómo se lanzan |
 | [../balance.md](../balance.md) | Las constantes de juego que importan y por qué valen lo que valen |
+| [../steam.md](../steam.md) | Steam: GodotSteam, los logros, el guardado en la nube y la Steam Deck |
 
 ## En una frase
 
@@ -60,7 +61,7 @@ que copiar `online.ejemplo.cfg` a `online.cfg` y rellenarlo (ver `servidor/READM
 ## Pruebas
 
 ```sh
-GODOT=/ruta/a/godot tests/correr_pruebas.sh                  # las 25 de la batería estándar, en paralelo (~10 s)
+GODOT=/ruta/a/godot tests/correr_pruebas.sh                  # las 26 de la batería estándar, en paralelo (~10 s)
 GODOT=/ruta/a/godot tests/correr_pruebas.sh prueba_bote      # una sola
 GODOT=/ruta/a/godot tests/correr_pruebas.sh --integracion    # y además el cooperativo online de verdad
 godot --headless --fixed-fps 60 --path . -s res://tests/bot.gd -- modo=normal partidas=20
